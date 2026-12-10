@@ -57,4 +57,17 @@ const games = getGamesByCategory(cat.slug);
   <div class="game-grid">
     {games.map((game) => <GameCard game={game} />)}
   </div>
+
+  <section class="content-card" style="margin-top:24px;">
+    <h2>
+      <span class="lang-zh">{cat.guideTitleZh}</span>
+      <span class="lang-en">{cat.guideTitleEn}</span>
+    </h2>
+    <div class="lang-zh">
+      {cat.guideZh.map((p) => <p>{p}</p>)}
+    </div>
+    <div class="lang-en">
+      {cat.guideEn.map((p) => <p>{p}</p>)}
+    </div>
+  </section>
 </BaseLayout>

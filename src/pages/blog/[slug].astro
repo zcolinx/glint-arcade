@@ -16,11 +16,14 @@ if (!post) throw new Error(`Unknown blog post: ${slug}`);
 
 const relatedGames = post.relatedGames.map((s) => getGame(s)).filter((g): g is NonNullable<typeof g> => !!g);
 
+const ogImagePath = `/blog-og/${post.slug}.svg`;
+
 const articleSchema = {
   '@context': 'https://schema.org',
   '@type': 'Article',
   headline: post.titleZh,
   description: post.summaryZh,
+  image: `https://6688.lat${ogImagePath}`,
   datePublished: post.date,
   author: {
     '@type': 'Person',
@@ -38,6 +41,7 @@ const articleSchema = {
   title={post.titleZh}
   description={post.summaryZh}
   canonicalPath={`/blog/${post.slug}/`}
+  ogImage={ogImagePath}
   ogType="article"
   jsonLd={articleSchema}
   activeNav="blog"

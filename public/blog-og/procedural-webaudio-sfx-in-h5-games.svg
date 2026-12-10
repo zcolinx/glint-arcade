@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b1220"/>
+      <stop offset="55%" stop-color="#111c33"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="76%" cy="42%" r="48%">
+      <stop offset="0%" stop-color="#fb7185" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#fb7185" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pill" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#fb7185"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect width="1200" height="630" fill="url(#glow)"/>
+  <g opacity="0.14" stroke="#94a3b8" stroke-width="1">
+    <line x1="0" y1="105" x2="1200" y2="105"/>
+    <line x1="0" y1="210" x2="1200" y2="210"/>
+    <line x1="0" y1="315" x2="1200" y2="315"/>
+    <line x1="0" y1="420" x2="1200" y2="420"/>
+    <line x1="0" y1="525" x2="1200" y2="525"/>
+    <line x1="200" y1="0" x2="200" y2="630"/>
+    <line x1="400" y1="0" x2="400" y2="630"/>
+    <line x1="600" y1="0" x2="600" y2="630"/>
+    <line x1="800" y1="0" x2="800" y2="630"/>
+    <line x1="1000" y1="0" x2="1000" y2="630"/>
+  </g>
+  <rect x="44" y="44" width="1112" height="542" rx="28" fill="none" stroke="#fb7185" stroke-opacity="0.28" stroke-width="2"/>
+  <rect x="82" y="88" width="210" height="44" rx="22" fill="url(#pill)" fill-opacity="0.2" stroke="#fb7185" stroke-width="1.5"/>
+  <text x="187" y="116" text-anchor="middle" fill="#fb7185" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="20" font-weight="700">TECH NOTES · SFX</text>
+  <text x="82" y="218" fill="#f8fafc" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="48" font-weight="800">Procedural Web Audio</text>
+  <text x="82" y="280" fill="#cbd5e1" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="26" font-weight="500">Zero Audio Files · Envelopes · Arcade Arpeggios</text>
+  <rect x="82" y="512" width="12" height="12" rx="3" fill="#fb7185"/>
+  <text x="108" y="525" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="22" font-weight="600">Glint Arcade · 6688.lat</text>
+  
+  <g transform="translate(710,145)">
+    <rect x="0" y="0" width="400" height="300" rx="22" fill="#1e293b" stroke="#fb7185" stroke-width="2.5"/>
+    <path d="M30 155 Q70 55 110 155 T190 155 T270 155 T350 155" fill="none" stroke="#fb7185" stroke-width="5" stroke-linecap="round"/>
+    <path d="M30 225 L90 120 L150 225 L210 145 L270 225 L330 175 L370 225" fill="none" stroke="#f59e0b" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
+    <rect x="52" y="246" width="46" height="16" rx="8" fill="#fb7185"/>
+    <rect x="118" y="246" width="66" height="16" rx="8" fill="#fb923c"/>
+    <rect x="204" y="246" width="84" height="16" rx="8" fill="#f59e0b"/>
+    <rect x="308" y="246" width="52" height="16" rx="8" fill="#38bdf8"/>
+  </g>
+</svg>

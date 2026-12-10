@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b1220"/>
+      <stop offset="55%" stop-color="#111c33"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="76%" cy="42%" r="48%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pill" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#2dd4bf"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect width="1200" height="630" fill="url(#glow)"/>
+  <g opacity="0.14" stroke="#94a3b8" stroke-width="1">
+    <line x1="0" y1="105" x2="1200" y2="105"/>
+    <line x1="0" y1="210" x2="1200" y2="210"/>
+    <line x1="0" y1="315" x2="1200" y2="315"/>
+    <line x1="0" y1="420" x2="1200" y2="420"/>
+    <line x1="0" y1="525" x2="1200" y2="525"/>
+    <line x1="200" y1="0" x2="200" y2="630"/>
+    <line x1="400" y1="0" x2="400" y2="630"/>
+    <line x1="600" y1="0" x2="600" y2="630"/>
+    <line x1="800" y1="0" x2="800" y2="630"/>
+    <line x1="1000" y1="0" x2="1000" y2="630"/>
+  </g>
+  <rect x="44" y="44" width="1112" height="542" rx="28" fill="none" stroke="#38bdf8" stroke-opacity="0.28" stroke-width="2"/>
+  <rect x="82" y="88" width="210" height="44" rx="22" fill="url(#pill)" fill-opacity="0.2" stroke="#38bdf8" stroke-width="1.5"/>
+  <text x="187" y="116" text-anchor="middle" fill="#38bdf8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="20" font-weight="700">DEVLOG · UX</text>
+  <text x="82" y="218" fill="#f8fafc" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="48" font-weight="800">Mobile-First Touch Design</text>
+  <text x="82" y="280" fill="#cbd5e1" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="26" font-weight="500">Responsive H5 Controls · 44px Targets · Zero Scroll Bleed</text>
+  <rect x="82" y="512" width="12" height="12" rx="3" fill="#38bdf8"/>
+  <text x="108" y="525" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="22" font-weight="600">Glint Arcade · 6688.lat</text>
+  
+  <g transform="translate(720,130)">
+    <rect x="0" y="30" width="340" height="230" rx="20" fill="#1e293b" stroke="#38bdf8" stroke-width="2.5"/>
+    <rect x="20" y="52" width="300" height="165" rx="10" fill="#0f172a"/>
+    <circle cx="95" cy="135" r="34" fill="#38bdf8" fill-opacity="0.18" stroke="#38bdf8" stroke-width="2"/>
+    <circle cx="95" cy="135" r="14" fill="#38bdf8"/>
+    <rect x="200" y="102" width="88" height="32" rx="16" fill="#2dd4bf" fill-opacity="0.25" stroke="#2dd4bf" stroke-width="2"/>
+    <rect x="200" y="148" width="88" height="32" rx="16" fill="#f59e0b" fill-opacity="0.25" stroke="#f59e0b" stroke-width="2"/>
+    <rect x="220" y="150" width="150" height="250" rx="24" fill="#1e293b" stroke="#2dd4bf" stroke-width="3"/>
+    <rect x="234" y="176" width="122" height="192" rx="12" fill="#0f172a"/>
+    <circle cx="295" cy="314" r="28" fill="#2dd4bf" fill-opacity="0.22" stroke="#2dd4bf" stroke-width="2.5"/>
+    <circle cx="295" cy="314" r="10" fill="#2dd4bf"/>
+    <rect x="255" y="210" width="80" height="16" rx="8" fill="#38bdf8"/>
+  </g>
+</svg>
