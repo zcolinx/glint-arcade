@@ -1,0 +1,67 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { GAMES } from '../data/games';
+---
+
+<BaseLayout
+  title="开源致谢与许可证登记 (Open Source Credits)"
+  description="微光游乐场（Glint Arcade）全部 20 款 HTML5 游戏的开源项目来源、原作者、MIT 许可证原文链接与具体二次开发改动清单。"
+  canonicalPath="/credits/"
+  activeNav="credits"
+>
+  <article class="content-card">
+    <h1>
+      <span class="lang-zh">开源致谢与许可证登记</span>
+      <span class="lang-en">Open Source Credits &amp; License Registry</span>
+    </h1>
+
+    <p class="lang-zh">
+      微光游乐场（Glint Arcade）衷心感谢全球开源游戏社区的杰出贡献者。本站全部 {GAMES.length} 款在线小游戏均严格筛选自带有明确 <strong>MIT 许可证</strong>（允许商业使用与修改）的开源仓库，在完整保留原始 <code>LICENSE</code> 文本与作者署名的基础上，进行了独立的视觉重构、玩法增强、中英双语化、手机触控适配与程序化 WebAudio 音效替换。所有游戏均不使用任何版权不明的外部图片、音乐或知名商标。
+    </p>
+    <p class="lang-en">
+      Glint Arcade gratefully acknowledges the open-source game developers whose MIT-licensed projects inspired our {GAMES.length} remastered browser games. Every game preserves its verbatim upstream <code>LICENSE-ORIGINAL.txt</code>, removes any restricted third-party media in favor of original procedural graphics and WebAudio SFX, and documents all modifications transparently below.
+    </p>
+
+    <h2><span class="lang-zh">全部 {GAMES.length} 款游戏开源来源明细</span><span class="lang-en">Complete Registry ({GAMES.length} Games)</span></h2>
+
+    <div style="display:grid;gap:14px;margin-top:16px;">
+      {GAMES.map((game, idx) => (
+        <div class="info-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+            <a href={`/play/${game.slug}/`} style="font-size:1.05rem;font-weight:800;">
+              {idx + 1}. {game.titleZh} ({game.titleEn})
+            </a>
+            <span class="tag">{game.upstream.license} License</span>
+          </div>
+          <p style="margin:4px 0;font-size:0.92rem;">
+            <span class="lang-zh">原项目：</span><span class="lang-en">Upstream: </span>
+            <strong>{game.upstream.originalTitle}</strong> —{' '}
+            <a href={game.upstream.repoUrl} target="_blank" rel="noopener noreferrer">{game.upstream.repoName}</a>
+            {' · '}
+            <span class="lang-zh">原作者：</span><span class="lang-en">Author: </span>{game.upstream.author}
+            {' · '}
+            <a href={`/games/${game.slug}/LICENSE-ORIGINAL.txt`} target="_blank" rel="noopener">
+              <span class="lang-zh">查看原始 LICENSE</span><span class="lang-en">View Original LICENSE</span>
+            </a>
+          </p>
+          <p style="margin:6px 0 0;font-size:0.9rem;color:var(--text-muted);">
+            <span class="lang-zh"><strong>魔改内容：</strong>{game.upstream.changesZh}</span>
+            <span class="lang-en"><strong>Modifications:</strong> {game.upstream.changesEn}</span>
+          </p>
+        </div>
+      ))}
+    </div>
+
+    <h2><span class="lang-zh">站点框架与通用音效说明</span><span class="lang-en">Site Framework &amp; Audio Note</span></h2>
+    <ul class="lang-zh">
+      <li>站点构建框架：<a href="https://astro.build/" target="_blank" rel="noopener noreferrer">Astro</a>（MIT License）与 <code>@astrojs/sitemap</code>（MIT License）。</li>
+      <li>封面缩略图与游戏内图标：全部为本站原创绘制的轻量矢量 SVG / Canvas 图形。</li>
+      <li>游戏音效：全部通过浏览器原生 Web Audio API 实时程序化合成，无任何第三方受限音频文件。</li>
+    </ul>
+    <ul class="lang-en">
+      <li>Site framework: <a href="https://astro.build/" target="_blank" rel="noopener noreferrer">Astro</a> (MIT License) &amp; <code>@astrojs/sitemap</code> (MIT License).</li>
+      <li>Thumbnails &amp; in-game art: original custom vector SVG and procedural HTML5 Canvas graphics.</li>
+      <li>Sound effects: 100% real-time synthesized via the browser Web Audio API with zero restricted audio files.</li>
+    </ul>
+  </article>
+</BaseLayout>

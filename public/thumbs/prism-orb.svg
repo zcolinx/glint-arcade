@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 225">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#17153b"/>
+      <stop offset="100%" stop-color="#0b1220"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="42%" r="55%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#f43f5e" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="400" height="225" fill="url(#bg)"/>
+  <rect width="400" height="225" fill="url(#glow)"/>
+  
+      <circle cx="135" cy="95" r="22" fill="#38bdf8"/>
+      <circle cx="195" cy="70" r="22" fill="#f43f5e"/>
+      <circle cx="195" cy="122" r="22" fill="#38bdf8"/>
+      <circle cx="255" cy="95" r="22" fill="#fbbf24"/>
+      <line x1="85" y1="95" x2="112" y2="95" stroke="#38bdf8" stroke-width="5" stroke-dasharray="6 4"/>
+      <circle cx="135" cy="95" r="9" fill="#e0f2fe" opacity="0.6"/>
+      <circle cx="255" cy="95" r="9" fill="#fef3c7" opacity="0.6"/>
+    
+  <rect x="0" y="172" width="400" height="53" fill="#070c18" fill-opacity="0.86"/>
+  <text x="20" y="198" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="18" font-weight="800">棱镜消球</text>
+  <text x="20" y="216" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="12" font-weight="700" letter-spacing="1.2">PRISM ORB</text>
+  <circle cx="372" cy="198" r="14" fill="#38bdf8"/>
+  <polygon points="368,191 380,198 368,205" fill="#0b1220"/>
+</svg>

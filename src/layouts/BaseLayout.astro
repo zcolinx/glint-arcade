@@ -1,0 +1,205 @@
+---
+import '../styles/global.css';
+import { CATEGORIES } from '../data/categories';
+
+interface Props {
+  title: string;
+  description: string;
+  canonicalPath?: string;
+  ogImage?: string;
+  ogType?: string;
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
+  activeNav?: string;
+}
+
+const {
+  title,
+  description,
+  canonicalPath = '/',
+  ogImage = '/thumbs/amber-merge.svg',
+  ogType = 'website',
+  jsonLd,
+  activeNav = '',
+} = Astro.props;
+
+const siteOrigin = 'https://6688.lat';
+const canonicalUrl = new URL(canonicalPath, siteOrigin).toString();
+const ogImageUrl = new URL(ogImage, siteOrigin).toString();
+const fullTitle = title.includes('Glint Arcade') ? title : `${title} | Glint Arcade 微光游乐场`;
+---
+
+<!doctype html>
+<html lang="zh-CN" data-lang="zh" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="google-adsense-account" content="ca-pub-2393182529856770" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#0b1220" />
+
+    <meta property="og:site_name" content="Glint Arcade 微光游乐场" />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={ogImageUrl} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImageUrl} />
+
+    {jsonLd && (
+      <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+    )}
+
+    <script is:inline>
+      (function () {
+        try {
+          const savedTheme = localStorage.getItem('glint_theme');
+          if (savedTheme === 'light' || savedTheme === 'dark') {
+            document.documentElement.dataset.theme = savedTheme;
+          }
+          const savedLang = localStorage.getItem('glint_lang');
+          if (savedLang === 'en' || savedLang === 'zh') {
+            document.documentElement.dataset.lang = savedLang;
+            document.documentElement.lang = savedLang === 'en' ? 'en' : 'zh-CN';
+          }
+        } catch (_) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="/" class="brand" aria-label="Glint Arcade Home">
+          <img src="/favicon.svg" alt="" width="34" height="34" class="brand-mark" />
+          <span>
+            Glint Arcade
+            <small class="lang-zh">微光游乐场 · 即开即玩</small>
+            <small class="lang-en">Instant HTML5 Games</small>
+          </span>
+        </a>
+
+        <nav class="main-nav" aria-label="Primary Navigation">
+          <a href="/" aria-current={activeNav === 'home' ? 'page' : undefined}>
+            <span class="lang-zh">首页</span><span class="lang-en">Home</span>
+          </a>
+          <a href="/category/puzzle/" aria-current={activeNav === 'category' ? 'page' : undefined}>
+            <span class="lang-zh">分类</span><span class="lang-en">Categories</span>
+          </a>
+          <a href="/blog/" aria-current={activeNav === 'blog' ? 'page' : undefined}>
+            <span class="lang-zh">攻略日志</span><span class="lang-en">Blog</span>
+          </a>
+          <a href="/credits/" aria-current={activeNav === 'credits' ? 'page' : undefined}>
+            <span class="lang-zh">开源致谢</span><span class="lang-en">Credits</span>
+          </a>
+          <a href="/about/" aria-current={activeNav === 'about' ? 'page' : undefined}>
+            <span class="lang-zh">关于</span><span class="lang-en">About</span>
+          </a>
+        </nav>
+
+        <div class="header-tools">
+          <button type="button" id="lang-toggle" class="tool-btn" aria-label="Switch Language">
+            <span class="lang-zh">EN</span><span class="lang-en">中文</span>
+          </button>
+          <button type="button" id="theme-toggle" class="tool-btn" aria-label="Toggle Color Theme">
+            ☀/☾
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-grid">
+          <div class="footer-col">
+            <h3>Glint Arcade <span class="lang-zh">微光游乐场</span></h3>
+            <p class="lang-zh" style="color:var(--text-muted);font-size:0.9rem;margin:0;">
+              由中国独立开发者 Zhixing Chen 维护的原创精选 HTML5 小游戏平台。免下载、手机与电脑无缝畅玩，所有开源改编均遵循 MIT 许可并透明署名。
+            </p>
+            <p class="lang-en" style="color:var(--text-muted);font-size:0.9rem;margin:0;">
+              An independent HTML5 web arcade maintained by developer Zhixing Chen. Play 20 handcrafted &amp; remastered browser games on mobile and desktop with transparent MIT open-source attribution.
+            </p>
+          </div>
+
+          <div class="footer-col">
+            <h3><span class="lang-zh">游戏分类</span><span class="lang-en">Categories</span></h3>
+            <ul>
+              {CATEGORIES.map((c) => (
+                <li>
+                  <a href={`/category/${c.slug}/`}>
+                    {c.icon} <span class="lang-zh">{c.nameZh}</span><span class="lang-en">{c.nameEn}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div class="footer-col">
+            <h3><span class="lang-zh">栏目与文档</span><span class="lang-en">Explore</span></h3>
+            <ul>
+              <li><a href="/blog/"><span class="lang-zh">攻略与开发日志</span><span class="lang-en">Guides &amp; Devlogs</span></a></li>
+              <li><a href="/credits/"><span class="lang-zh">开源致谢与许可</span><span class="lang-en">Open Source Credits</span></a></li>
+              <li><a href="/sitemap/"><span class="lang-zh">站点地图</span><span class="lang-en">HTML Sitemap</span></a></li>
+              <li><a href="/sitemap.xml">XML Sitemap</a></li>
+            </ul>
+          </div>
+
+          <div class="footer-col">
+            <h3><span class="lang-zh">关于与合规</span><span class="lang-en">Legal &amp; Contact</span></h3>
+            <ul>
+              <li><a href="/about/"><span class="lang-zh">关于我们</span><span class="lang-en">About Us</span></a></li>
+              <li><a href="/contact/"><span class="lang-zh">联系我们</span><span class="lang-en">Contact Us</span></a></li>
+              <li><a href="/privacy/"><span class="lang-zh">隐私政策</span><span class="lang-en">Privacy Policy</span></a></li>
+              <li><a href="/terms/"><span class="lang-zh">服务条款</span><span class="lang-en">Terms of Service</span></a></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="footer-bottom">
+          <span>© 2026 Glint Arcade (6688.lat) · Zhixing Chen</span>
+          <span>
+            <span class="lang-zh">联系邮箱：</span><span class="lang-en">Contact: </span>
+            <a href="mailto:hennyroberta53@gmail.com">hennyroberta53@gmail.com</a>
+          </span>
+        </div>
+      </div>
+    </footer>
+
+    <script is:inline>
+      (function () {
+        const langBtn = document.getElementById('lang-toggle');
+        const themeBtn = document.getElementById('theme-toggle');
+
+        if (langBtn) {
+          langBtn.addEventListener('click', () => {
+            const next = document.documentElement.dataset.lang === 'en' ? 'zh' : 'en';
+            document.documentElement.dataset.lang = next;
+            document.documentElement.lang = next === 'en' ? 'en' : 'zh-CN';
+            try { localStorage.setItem('glint_lang', next); } catch (_) {}
+            document.querySelectorAll('iframe[data-glint-game]').forEach((frame) => {
+              try {
+                frame.contentWindow?.postMessage({ type: 'glint-set-lang', lang: next }, '*');
+              } catch (_) {}
+            });
+          });
+        }
+
+        if (themeBtn) {
+          themeBtn.addEventListener('click', () => {
+            const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+            document.documentElement.dataset.theme = next;
+            try { localStorage.setItem('glint_theme', next); } catch (_) {}
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>

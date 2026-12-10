@@ -1,0 +1,160 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import GameCard from '../components/GameCard.astro';
+import { CATEGORIES } from '../data/categories';
+import { GAMES } from '../data/games';
+import { BLOG_POSTS } from '../data/blog';
+
+const featuredGames = GAMES.filter((g) => g.featured);
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'Glint Arcade 微光游乐场',
+  url: 'https://6688.lat/',
+  description: '20 款深度重制与原创玩法升级的精选 HTML5 休闲小游戏，手机与电脑免下载即开即玩。',
+};
+---
+
+<BaseLayout
+  title="Glint Arcade 微光游乐场 — 精选免费 HTML5 小游戏合集"
+  description="微光游乐场（Glint Arcade）提供 20 款深度重制与玩法升级的原创体验 HTML5 休闲小游戏，涵盖益智、合成、跑酷、射击、塔防、卡牌与文字七大品类，手机和电脑免下载即开即玩。"
+  canonicalPath="/"
+  jsonLd={jsonLd}
+  activeNav="home"
+>
+  <section class="hero">
+    <div class="hero-badge">
+      ✨ <span class="lang-zh">20 款精选 H5 小游戏 · 免下载即开即玩</span>
+      <span class="lang-en">20 Remastered HTML5 Games · Instant Browser Play</span>
+    </div>
+    <h1>
+      <span class="lang-zh">欢迎来到微光游乐场（Glint Arcade）</span>
+      <span class="lang-en">Welcome to Glint Arcade</span>
+    </h1>
+    <p>
+      <span class="lang-zh">
+        专注手机与电脑双端手感的独立 HTML5 游戏站。每一款作品均经过视觉重构、玩法增强、中英双语与触控适配，点开即玩、自动记录本地最高分。
+      </span>
+      <span class="lang-en">
+        An independent web arcade crafted for smooth mobile touch and desktop play. Every title features unified visuals, gameplay upgrades, bilingual UI, and local high-score saving.
+      </span>
+    </p>
+    <div class="search-row">
+      <input
+        type="search"
+        id="home-search"
+        class="search-input"
+        placeholder="搜索游戏名称、类型或关键词 / Search games..."
+        aria-label="Search games"
+      />
+    </div>
+  </section>
+
+  <nav class="cat-pills" aria-label="Game Categories">
+    <a href="/" class="cat-pill active">
+      🎮 <span class="lang-zh">全部 ({GAMES.length})</span><span class="lang-en">All ({GAMES.length})</span>
+    </a>
+    {CATEGORIES.map((c) => {
+      const count = GAMES.filter((g) => g.category === c.slug).length;
+      return (
+        <a href={`/category/${c.slug}/`} class="cat-pill">
+          {c.icon} <span class="lang-zh">{c.nameZh} ({count})</span>
+          <span class="lang-en">{c.nameEn} ({count})</span>
+        </a>
+      );
+    })}
+  </nav>
+
+  <section id="featured-section">
+    <div class="section-head">
+      <h2>
+        🔥 <span class="lang-zh">人气精选推荐</span><span class="lang-en">Featured Picks</span>
+      </h2>
+      <a href="#all-games">
+        <span class="lang-zh">查看全部 {GAMES.length} 款 →</span>
+        <span class="lang-en">Browse all {GAMES.length} games →</span>
+      </a>
+    </div>
+    <div class="game-grid">
+      {featuredGames.map((game) => <GameCard game={game} />)}
+    </div>
+  </section>
+
+  <section id="all-games">
+    <div class="section-head">
+      <h2>
+        🕹️ <span class="lang-zh">全部 {GAMES.length} 款在线游戏</span>
+        <span class="lang-en">All {GAMES.length} Playable Games</span>
+      </h2>
+      <span id="search-count" style="color:var(--text-muted);font-size:0.9rem;"></span>
+    </div>
+    <div class="game-grid" id="all-games-grid">
+      {GAMES.map((game) => <GameCard game={game} />)}
+    </div>
+    <p id="search-empty" style="display:none;color:var(--text-muted);margin-top:16px;">
+      <span class="lang-zh">未找到匹配的游戏，换个关键词试试看。</span>
+      <span class="lang-en">No matching games found. Try another keyword.</span>
+    </p>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>
+        📖 <span class="lang-zh">最新原创攻略与开发日志</span>
+        <span class="lang-en">Latest Original Guides &amp; Devlogs</span>
+      </h2>
+      <a href="/blog/">
+        <span class="lang-zh">全部 {BLOG_POSTS.length} 篇文章 →</span>
+        <span class="lang-en">All {BLOG_POSTS.length} articles →</span>
+      </a>
+    </div>
+    <div class="blog-grid">
+      {BLOG_POSTS.slice(0, 4).map((post) => (
+        <a href={`/blog/${post.slug}/`} class="blog-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <span class="tag">
+              <span class="lang-zh">{post.tagZh}</span>
+              <span class="lang-en">{post.tagEn}</span>
+            </span>
+            <span class="blog-date">{post.date}</span>
+          </div>
+          <h3>
+            <span class="lang-zh">{post.titleZh}</span>
+            <span class="lang-en">{post.titleEn}</span>
+          </h3>
+          <p>
+            <span class="lang-zh">{post.summaryZh}</span>
+            <span class="lang-en">{post.summaryEn}</span>
+          </p>
+        </a>
+      ))}
+    </div>
+  </section>
+
+  <script is:inline>
+    (function () {
+      const input = document.getElementById('home-search');
+      const grid = document.getElementById('all-games-grid');
+      const featured = document.getElementById('featured-section');
+      const countEl = document.getElementById('search-count');
+      const emptyEl = document.getElementById('search-empty');
+      if (!input || !grid) return;
+
+      const cards = Array.from(grid.querySelectorAll('[data-game-card]'));
+      input.addEventListener('input', () => {
+        const q = input.value.trim().toLowerCase();
+        let visible = 0;
+        for (const card of cards) {
+          const hay = card.getAttribute('data-search') || '';
+          const match = !q || hay.includes(q);
+          card.style.display = match ? '' : 'none';
+          if (match) visible++;
+        }
+        if (featured) featured.style.display = q ? 'none' : '';
+        if (countEl) countEl.textContent = q ? `${visible} / ${cards.length}` : '';
+        if (emptyEl) emptyEl.style.display = visible === 0 ? 'block' : 'none';
+      });
+    })();
+  </script>
+</BaseLayout>

@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Spire Cards / 古塔牌阵</title>
+  <style>
+    :root {
+      --bg-top: #0c132b;
+      --bg-mid: #141736;
+      --bg-bot: #090d1e;
+      --panel: rgba(18, 25, 52, 0.9);
+      --border: rgba(148, 163, 184, 0.25);
+      --gold: #f59e0b;
+      --atk: #ef4444;
+      --def: #38bdf8;
+      --foc: #fbbf24;
+      --psn: #a855f7;
+      --cmb: #10b981;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: radial-gradient(ellipse at 50% 15%, #1d2250 0%, var(--bg-top) 50%, var(--bg-bot) 100%);
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #app {
+      position: fixed;
+      inset: 48px 0 0 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    /* Starfield backdrop */
+    #app::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        radial-gradient(1.5px 1.5px at 14% 18%, rgba(255,255,255,0.6), transparent),
+        radial-gradient(1.5px 1.5px at 78% 12%, rgba(251,191,36,0.55), transparent),
+        radial-gradient(1px 1px at 42% 28%, rgba(147,197,253,0.5), transparent),
+        radial-gradient(1.5px 1.5px at 88% 36%, rgba(255,255,255,0.45), transparent),
+        radial-gradient(1px 1px at 26% 42%, rgba(167,139,250,0.5), transparent),
+        radial-gradient(1.5px 1.5px at 64% 22%, rgba(255,255,255,0.5), transparent);
+    }
+
+    .spire-shell {
+      position: relative;
+      z-index: 5;
+      width: 100%;
+      max-width: 920px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      padding: 8px 10px 10px;
+      gap: 8px;
+    }
+
+    /* Top Status Bar */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 7px 12px;
+    }
+
+    .floor-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 800;
+      font-size: 13px;
+      color: #fde68a;
+    }
+    .floor-pill {
+      background: rgba(245, 158, 11, 0.18);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-size: 11px;
+    }
+
+    .run-stats {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: #cbd5e1;
+      flex-wrap: wrap;
+    }
+    .mini-stat {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-weight: 700;
+    }
+    .mini-stat strong { color: #f8fafc; }
+
+    /* Arena */
+    .arena {
+      flex: 1;
+      min-height: 165px;
+      background: linear-gradient(180deg, rgba(22, 30, 62, 0.65) 0%, rgba(11, 17, 36, 0.85) 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .combatant {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      position: relative;
+      transition: transform 0.16s ease;
+    }
+    .combatant.hit-shake { animation: shakeHit 0.3s ease; }
+    .combatant.attack-lunge-r { animation: lungeR 0.25s ease; }
+    .combatant.attack-lunge-l { animation: lungeL 0.25s ease; }
+
+    @keyframes shakeHit {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-8px); }
+      75% { transform: translateX(8px); }
+    }
+    @keyframes lungeR {
+      0%, 100% { transform: translateX(0); }
+      50% { transform: translateX(18px); }
+    }
+    @keyframes lungeL {
+      0%, 100% { transform: translateX(0); }
+      50% { transform: translateX(-18px); }
+    }
+
+    .hero-side {
+      flex: 0 0 34%;
+      max-width: 210px;
+    }
+
+    .enemies-side {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-evenly;
+      gap: 8px;
+    }
+
+    .enemy-card {
+      cursor: pointer;
+      padding: 8px 10px;
+      border-radius: 14px;
+      border: 2px solid transparent;
+      background: rgba(15, 23, 42, 0.45);
+      min-width: 112px;
+      max-width: 185px;
+      flex: 1;
+      transition: border-color 0.15s, background 0.15s, opacity 0.25s;
+    }
+    .enemy-card.targeted {
+      border-color: rgba(251, 191, 36, 0.8);
+      background: rgba(245, 158, 11, 0.1);
+      box-shadow: 0 0 18px rgba(245, 158, 11, 0.2);
+    }
+    .enemy-card.dead {
+      opacity: 0.22;
+      pointer-events: none;
+      filter: grayscale(1);
+    }
+
+    .intent-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(248, 250, 252, 0.2);
+      white-space: nowrap;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+    }
+    .intent-atk { color: #fca5a5; border-color: rgba(239, 68, 68, 0.55); }
+    .intent-def { color: #7dd3fc; border-color: rgba(56, 189, 248, 0.55); }
+    .intent-buf { color: #fde68a; border-color: rgba(251, 191, 36, 0.55); }
+    .intent-mix { color: #f5d0fe; border-color: rgba(192, 132, 252, 0.55); }
+
+    .avatar-box {
+      width: 68px;
+      height: 68px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 35%, rgba(99, 102, 241, 0.35), rgba(15, 23, 42, 0.85));
+      border: 1.5px solid rgba(148, 163, 184, 0.3);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+    }
+    .avatar-box svg { width: 52px; height: 52px; }
+    .enemy-card.boss .avatar-box {
+      width: 80px;
+      height: 80px;
+      border-color: rgba(245, 158, 11, 0.7);
+      background: radial-gradient(circle at 50% 35%, rgba(239, 68, 68, 0.35), rgba(30, 14, 48, 0.9));
+    }
+
+    .unit-name {
+      font-size: 12px;
+      font-weight: 800;
+      text-align: center;
+      color: #e2e8f0;
+      line-height: 1.2;
+    }
+
+    .hp-bar-wrap {
+      width: 100%;
+      max-width: 140px;
+      height: 14px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 999px;
+      overflow: hidden;
+      position: relative;
+    }
+    .hp-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #dc2626, #f87171);
+      transition: width 0.25s ease;
+    }
+    .hero-side .hp-fill {
+      background: linear-gradient(90deg, #059669, #34d399);
+    }
+    .hp-text {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 800;
+      color: #fff;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.85);
+    }
+
+    .statuses {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      flex-wrap: wrap;
+      min-height: 20px;
+    }
+    .st-pill {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .st-block { background: rgba(56, 189, 248, 0.22); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.45); }
+    .st-str { background: rgba(251, 191, 36, 0.22); color: #fde68a; border: 1px solid rgba(251, 191, 36, 0.45); }
+    .st-psn { background: rgba(168, 85, 247, 0.25); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.5); }
+
+    .floater {
+      position: absolute;
+      top: 12%;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 18px;
+      font-weight: 900;
+      pointer-events: none;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.85);
+      animation: floatUp 0.75s ease-out forwards;
+      z-index: 40;
+      white-space: nowrap;
+    }
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -36px) scale(1.15); }
+    }
+
+    /* Action Row: Energy + Piles + End Turn */
+    .action-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 6px 12px;
+    }
+
+    .energy-orb {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: radial-gradient(circle at 30% 30%, #fbbf24, #d97706);
+      color: #0f172a;
+      font-weight: 900;
+      font-size: 14px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      box-shadow: 0 0 14px rgba(245, 158, 11, 0.4);
+      white-space: nowrap;
+    }
+
+    .pile-counters {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: #cbd5e1;
+      flex-wrap: wrap;
+    }
+    .pile-tag {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid var(--border);
+      padding: 4px 8px;
+      border-radius: 8px;
+      font-weight: 700;
+    }
+    .combo-tag {
+      color: #6ee7b7;
+      border-color: rgba(16, 185, 129, 0.45);
+      background: rgba(16, 185, 129, 0.14);
+    }
+
+    .btn-end {
+      appearance: none;
+      border: none;
+      border-radius: 11px;
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 900;
+      cursor: pointer;
+      background: linear-gradient(135deg, #f59e0b, #fbbf24);
+      color: #0f172a;
+      box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+      transition: transform 0.1s ease, opacity 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn-end:active:not(:disabled) { transform: scale(0.95); }
+    .btn-end:disabled { opacity: 0.45; cursor: default; }
+
+    /* Hand Area */
+    .hand-area {
+      flex: 0 0 auto;
+      min-height: 148px;
+      max-height: 185px;
+      display: flex;
+      align-items: stretch;
+      justify-content: safe center;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 4px 4px 6px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .play-card {
+      flex: 0 0 118px;
+      background: linear-gradient(180deg, #1b2547 0%, #111933 100%);
+      border: 1.5px solid rgba(148, 163, 184, 0.35);
+      border-radius: 14px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.14s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+      text-align: left;
+      color: #f8fafc;
+    }
+    .play-card:hover:not(.unplayable) {
+      transform: translateY(-6px);
+      box-shadow: 0 10px 20px rgba(0, 0, 0, 0.5);
+    }
+    .play-card:active:not(.unplayable) { transform: translateY(-2px) scale(0.97); }
+    .play-card.unplayable {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .play-card.type-attack { border-color: rgba(239, 68, 68, 0.65); }
+    .play-card.type-defend { border-color: rgba(56, 189, 248, 0.65); }
+    .play-card.type-focus { border-color: rgba(251, 191, 36, 0.7); }
+    .play-card.type-poison { border-color: rgba(168, 85, 247, 0.7); }
+    .play-card.type-combo { border-color: rgba(16, 185, 129, 0.7); }
+
+    .card-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+    .card-cost {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #fbbf24, #d97706);
+      color: #0f172a;
+      font-size: 12px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .card-type-tag {
+      font-size: 9px;
+      font-weight: 800;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.8);
+    }
+    .type-attack .card-type-tag { color: #fca5a5; }
+    .type-defend .card-type-tag { color: #7dd3fc; }
+    .type-focus .card-type-tag { color: #fde68a; }
+    .type-poison .card-type-tag { color: #d8b4fe; }
+    .type-combo .card-type-tag { color: #6ee7b7; }
+
+    .card-title {
+      font-size: 12px;
+      font-weight: 800;
+      margin: 5px 0 3px;
+      line-height: 1.2;
+      color: #fff;
+    }
+    .card-title.upgraded { color: #6ee7b7; }
+
+    .card-icon {
+      font-size: 20px;
+      line-height: 1;
+      text-align: center;
+      margin: 2px 0;
+    }
+
+    .card-desc {
+      font-size: 10.5px;
+      line-height: 1.35;
+      color: #cbd5e1;
+      flex: 1;
+    }
+
+    /* Modal for Post-Battle Draft & Campfire */
+    .modal-backdrop {
+      position: fixed;
+      inset: 48px 0 0 0;
+      z-index: 60;
+      background: rgba(7, 10, 24, 0.86);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-box {
+      width: min(640px, 100%);
+      max-height: calc(100dvh - 80px);
+      overflow-y: auto;
+      background: #121a35;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      border-radius: 18px;
+      padding: 18px 16px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+    .modal-box h3 {
+      margin: 0 0 6px;
+      font-size: 19px;
+      color: #fef3c7;
+    }
+    .modal-box p {
+      margin: 0 0 14px;
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+
+    .draft-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .draft-grid .play-card {
+      flex: unset;
+      width: 100%;
+      min-height: 148px;
+    }
+
+    .camp-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .camp-btn {
+      appearance: none;
+      border: 1.5px solid var(--border);
+      background: rgba(25, 35, 68, 0.9);
+      color: #f8fafc;
+      border-radius: 14px;
+      padding: 16px 12px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.12s, border-color 0.15s;
+    }
+    .camp-btn:hover { border-color: var(--gold); transform: translateY(-2px); }
+    .camp-btn .big-ic { font-size: 28px; }
+    .camp-btn strong { font-size: 14px; color: #fef3c7; }
+    .camp-btn span { font-size: 12px; color: #cbd5e1; }
+
+    .upgrade-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+      max-height: 290px;
+      overflow-y: auto;
+      padding: 2px;
+    }
+
+    .btn-ghost {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(30, 41, 59, 0.85);
+      color: #cbd5e1;
+      border-radius: 10px;
+      padding: 8px 16px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-ghost:hover { border-color: var(--gold); color: #fff; }
+
+    @media (max-width: 560px) {
+      .spire-shell { padding: 6px 6px 8px; gap: 6px; }
+      .top-bar { padding: 6px 9px; }
+      .arena { padding: 8px 6px; min-height: 150px; }
+      .hero-side { flex: 0 0 36%; }
+      .avatar-box { width: 54px; height: 54px; }
+      .avatar-box svg { width: 40px; height: 40px; }
+      .enemy-card { min-width: 96px; padding: 6px; }
+      .hand-area { min-height: 136px; gap: 6px; }
+      .play-card { flex: 0 0 104px; padding: 6px; }
+      .card-title { font-size: 11px; }
+      .card-desc { font-size: 10px; }
+      .draft-grid { grid-template-columns: 1fr; }
+      .camp-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="spire-shell">
+      <div class="top-bar">
+        <div class="floor-badge">
+          <span id="txt-floor">第 1 / 11 层</span>
+          <span class="floor-pill" id="txt-stage">星塔前厅</span>
+        </div>
+        <div class="run-stats">
+          <span class="mini-stat"><span id="lbl-deck">牌库</span> <strong id="val-deck">10</strong></span>
+          <span class="mini-stat"><span id="lbl-turn">回合</span> <strong id="val-turn">1</strong></span>
+        </div>
+      </div>
+
+      <div class="arena" id="arena">
+        <div class="combatant hero-side" id="hero-box">
+          <div class="intent-badge intent-buf" id="hero-tag">✦ 星辉行者</div>
+          <div class="avatar-box" id="hero-svg"></div>
+          <div class="unit-name" id="hero-name">旅者</div>
+          <div class="hp-bar-wrap">
+            <div class="hp-fill" id="hero-hp-fill" style="width:100%"></div>
+            <div class="hp-text" id="hero-hp-txt">60 / 60</div>
+          </div>
+          <div class="statuses" id="hero-statuses"></div>
+        </div>
+
+        <div class="enemies-side" id="enemies-side"></div>
+      </div>
+
+      <div class="action-bar">
+        <div class="energy-orb">⚡ <span id="val-energy">3 / 3</span></div>
+        <div class="pile-counters">
+          <span class="pile-tag"><span id="lbl-draw">抽牌</span> <strong id="val-draw">0</strong></span>
+          <span class="pile-tag"><span id="lbl-discard">弃牌</span> <strong id="val-discard">0</strong></span>
+          <span class="pile-tag combo-tag"><span id="lbl-combo">连击</span> <strong id="val-combo">0</strong></span>
+        </div>
+        <button type="button" class="btn-end" id="btn-end">结束回合</button>
+      </div>
+
+      <div class="hand-area" id="hand-area"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="modal">
+    <div class="modal-box" id="modal-box"></div>
+  </div>
+
+  <script src="./glint-sdk.js"></script>
+  <script>
+  (function () {
+    const SLUG = 'spire-cards';
+    const TOTAL_FLOORS = 11; // 10 spire floors + Floor 11 Final Boss
+
+    function t(zh, en) { return GlintSDK.t(zh, en); }
+
+    const SVG_ICONS = {
+      hero: '<svg viewBox="0 0 64 64"><circle cx="32" cy="22" r="11" fill="#fbbf24" opacity="0.25"/><path d="M32 10 L42 22 L32 34 L22 22 Z" fill="#f59e0b" stroke="#fef3c7" stroke-width="2"/><path d="M18 54 C18 40 24 35 32 35 C40 35 46 40 46 54 Z" fill="#38bdf8" stroke="#bae6fd" stroke-width="2"/><circle cx="32" cy="22" r="4" fill="#fff"/></svg>',
+      snake: '<svg viewBox="0 0 64 64"><path d="M16 48 C16 32 46 38 46 24 C46 14 34 12 26 16" fill="none" stroke="#a855f7" stroke-width="7" stroke-linecap="round"/><circle cx="24" cy="17" r="6" fill="#c084fc"/><circle cx="22" cy="16" r="2" fill="#fde047"/></svg>',
+      wolf: '<svg viewBox="0 0 64 64"><polygon points="16,24 22,10 30,22" fill="#94a3b8"/><polygon points="48,24 42,10 34,22" fill="#94a3b8"/><path d="M16 24 L48 24 L42 46 L32 54 L22 46 Z" fill="#64748b" stroke="#cbd5e1" stroke-width="2"/><circle cx="26" cy="31" r="2.5" fill="#f87171"/><circle cx="38" cy="31" r="2.5" fill="#f87171"/></svg>',
+      golem: '<svg viewBox="0 0 64 64"><rect x="14" y="14" width="36" height="36" rx="8" fill="#475569" stroke="#94a3b8" stroke-width="2.5"/><rect x="22" y="24" width="6" height="6" fill="#38bdf8"/><rect x="36" y="24" width="6" height="6" fill="#38bdf8"/><path d="M22 40 H42" stroke="#f59e0b" stroke-width="3" stroke-linecap="round"/></svg>',
+      wraith: '<svg viewBox="0 0 64 64"><path d="M18 52 L18 26 C18 14 46 14 46 26 L46 52 L39 45 L32 52 L25 45 Z" fill="#4c1d95" stroke="#c084fc" stroke-width="2"/><circle cx="26" cy="28" r="3" fill="#34d399"/><circle cx="38" cy="28" r="3" fill="#34d399"/></svg>',
+      knight: '<svg viewBox="0 0 64 64"><path d="M18 22 L32 10 L46 22 L44 50 L20 50 Z" fill="#334155" stroke="#e2e8f0" stroke-width="2.5"/><path d="M23 28 H41" stroke="#ef4444" stroke-width="4" stroke-linecap="round"/><path d="M32 22 V44" stroke="#94a3b8" stroke-width="2"/></svg>',
+      boss: '<svg viewBox="0 0 64 64"><polygon points="10,22 20,8 32,18 44,8 54,22 48,48 32,58 16,48" fill="#581c87" stroke="#fbbf24" stroke-width="2.5"/><circle cx="24" cy="30" r="3.5" fill="#ef4444"/><circle cx="40" cy="30" r="3.5" fill="#ef4444"/><polygon points="32,36 37,45 27,45" fill="#fbbf24"/></svg>'
+    };
+
+    // Card Library
+    const CARD_DEFS = {
+      strike: {
+        id: 'strike', type: 'attack', cost: 1, icon: '⚔️',
+        nameZh: '星刃斩', nameEn: 'Star Strike',
+        dmg: 6, upgDmg: 9,
+        desc: (c) => t(`造成 ${c.dmg} 点伤害`, `Deal ${c.dmg} damage`)
+      },
+      guard: {
+        id: 'guard', type: 'defend', cost: 1, icon: '🛡️',
+        nameZh: '星辉壁垒', nameEn: 'Star Guard',
+        block: 5, upgBlock: 8,
+        desc: (c) => t(`获得 ${c.block} 点护盾`, `Gain ${c.block} Block`)
+      },
+      focus: {
+        id: 'focus', type: 'focus', cost: 1, icon: '✨',
+        nameZh: '凝星聚力', nameEn: 'Astral Focus',
+        str: 2, upgStr: 3, draw: 1, upgDraw: 1,
+        desc: (c) => t(`获得 +${c.str} 力量，抽 ${c.draw} 张牌`, `Gain +${c.str} Power & draw ${c.draw}`)
+      },
+      venom: {
+        id: 'venom', type: 'poison', cost: 1, icon: '☠️',
+        nameZh: '蚀毒飞镖', nameEn: 'Venom Dart',
+        dmg: 3, upgDmg: 5, poison: 3, upgPoison: 5,
+        desc: (c) => t(`造成 ${c.dmg} 伤害并施加 ${c.poison} 层中毒`, `Deal ${c.dmg} dmg & apply ${c.poison} Poison`)
+      },
+      heavy: {
+        id: 'heavy', type: 'attack', cost: 2, icon: '☄️',
+        nameZh: '陨星重击', nameEn: 'Meteor Smash',
+        dmg: 14, upgDmg: 19,
+        desc: (c) => t(`造成 ${c.dmg} 点重击伤害`, `Deal ${c.dmg} heavy damage`)
+      },
+      twin: {
+        id: 'twin', type: 'combo', cost: 1, icon: '⚡',
+        nameZh: '双星连斩', nameEn: 'Twin Slash',
+        dmg: 4, upgDmg: 6, hits: 2,
+        desc: (c) => t(`连续攻击2次，每次 ${c.dmg} 伤害`, `Hit twice for ${c.dmg} dmg each`)
+      },
+      comboBurst: {
+        id: 'comboBurst', type: 'combo', cost: 1, icon: '🌀',
+        nameZh: '星环连击', nameEn: 'Orbit Combo',
+        dmg: 4, upgDmg: 6, comboMult: 3, upgComboMult: 4,
+        desc: (c) => t(`造成 ${c.dmg} + 本回合已出牌数×${c.comboMult} 伤害`, `Deal ${c.dmg} + ${c.comboMult} per card played`)
+      },
+      aegis: {
+        id: 'aegis', type: 'defend', cost: 2, icon: '💠',
+        nameZh: '苍穹圣盾', nameEn: 'Celestial Aegis',
+        block: 13, upgBlock: 18,
+        desc: (c) => t(`获得 ${c.block} 点高额护盾`, `Gain ${c.block} Block`)
+      },
+      bashGuard: {
+        id: 'bashGuard', type: 'defend', cost: 1, icon: '🔰',
+        nameZh: '盾击反制', nameEn: 'Shield Bash',
+        dmg: 5, upgDmg: 7, block: 5, upgBlock: 7,
+        desc: (c) => t(`造成 ${c.dmg} 伤害并获得 ${c.block} 护盾`, `Deal ${c.dmg} dmg & gain ${c.block} Block`)
+      },
+      plague: {
+        id: 'plague', type: 'poison', cost: 1, icon: '🧪',
+        nameZh: '星瘴扩散', nameEn: 'Miasma Cloud',
+        poison: 5, upgPoison: 7, aoe: true,
+        desc: (c) => t(`对所有敌人施加 ${c.poison} 层中毒`, `Apply ${c.poison} Poison to ALL enemies`)
+      },
+      surge: {
+        id: 'surge', type: 'focus', cost: 0, icon: '🔋',
+        nameZh: '星能涌动', nameEn: 'Star Surge',
+        energy: 1, upgEnergy: 2, draw: 1, upgDraw: 1,
+        desc: (c) => t(`回复 ${c.energy} 能量并抽 ${c.draw} 张牌`, `Gain ${c.energy} Energy & draw ${c.draw}`)
+      },
+      cleave: {
+        id: 'cleave', type: 'attack', cost: 1, icon: '🌙',
+        nameZh: '新月横扫', nameEn: 'Crescent Cleave',
+        dmg: 7, upgDmg: 10, aoe: true,
+        desc: (c) => t(`对所有敌人造成 ${c.dmg} 伤害`, `Deal ${c.dmg} dmg to ALL enemies`)
+      },
+      catalyze: {
+        id: 'catalyze', type: 'poison', cost: 1, icon: '💜',
+        nameZh: '剧毒爆发', nameEn: 'Toxic Bloom',
+        dmg: 4, upgDmg: 6, poisonTrigger: true,
+        desc: (c) => t(`造成 ${c.dmg} 伤害，并立即翻倍目标中毒层数`, `Deal ${c.dmg} dmg & double target Poison`)
+      },
+      siphon: {
+        id: 'siphon', type: 'combo', cost: 2, icon: '🩸',
+        nameZh: '星灵虹吸', nameEn: 'Astral Siphon',
+        dmg: 9, upgDmg: 12, heal: 5, upgHeal: 8,
+        desc: (c) => t(`造成 ${c.dmg} 伤害并恢复 ${c.heal} 生命`, `Deal ${c.dmg} dmg & heal ${c.heal} HP`)
+      }
+    };
+
+    const DRAFT_POOL = ['heavy', 'twin', 'comboBurst', 'aegis', 'bashGuard', 'plague', 'surge', 'cleave', 'catalyze', 'siphon', 'focus', 'venom'];
+
+    const ENEMY_TEMPLATES = {
+      viper: {
+        nameZh: '星蚀毒蛇', nameEn: 'Void Viper', icon: 'snake', hp: 20,
+        actions: [
+          { type: 'atk', a: 7 },
+          { type: 'atk', a: 5, d: 4 },
+          { type: 'buf', str: 2 }
+        ]
+      },
+      hound: {
+        nameZh: '幽影狼', nameEn: 'Shadow Hound', icon: 'wolf', hp: 26,
+        actions: [
+          { type: 'atk', a: 9 },
+          { type: 'atk', a: 6, d: 5 },
+          { type: 'buf', str: 2, d: 4 }
+        ]
+      },
+      golem: {
+        nameZh: '星石魔像', nameEn: 'Rune Golem', icon: 'golem', hp: 38,
+        actions: [
+          { type: 'def', d: 10 },
+          { type: 'atk', a: 11 },
+          { type: 'atk', a: 8, d: 6 }
+        ]
+      },
+      wraith: {
+        nameZh: '星渊幽灵', nameEn: 'Star Wraith', icon: 'wraith', hp: 32,
+        actions: [
+          { type: 'atk', a: 10 },
+          { type: 'buf', str: 3 },
+          { type: 'atk', a: 7, d: 7 }
+        ]
+      },
+      knight: {
+        nameZh: '古塔重骑', nameEn: 'Spire Knight', icon: 'knight', hp: 46,
+        actions: [
+          { type: 'atk', a: 13 },
+          { type: 'atk', a: 9, d: 9 },
+          { type: 'def', d: 14, str: 2 }
+        ]
+      },
+      boss: {
+        nameZh: '星渊塔主', nameEn: 'Astral Sovereign', icon: 'boss', hp: 115, boss: true,
+        actions: [
+          { type: 'atk', a: 16 },
+          { type: 'atk', a: 12, d: 12 },
+          { type: 'buf', str: 3, d: 15 },
+          { type: 'atk', a: 19 }
+        ]
+      }
+    };
+
+    const FLOOR_CONFIGS = [
+      { stageZh: '星塔前厅', stageEn: 'Spire Entry', enemies: ['viper'] },
+      { stageZh: '回廊暗影', stageEn: 'Shadow Hall', enemies: ['viper', 'viper'] },
+      { stageZh: '荒原犬舍', stageEn: 'Hound Den', enemies: ['hound'] },
+      { stageZh: '石像守卫', stageEn: 'Rune Gate', enemies: ['golem'] },
+      { stageZh: '双影伏击', stageEn: 'Twin Ambush', enemies: ['hound', 'viper'] },
+      { stageZh: '幽灵星库', stageEn: 'Wraith Vault', enemies: ['wraith', 'viper'] },
+      { stageZh: '重甲阶梯', stageEn: 'Iron Stairs', enemies: ['knight'] },
+      { stageZh: '双魔像阵', stageEn: 'Stone Bastion', enemies: ['golem', 'wraith'] },
+      { stageZh: '骑士双卫', stageEn: 'Twin Knights', enemies: ['knight', 'hound'] },
+      { stageZh: '塔顶禁卫', stageEn: 'Apex Guard', enemies: ['knight', 'wraith'] },
+      { stageZh: '星渊王座', stageEn: 'Astral Throne', enemies: ['boss'] }
+    ];
+
+    const CAMPFIRE_AFTER_FLOORS = new Set([3, 6, 9, 10]);
+
+    let uidCounter = 1;
+    function makeCardInstance(defId, upgraded = false) {
+      const base = CARD_DEFS[defId];
+      return {
+        uid: uidCounter++,
+        defId,
+        type: base.type,
+        cost: base.cost,
+        icon: base.icon,
+        upgraded,
+        dmg: upgraded && base.upgDmg !== undefined ? base.upgDmg : (base.dmg || 0),
+        block: upgraded && base.upgBlock !== undefined ? base.upgBlock : (base.block || 0),
+        str: upgraded && base.upgStr !== undefined ? base.upgStr : (base.str || 0),
+        poison: upgraded && base.upgPoison !== undefined ? base.upgPoison : (base.poison || 0),
+        draw: upgraded && base.upgDraw !== undefined ? base.upgDraw : (base.draw || 0),
+        energy: upgraded && base.upgEnergy !== undefined ? base.upgEnergy : (base.energy || 0),
+        heal: upgraded && base.upgHeal !== undefined ? base.upgHeal : (base.heal || 0),
+        hits: base.hits || 1,
+        comboMult: upgraded && base.upgComboMult !== undefined ? base.upgComboMult : (base.comboMult || 0),
+        aoe: !!base.aoe,
+        poisonTrigger: !!base.poisonTrigger
+      };
+    }
+
+    function cardDisplayName(card) {
+      const base = CARD_DEFS[card.defId];
+      return t(base.nameZh, base.nameEn) + (card.upgraded ? '+' : '');
+    }
+
+    function cardTypeLabel(type) {
+      const map = {
+        attack: ['攻击', 'ATK'],
+        defend: ['防御', 'DEF'],
+        focus: ['蓄能', 'FOC'],
+        poison: ['毒术', 'PSN'],
+        combo: ['连击', 'CMB']
+      };
+      const pair = map[type] || ['技能', 'SKL'];
+      return t(pair[0], pair[1]);
+    }
+
+    // Game State
+    let floor = 1;
+    let turn = 1;
+    let score = 0;
+    let comboCount = 0;
+    let busy = false;
+    let gameOver = false;
+    let activeModal = null; // 'draft' | 'campfire' | 'upgrade'
+
+    let player = { hp: 60, maxHp: 60, block: 0, str: 0, energy: 3, maxEnergy: 3 };
+    let masterDeck = [];
+    let drawPile = [];
+    let hand = [];
+    let discardPile = [];
+    let enemies = [];
+    let targetIdx = 0;
+    let draftChoices = [];
+
+    // DOM refs
+    const txtFloor = document.getElementById('txt-floor');
+    const txtStage = document.getElementById('txt-stage');
+    const lblDeck = document.getElementById('lbl-deck');
+    const valDeck = document.getElementById('val-deck');
+    const lblTurn = document.getElementById('lbl-turn');
+    const valTurn = document.getElementById('val-turn');
+    const heroTag = document.getElementById('hero-tag');
+    const heroName = document.getElementById('hero-name');
+    const heroSvg = document.getElementById('hero-svg');
+    const heroHpFill = document.getElementById('hero-hp-fill');
+    const heroHpTxt = document.getElementById('hero-hp-txt');
+    const heroStatuses = document.getElementById('hero-statuses');
+    const heroBox = document.getElementById('hero-box');
+    const enemiesSide = document.getElementById('enemies-side');
+    const valEnergy = document.getElementById('val-energy');
+    const lblDraw = document.getElementById('lbl-draw');
+    const valDraw = document.getElementById('val-draw');
+    const lblDiscard = document.getElementById('lbl-discard');
+    const valDiscard = document.getElementById('val-discard');
+    const lblCombo = document.getElementById('lbl-combo');
+    const valCombo = document.getElementById('val-combo');
+    const btnEnd = document.getElementById('btn-end');
+    const handArea = document.getElementById('hand-area');
+    const modal = document.getElementById('modal');
+    const modalBox = document.getElementById('modal-box');
+
+    heroSvg.innerHTML = SVG_ICONS.hero;
+
+    function shuffle(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function waitMs(ms) {
+      return new Promise(resolve => {
+        let elapsed = 0;
+        const step = 40;
+        const tick = () => {
+          if (!GlintSDK.isPaused()) elapsed += step;
+          if (elapsed >= ms) resolve();
+          else setTimeout(tick, step);
+        };
+        setTimeout(tick, step);
+      });
+    }
+
+    function spawnFloater(container, text, color) {
+      const el = document.createElement('div');
+      el.className = 'floater';
+      el.style.color = color;
+      el.textContent = text;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 760);
+    }
+
+    function pickEnemyIntent(enemy) {
+      const tpl = ENEMY_TEMPLATES[enemy.tplId];
+      const act = tpl.actions[Math.floor(Math.random() * tpl.actions.length)];
+      const scale = enemy.boss ? 1 : (1 + (floor - 1) * 0.06);
+      enemy.intent = {
+        type: act.type,
+        a: act.a ? Math.round(act.a * scale) : 0,
+        d: act.d ? Math.round(act.d * scale) : 0,
+        str: act.str || 0
+      };
+    }
+
+    function startFloor(floorNum) {
+      floor = floorNum;
+      turn = 1;
+      comboCount = 0;
+      busy = false;
+      player.block = 0;
+      player.str = 0;
+      player.energy = player.maxEnergy;
+
+      const cfg = FLOOR_CONFIGS[floor - 1];
+      const hpScale = floor === TOTAL_FLOORS ? 1 : (1 + (floor - 1) * 0.08);
+      enemies = cfg.enemies.map((tplId, idx) => {
+        const tpl = ENEMY_TEMPLATES[tplId];
+        const maxHp = Math.round(tpl.hp * hpScale);
+        const e = {
+          id: 'e-' + floor + '-' + idx,
+          tplId,
+          nameZh: tpl.nameZh,
+          nameEn: tpl.nameEn,
+          icon: tpl.icon,
+          boss: !!tpl.boss,
+          hp: maxHp,
+          maxHp,
+          block: 0,
+          str: 0,
+          poison: 0,
+          intent: null
+        };
+        pickEnemyIntent(e);
+        return e;
+      });
+      targetIdx = 0;
+
+      drawPile = shuffle([...masterDeck]);
+      hand = [];
+      discardPile = [];
+      drawCards(5);
+      renderAll();
+    }
+
+    function drawCards(count) {
+      for (let i = 0; i < count; i++) {
+        if (hand.length >= 8) break;
+        if (drawPile.length === 0) {
+          if (discardPile.length === 0) break;
+          drawPile = shuffle(discardPile.splice(0));
+        }
+        if (drawPile.length > 0) hand.push(drawPile.pop());
+      }
+    }
+
+    function ensureAliveTarget() {
+      if (enemies[targetIdx] && enemies[targetIdx].hp > 0) return;
+      const alive = enemies.findIndex(e => e.hp > 0);
+      if (alive !== -1) targetIdx = alive;
+    }
+
+    function dealDamageToEnemy(enemy, rawDmg, idx) {
+      if (enemy.hp <= 0) return;
+      let dmg = Math.max(0, rawDmg);
+      const absorbed = Math.min(enemy.block, dmg);
+      enemy.block -= absorbed;
+      const hpLoss = dmg - absorbed;
+      enemy.hp = Math.max(0, enemy.hp - hpLoss);
+
+      const el = document.getElementById(enemy.id);
+      if (el) {
+        el.classList.remove('hit-shake');
+        void el.offsetWidth;
+        el.classList.add('hit-shake');
+        spawnFloater(el, hpLoss > 0 ? '-' + hpLoss : t('格挡', 'BLK'), hpLoss > 0 ? '#f87171' : '#7dd3fc');
+      }
+      if (hpLoss > 0) score += hpLoss * 3;
+      if (enemy.hp === 0) {
+        score += enemy.boss ? 1000 : 120;
+        GlintSDK.sfx.clear();
+      }
+    }
+
+    function playCard(handIndex) {
+      if (busy || gameOver || GlintSDK.isPaused() || activeModal) return;
+      const card = hand[handIndex];
+      if (!card || card.cost > player.energy) {
+        GlintSDK.sfx.hit();
+        return;
+      }
+
+      ensureAliveTarget();
+      const target = enemies[targetIdx];
+      if (!target) return;
+
+      player.energy -= card.cost;
+      hand.splice(handIndex, 1);
+      discardPile.push(card);
+
+      const currentComboBefore = comboCount;
+      comboCount++;
+      if (comboCount >= 3) score += comboCount * 10;
+
+      // Apply card effects
+      if (card.dmg > 0 || card.comboMult > 0) {
+        heroBox.classList.remove('attack-lunge-r');
+        void heroBox.offsetWidth;
+        heroBox.classList.add('attack-lunge-r');
+        GlintSDK.sfx.shoot();
+
+        const basePerHit = card.dmg + player.str + (card.comboMult ? currentComboBefore * card.comboMult : 0);
+        for (let h = 0; h < card.hits; h++) {
+          if (card.aoe) {
+            enemies.forEach((e, i) => { if (e.hp > 0) dealDamageToEnemy(e, basePerHit, i); });
+          } else {
+            ensureAliveTarget();
+            if (enemies[targetIdx] && enemies[targetIdx].hp > 0) {
+              dealDamageToEnemy(enemies[targetIdx], basePerHit, targetIdx);
+            }
+          }
+        }
+      }
+
+      if (card.block > 0) {
+        player.block += card.block;
+        GlintSDK.sfx.tap();
+        spawnFloater(heroBox, '+' + card.block + ' 🛡️', '#7dd3fc');
+      }
+
+      if (card.str > 0) {
+        player.str += card.str;
+        GlintSDK.sfx.powerup();
+        spawnFloater(heroBox, '+' + card.str + ' ✨', '#fde68a');
+      }
+
+      if (card.poison > 0) {
+        GlintSDK.sfx.merge();
+        if (card.aoe) {
+          enemies.forEach(e => {
+            if (e.hp > 0) {
+              e.poison += card.poison;
+              const el = document.getElementById(e.id);
+              if (el) spawnFloater(el, '+' + card.poison + ' ☠️', '#d8b4fe');
+            }
+          });
+        } else if (target.hp > 0) {
+          target.poison += card.poison;
+          const el = document.getElementById(target.id);
+          if (el) spawnFloater(el, '+' + card.poison + ' ☠️', '#d8b4fe');
+        }
+      }
+
+      if (card.poisonTrigger && target.hp > 0 && target.poison > 0) {
+        const added = target.poison;
+        target.poison += added;
+        const el = document.getElementById(target.id);
+        if (el) spawnFloater(el, '×2 ☠️', '#e879f9');
+      }
+
+      if (card.heal > 0) {
+        const before = player.hp;
+        player.hp = Math.min(player.maxHp, player.hp + card.heal);
+        const healed = player.hp - before;
+        if (healed > 0) spawnFloater(heroBox, '+' + healed + ' ❤', '#34d399');
+      }
+
+      if (card.energy > 0) {
+        player.energy += card.energy;
+        GlintSDK.sfx.powerup();
+        spawnFloater(heroBox, '+' + card.energy + ' ⚡', '#fbbf24');
+      }
+
+      if (card.draw > 0) {
+        drawCards(card.draw);
+      }
+
+      ensureAliveTarget();
+      GlintSDK.setScore(score);
+      renderAll();
+      checkFloorVictory();
+    }
+
+    async function endTurn() {
+      if (busy || gameOver || GlintSDK.isPaused() || activeModal) return;
+      busy = true;
+      btnEnd.disabled = true;
+      GlintSDK.sfx.tap();
+
+      // Discard remaining hand
+      while (hand.length > 0) discardPile.push(hand.pop());
+      renderAll();
+
+      // Enemy phase
+      for (let i = 0; i < enemies.length; i++) {
+        const e = enemies[i];
+        if (e.hp <= 0) continue;
+
+        // Poison ticks at start of enemy turn
+        if (e.poison > 0) {
+          const pDmg = e.poison;
+          e.hp = Math.max(0, e.hp - pDmg);
+          e.poison = Math.max(0, e.poison - 1);
+          score += pDmg * 3;
+          const el = document.getElementById(e.id);
+          if (el) spawnFloater(el, '-' + pDmg + ' ☠️', '#d8b4fe');
+          GlintSDK.sfx.hit();
+          renderAll();
+          await waitMs(320);
+          if (e.hp <= 0) {
+            score += e.boss ? 1000 : 120;
+            continue;
+          }
+        }
+
+        // Reset enemy block from previous turn before acting
+        e.block = 0;
+        const act = e.intent;
+        const el = document.getElementById(e.id);
+
+        if (act.d > 0) {
+          e.block += act.d;
+          if (el) spawnFloater(el, '+' + act.d + ' 🛡️', '#7dd3fc');
+          GlintSDK.sfx.move();
+        }
+        if (act.str > 0) {
+          e.str += act.str;
+          if (el) spawnFloater(el, '+' + act.str + ' ✨', '#fde68a');
+        }
+        if (act.a > 0) {
+          const totalAtk = act.a + e.str;
+          if (el) {
+            el.classList.remove('attack-lunge-l');
+            void el.offsetWidth;
+            el.classList.add('attack-lunge-l');
+          }
+          const blocked = Math.min(player.block, totalAtk);
+          player.block -= blocked;
+          const hpLoss = totalAtk - blocked;
+          player.hp = Math.max(0, player.hp - hpLoss);
+
+          heroBox.classList.remove('hit-shake');
+          void heroBox.offsetWidth;
+          heroBox.classList.add('hit-shake');
+          spawnFloater(heroBox, hpLoss > 0 ? '-' + hpLoss : t('完全格挡', 'BLOCKED'), hpLoss > 0 ? '#f87171' : '#7dd3fc');
+          GlintSDK.sfx.hit();
+        }
+
+        pickEnemyIntent(e);
+        renderAll();
+        await waitMs(380);
+
+        if (player.hp <= 0) {
+          handleDefeat();
+          return;
+        }
+      }
+
+      if (checkFloorVictory()) return;
+
+      // Next player turn
+      turn++;
+      comboCount = 0;
+      player.block = 0;
+      player.energy = player.maxEnergy;
+      drawCards(5);
+      busy = false;
+      GlintSDK.setScore(score);
+      renderAll();
+    }
+
+    function checkFloorVictory() {
+      if (enemies.every(e => e.hp <= 0)) {
+        score += 250 + player.hp * 4;
+        GlintSDK.setScore(score);
+        if (floor >= TOTAL_FLOORS) {
+          handleVictory();
+        } else {
+          GlintSDK.sfx.score();
+          openDraftModal();
+        }
+        return true;
+      }
+      return false;
+    }
+
+    function openDraftModal() {
+      activeModal = 'draft';
+      busy = false;
+      const pool = shuffle([...DRAFT_POOL]);
+      draftChoices = pool.slice(0, 3).map(id => makeCardInstance(id, floor >= 7 && Math.random() < 0.3));
+      renderModal();
+      modal.classList.add('open');
+    }
+
+    function proceedAfterDraft() {
+      if (CAMPFIRE_AFTER_FLOORS.has(floor)) {
+        activeModal = 'campfire';
+        renderModal();
+        modal.classList.add('open');
+      } else {
+        closeModal();
+        startFloor(floor + 1);
+      }
+    }
+
+    function closeModal() {
+      activeModal = null;
+      modal.classList.remove('open');
+    }
+
+    function renderModal() {
+      if (!activeModal) return;
+      if (activeModal === 'draft') {
+        modalBox.innerHTML = `
+          <h3>${t('战利品选牌', 'Choose a Reward Card')}</h3>
+          <p>${t(`已突破第 ${floor} 层！挑选 1 张新卡牌加入你的牌库。`, `Floor ${floor} cleared! Pick 1 card to add to your deck.`)}</p>
+          <div class="draft-grid" id="draft-grid"></div>
+          <button type="button" class="btn-ghost" id="btn-skip-draft">${t('跳过选牌（+100分，恢复5生命）', 'Skip (+100 Score, +5 HP)')}</button>
+        `;
+        const grid = document.getElementById('draft-grid');
+        draftChoices.forEach((card) => {
+          const cardEl = buildCardElement(card, false, () => {
+            masterDeck.push(card);
+            GlintSDK.sfx.powerup();
+            proceedAfterDraft();
+          });
+          grid.appendChild(cardEl);
+        });
+        document.getElementById('btn-skip-draft').addEventListener('click', () => {
+          score += 100;
+          player.hp = Math.min(player.maxHp, player.hp + 5);
+          GlintSDK.setScore(score);
+          GlintSDK.sfx.tap();
+          proceedAfterDraft();
+        });
+      } else if (activeModal === 'campfire') {
+        const upgradable = masterDeck.filter(c => !c.upgraded);
+        modalBox.innerHTML = `
+          <h3>${t('🔥 星火营地', '🔥 Starlight Campfire')}</h3>
+          <p>${t('在继续攀登古塔前，选择休整恢复或锻造升级一张卡牌。', 'Prepare for the next spire climb: Rest or Forge an upgrade.')}</p>
+          <div class="camp-grid">
+            <button type="button" class="camp-btn" id="btn-rest">
+              <span class="big-ic">💚</span>
+              <strong>${t('营地休整', 'Rest')}</strong>
+              <span>${t('恢复 24 点生命值', 'Heal 24 HP')} (${player.hp}/${player.maxHp})</span>
+            </button>
+            <button type="button" class="camp-btn" id="btn-forge" ${upgradable.length === 0 ? 'disabled' : ''}>
+              <span class="big-ic">⚒️</span>
+              <strong>${t('星炉锻造', 'Forge Upgrade')}</strong>
+              <span>${t('永久强化牌库中的1张牌', 'Permanently upgrade 1 card')}</span>
+            </button>
+          </div>
+        `;
+        document.getElementById('btn-rest').addEventListener('click', () => {
+          player.hp = Math.min(player.maxHp, player.hp + 24);
+          GlintSDK.sfx.powerup();
+          closeModal();
+          startFloor(floor + 1);
+        });
+        const forgeBtn = document.getElementById('btn-forge');
+        if (forgeBtn && upgradable.length > 0) {
+          forgeBtn.addEventListener('click', () => {
+            GlintSDK.sfx.tap();
+            activeModal = 'upgrade';
+            renderModal();
+          });
+        }
+      } else if (activeModal === 'upgrade') {
+        const upgradable = masterDeck.filter(c => !c.upgraded);
+        modalBox.innerHTML = `
+          <h3>${t('⚒️ 选择要强化的卡牌', '⚒️ Select a Card to Upgrade')}</h3>
+          <p>${t('强化后卡牌数值将永久提升（标记为 +）。', 'Upgraded cards gain permanently boosted stats (+).')}</p>
+          <div class="upgrade-list" id="upgrade-list"></div>
+          <button type="button" class="btn-ghost" id="btn-back-camp">${t('返回营地', 'Back to Campfire')}</button>
+        `;
+        const list = document.getElementById('upgrade-list');
+        upgradable.forEach((card) => {
+          const preview = makeCardInstance(card.defId, true);
+          const el = buildCardElement(preview, false, () => {
+            const idx = masterDeck.indexOf(card);
+            if (idx !== -1) masterDeck[idx] = makeCardInstance(card.defId, true);
+            GlintSDK.sfx.powerup();
+            closeModal();
+            startFloor(floor + 1);
+          });
+          list.appendChild(el);
+        });
+        document.getElementById('btn-back-camp').addEventListener('click', () => {
+          GlintSDK.sfx.tap();
+          activeModal = 'campfire';
+          renderModal();
+        });
+      }
+    }
+
+    function buildCardElement(card, checkEnergy, onClick) {
+      const def = CARD_DEFS[card.defId];
+      const unplayable = checkEnergy && (card.cost > player.energy || busy);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `play-card type-${card.type}` + (unplayable ? ' unplayable' : '');
+      btn.innerHTML = `
+        <div class="card-top-row">
+          <span class="card-cost">${card.cost}</span>
+          <span class="card-type-tag">${cardTypeLabel(card.type)}</span>
+        </div>
+        <div class="card-title ${card.upgraded ? 'upgraded' : ''}">${cardDisplayName(card)}</div>
+        <div class="card-icon">${card.icon}</div>
+        <div class="card-desc">${def.desc(card)}</div>
+      `;
+      btn.addEventListener('click', onClick);
+      return btn;
+    }
+
+    function formatIntent(e) {
+      const i = e.intent;
+      if (!i) return { text: '…', cls: 'intent-buf' };
+      const parts = [];
+      if (i.a > 0) parts.push(`⚔️ ${i.a + e.str}`);
+      if (i.d > 0) parts.push(`🛡️ ${i.d}`);
+      if (i.str > 0) parts.push(`✨ +${i.str}`);
+      let cls = 'intent-buf';
+      if (i.a > 0 && (i.d > 0 || i.str > 0)) cls = 'intent-mix';
+      else if (i.a > 0) cls = 'intent-atk';
+      else if (i.d > 0) cls = 'intent-def';
+      return { text: parts.join(' '), cls };
+    }
+
+    function renderAll() {
+      const cfg = FLOOR_CONFIGS[floor - 1];
+      txtFloor.textContent = t(`第 ${floor} / ${TOTAL_FLOORS} 层`, `Floor ${floor} / ${TOTAL_FLOORS}`);
+      txtStage.textContent = t(cfg.stageZh, cfg.stageEn);
+      lblDeck.textContent = t('牌库', 'Deck');
+      valDeck.textContent = String(masterDeck.length);
+      lblTurn.textContent = t('回合', 'Turn');
+      valTurn.textContent = String(turn);
+
+      heroTag.textContent = t('✦ 星辉旅者', '✦ Spire Walker');
+      heroName.textContent = t('冒险者', 'Hero');
+      heroHpFill.style.width = Math.max(0, (player.hp / player.maxHp) * 100) + '%';
+      heroHpTxt.textContent = `${player.hp} / ${player.maxHp}`;
+
+      heroStatuses.innerHTML = '';
+      if (player.block > 0) heroStatuses.innerHTML += `<span class="st-pill st-block">🛡️ ${player.block}</span>`;
+      if (player.str > 0) heroStatuses.innerHTML += `<span class="st-pill st-str">✨ +${player.str}</span>`;
+
+      enemiesSide.innerHTML = '';
+      enemies.forEach((e, idx) => {
+        const intent = formatIntent(e);
+        const card = document.createElement('div');
+        card.id = e.id;
+        card.className = 'combatant enemy-card' + (idx === targetIdx && e.hp > 0 ? ' targeted' : '') + (e.hp <= 0 ? ' dead' : '') + (e.boss ? ' boss' : '');
+        card.innerHTML = `
+          <div class="intent-badge ${intent.cls}">${intent.text}</div>
+          <div class="avatar-box">${SVG_ICONS[e.icon]}</div>
+          <div class="unit-name">${t(e.nameZh, e.nameEn)}</div>
+          <div class="hp-bar-wrap">
+            <div class="hp-fill" style="width:${Math.max(0, (e.hp / e.maxHp) * 100)}%"></div>
+            <div class="hp-text">${e.hp} / ${e.maxHp}</div>
+          </div>
+          <div class="statuses">
+            ${e.block > 0 ? `<span class="st-pill st-block">🛡️ ${e.block}</span>` : ''}
+            ${e.str > 0 ? `<span class="st-pill st-str">✨ +${e.str}</span>` : ''}
+            ${e.poison > 0 ? `<span class="st-pill st-psn">☠️ ${e.poison}</span>` : ''}
+          </div>
+        `;
+        card.addEventListener('click', () => {
+          if (e.hp <= 0 || busy) return;
+          targetIdx = idx;
+          GlintSDK.sfx.tap();
+          renderAll();
+        });
+        enemiesSide.appendChild(card);
+      });
+
+      valEnergy.textContent = `${player.energy} / ${player.maxEnergy}`;
+      lblDraw.textContent = t('抽牌', 'Draw');
+      valDraw.textContent = String(drawPile.length);
+      lblDiscard.textContent = t('弃牌', 'Discard');
+      valDiscard.textContent = String(discardPile.length);
+      lblCombo.textContent = t('连击', 'Combo');
+      valCombo.textContent = String(comboCount);
+      btnEnd.textContent = t('结束回合', 'End Turn');
+      btnEnd.disabled = busy || gameOver || !!activeModal;
+
+      handArea.innerHTML = '';
+      hand.forEach((c, idx) => {
+        handArea.appendChild(buildCardElement(c, true, () => playCard(idx)));
+      });
+
+      if (activeModal) renderModal();
+    }
+
+    function handleVictory() {
+      gameOver = true;
+      busy = false;
+      score += player.hp * 15;
+      const res = GlintSDK.setScore(score);
+      GlintSDK.sfx.win();
+      GlintSDK.happyTime();
+      GlintSDK.gameplayStop();
+      GlintSDK.showOverlay({
+        badgeZh: res.isNewBest ? '新纪录登顶' : '登顶古塔',
+        badgeEn: res.isNewBest ? 'NEW RECORD' : 'SPIRE CONQUERED',
+        titleZh: '星渊塔主已陨落！',
+        titleEn: 'Spire Cleared!',
+        descZh: `你构筑了 ${masterDeck.length} 张星牌，剩余 ${player.hp} 生命值征服全部 11 层古塔！`,
+        descEn: `Conquered all 11 floors with a ${masterDeck.length}-card deck and ${player.hp} HP remaining!`,
+        score: res.score,
+        best: res.best,
+        btnZh: '再次攀塔',
+        btnEn: 'Climb Again',
+        onAction: initRun
+      });
+    }
+
+    function handleDefeat() {
+      gameOver = true;
+      busy = false;
+      const res = GlintSDK.setScore(score);
+      GlintSDK.sfx.fail();
+      GlintSDK.gameplayStop();
+      GlintSDK.showOverlay({
+        badgeZh: '征程止步',
+        badgeEn: 'RUN ENDED',
+        titleZh: `倒在第 ${floor} 层`,
+        titleEn: `Fallen on Floor ${floor}`,
+        descZh: '调整护盾、毒术与连击节奏，再次挑战星渊古塔吧！',
+        descEn: 'Balance Block, Poison, and Combos to climb higher on your next run.',
+        score: res.score,
+        best: res.best,
+        btnZh: '重新开始',
+        btnEn: 'Try Again',
+        onAction: initRun
+      });
+    }
+
+    function initRun() {
+      closeModal();
+      gameOver = false;
+      busy = false;
+      score = 0;
+      player = { hp: 60, maxHp: 60, block: 0, str: 0, energy: 3, maxEnergy: 3 };
+      masterDeck = [
+        makeCardInstance('strike'),
+        makeCardInstance('strike'),
+        makeCardInstance('strike'),
+        makeCardInstance('strike'),
+        makeCardInstance('guard'),
+        makeCardInstance('guard'),
+        makeCardInstance('guard'),
+        makeCardInstance('guard'),
+        makeCardInstance('focus'),
+        makeCardInstance('venom')
+      ];
+      GlintSDK.setScore(0);
+      GlintSDK.gameplayStart();
+      startFloor(1);
+    }
+
+    btnEnd.addEventListener('click', endTurn);
+
+    GlintSDK.mountHUD({
+      slug: SLUG,
+      titleZh: '古塔牌阵',
+      titleEn: 'Spire Cards',
+      onPause: () => {},
+      onRestart: () => initRun(),
+      onLang: () => renderAll()
+    });
+
+    initRun();
+
+    GlintSDK.showOverlay({
+      badgeZh: '回合制卡牌地牢',
+      badgeEn: 'DECKBUILDER ROGUELITE',
+      titleZh: '古塔牌阵',
+      titleEn: 'Spire Cards',
+      descZh: '每回合拥有 3 点能量，打出攻击、护盾、聚力、剧毒与连击牌，突破 10 层守卫与最终塔主。战后选牌、营地回血或锻造强化！',
+      descEn: 'Spend 3 Energy per turn on Attack, Shield, Focus, Poison & Combo cards. Draft rewards, heal or forge upgrades at campfires, and defeat the Floor 11 Boss!',
+      btnZh: '踏入古塔',
+      btnEn: 'Enter Spire',
+      onAction: () => {}
+    });
+  })();
+  </script>
+</body>
+</html>

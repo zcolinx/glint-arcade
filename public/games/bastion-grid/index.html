@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Bastion Grid — 霓虹防塔</title>
+  <style>
+    :root {
+      --bg: #080d1c;
+      --surface: rgba(15, 23, 42, 0.94);
+      --border: rgba(148, 163, 184, 0.24);
+      --cyan: #22d3ee;
+      --gold: #fbbf24;
+      --emerald: #34d399;
+      --rose: #fb7185;
+      --violet: #a78bfa;
+      --orange: #fb923c;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #app {
+      position: fixed;
+      top: 48px;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      display: flex;
+      flex-direction: column;
+      background: radial-gradient(circle at 50% 35%, #111c36 0%, #080d1c 75%);
+    }
+    /* Top tactical strip */
+    #tactical-bar {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 10px;
+      background: rgba(11, 18, 32, 0.88);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .stats-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .stat-pill {
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 12px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .stat-pill.gold { color: var(--gold); }
+    .stat-pill.life { color: var(--rose); }
+    .stat-pill.wave { color: var(--cyan); }
+    .actions-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .mini-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: #1e293b;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    }
+    .mini-btn:active { transform: scale(0.95); }
+    .mini-btn.speed-on {
+      border-color: var(--cyan);
+      background: rgba(8, 145, 178, 0.34);
+      color: #a5f3fc;
+    }
+    .mini-btn.call-btn {
+      border-color: rgba(251, 191, 36, 0.55);
+      background: rgba(245, 158, 11, 0.22);
+      color: #fef3c7;
+    }
+    .mini-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+    /* Canvas playfield */
+    #board-wrap {
+      flex: 1 1 auto;
+      position: relative;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px;
+      overflow: hidden;
+    }
+    #game-canvas {
+      display: block;
+      touch-action: none;
+      cursor: pointer;
+      border-radius: 10px;
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
+    }
+    #toast {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid rgba(251, 113, 133, 0.65);
+      color: #fecdd3;
+      border-radius: 999px;
+      padding: 5px 14px;
+      font-size: 12px;
+      font-weight: 800;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+      z-index: 30;
+      white-space: nowrap;
+    }
+    #toast.show { opacity: 1; }
+    #toast.good {
+      border-color: rgba(52, 211, 153, 0.65);
+      color: #a7f3d0;
+    }
+    /* Inspector Bar (pops cleanly above dock when a placed tower is tapped) */
+    #inspector {
+      flex: 0 0 auto;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      background: rgba(15, 23, 42, 0.96);
+      border-top: 1px solid rgba(34, 211, 238, 0.4);
+      flex-wrap: wrap;
+    }
+    #inspector.show { display: flex; }
+    .insp-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .insp-title { font-weight: 900; color: #fff; }
+    .insp-meta { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+    .insp-actions { display: flex; align-items: center; gap: 6px; }
+    .insp-btn {
+      appearance: none;
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+    .insp-btn.upg {
+      background: rgba(16, 185, 129, 0.24);
+      border-color: rgba(52, 211, 153, 0.55);
+      color: #a7f3d0;
+    }
+    .insp-btn.upg:disabled { opacity: 0.4; cursor: not-allowed; }
+    .insp-btn.sell {
+      background: rgba(244, 63, 94, 0.2);
+      border-color: rgba(251, 113, 133, 0.5);
+      color: #fecdd3;
+    }
+    .insp-btn.close {
+      background: #1e293b;
+      border-color: var(--border);
+      color: var(--muted);
+    }
+    /* Bottom Build Dock */
+    #dock {
+      flex: 0 0 auto;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      padding: 7px 8px;
+      background: rgba(11, 18, 32, 0.96);
+      border-top: 1px solid var(--border);
+    }
+    .tower-card {
+      appearance: none;
+      background: #131f38;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 6px;
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      transition: border-color 0.14s, background 0.14s, transform 0.1s;
+    }
+    .tower-card:active { transform: scale(0.96); }
+    .tower-card.selected {
+      border-color: var(--cyan);
+      background: rgba(34, 211, 238, 0.15);
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.22);
+    }
+    .tower-card.cant-afford { opacity: 0.52; }
+    .tc-top {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .tc-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex: 0 0 auto;
+    }
+    .tc-cost {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--gold);
+      font-variant-numeric: tabular-nums;
+    }
+    .tc-role {
+      font-size: 10px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+    @media (max-width: 520px) {
+      #tactical-bar { padding: 5px 7px; }
+      .stat-pill { padding: 2px 7px; font-size: 11px; }
+      .mini-btn { padding: 4px 8px; font-size: 11px; }
+      .tc-top { font-size: 11px; }
+      .tc-role { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="tactical-bar">
+      <div class="stats-left">
+        <div class="stat-pill gold">💰 <span id="val-gold">160</span></div>
+        <div class="stat-pill life">❤ <span id="val-life">20</span></div>
+        <div class="stat-pill wave"><span id="lbl-wave">波次</span> <span id="val-wave">0</span></div>
+      </div>
+      <div class="actions-right">
+        <button type="button" class="mini-btn" id="btn-speed">1x</button>
+        <button type="button" class="mini-btn call-btn" id="btn-wave">⚡ 提前召波</button>
+      </div>
+    </div>
+
+    <div id="board-wrap">
+      <canvas id="game-canvas"></canvas>
+      <div id="toast"></div>
+    </div>
+
+    <div id="inspector">
+      <div class="insp-info">
+        <span class="insp-title" id="insp-title">脉冲炮 Lv.1</span>
+        <span class="insp-meta" id="insp-meta">伤害 14 · 射程 2.8</span>
+      </div>
+      <div class="insp-actions">
+        <button type="button" class="insp-btn upg" id="btn-upg">升级 💰45</button>
+        <button type="button" class="insp-btn sell" id="btn-sell">出售 +38</button>
+        <button type="button" class="insp-btn close" id="btn-close-insp">✕</button>
+      </div>
+    </div>
+
+    <div id="dock"></div>
+  </div>
+
+  <script src="./glint-sdk.js"></script>
+  <script>
+  (() => {
+    const SDK = window.GlintSDK;
+    const boardWrap = document.getElementById('board-wrap');
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    const elGold = document.getElementById('val-gold');
+    const elLife = document.getElementById('val-life');
+    const elWaveLbl = document.getElementById('lbl-wave');
+    const elWaveVal = document.getElementById('val-wave');
+    const btnSpeed = document.getElementById('btn-speed');
+    const btnWave = document.getElementById('btn-wave');
+    const elToast = document.getElementById('toast');
+    const elInspector = document.getElementById('inspector');
+    const elInspTitle = document.getElementById('insp-title');
+    const elInspMeta = document.getElementById('insp-meta');
+    const btnUpg = document.getElementById('btn-upg');
+    const btnSell = document.getElementById('btn-sell');
+    const btnCloseInsp = document.getElementById('btn-close-insp');
+    const elDock = document.getElementById('dock');
+
+    const COLS = 12;
+    const ROWS = 9;
+    const ENTRY = { c: 0, r: 4 };
+    const EXIT = { c: COLS - 1, r: 4 };
+    const OBSTACLES = [
+      { c: 4, r: 2 },
+      { c: 7, r: 6 }
+    ];
+
+    const TOWER_TYPES = [
+      {
+        id: 'pulse',
+        zh: '脉冲炮', en: 'Pulse',
+        roleZh: '速射单体', roleEn: 'Rapid Shot',
+        color: '#22d3ee',
+        cost: 50,
+        damage: 14,
+        range: 2.75,
+        fireRate: 0.42,
+        projSpeed: 10.5
+      },
+      {
+        id: 'frost',
+        zh: '寒冰塔', en: 'Frost',
+        roleZh: '范围减速', roleEn: 'Slow Field',
+        color: '#60a5fa',
+        cost: 75,
+        damage: 9,
+        range: 2.6,
+        fireRate: 0.85,
+        projSpeed: 8.5,
+        slowFactor: 0.52,
+        slowDur: 2.4
+      },
+      {
+        id: 'laser',
+        zh: '激光塔', en: 'Rail Laser',
+        roleZh: '穿甲狙击', roleEn: 'Armor Pierce',
+        color: '#c084fc',
+        cost: 120,
+        damage: 34,
+        range: 4.1,
+        fireRate: 1.05,
+        instant: true
+      },
+      {
+        id: 'mortar',
+        zh: '溅射炮', en: 'Nova Mortar',
+        roleZh: '爆破群伤', roleEn: 'AoE Blast',
+        color: '#fb923c',
+        cost: 110,
+        damage: 26,
+        range: 3.3,
+        fireRate: 1.35,
+        projSpeed: 6.8,
+        splash: 1.35
+      }
+    ];
+    const TOWER_MAP = Object.fromEntries(TOWER_TYPES.map(t => [t.id, t]));
+
+    let cellSize = 44;
+    let dpr = 1;
+    let running = false;
+    let started = false;
+    let gameOver = false;
+    let lastTs = 0;
+    let tick = 0;
+
+    let gold = 160;
+    let life = 20;
+    let score = 0;
+    let wave = 0;
+    let speedMult = 1;
+    let nextWaveCd = 5.0;
+    let spawnQueue = [];
+    let spawnTimer = 0;
+
+    // Grid state: 0=empty, 1=rock, or tower object
+    let grid = [];
+    let distField = []; // BFS distance to EXIT
+    let previewPath = [];
+    let towers = [];
+    let enemies = [];
+    let projectiles = [];
+    let beams = [];
+    let particles = [];
+    let rings = [];
+
+    let selectedTool = 'pulse';
+    let inspectedTower = null;
+    let hoverCell = null;
+    let toastTimer = null;
+
+    function isObstacle(c, r) {
+      return OBSTACLES.some(o => o.c === c && o.r === r);
+    }
+
+    function initGrid() {
+      grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+      for (const o of OBSTACLES) grid[o.r][o.c] = { rock: true };
+    }
+
+    function computeBFS(blockedC = -1, blockedR = -1) {
+      const dist = Array.from({ length: ROWS }, () => Array(COLS).fill(Infinity));
+      const q = [{ c: EXIT.c, r: EXIT.r }];
+      dist[EXIT.r][EXIT.c] = 0;
+      const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+      let head = 0;
+      while (head < q.length) {
+        const cur = q[head++];
+        const d = dist[cur.r][cur.c] + 1;
+        for (let i = 0; i < 4; i++) {
+          const nc = cur.c + dirs[i][0];
+          const nr = cur.r + dirs[i][1];
+          if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS) continue;
+          if (dist[nr][nc] <= d) continue;
+          if (nc === blockedC && nr === blockedR) continue;
+          if (grid[nr][nc] !== null) continue;
+          dist[nr][nc] = d;
+          q.push({ c: nc, r: nr });
+        }
+      }
+      return dist;
+    }
+
+    function extractPath(dist) {
+      if (!isFinite(dist[ENTRY.r][ENTRY.c])) return [];
+      const path = [{ c: ENTRY.c, r: ENTRY.r }];
+      let c = ENTRY.c, r = ENTRY.r;
+      const dirs = [[1,0],[0,1],[0,-1],[-1,0]];
+      let guard = COLS * ROWS + 2;
+      while ((c !== EXIT.c || r !== EXIT.r) && guard-- > 0) {
+        let best = null, bestD = dist[r][c];
+        for (let i = 0; i < 4; i++) {
+          const nc = c + dirs[i][0], nr = r + dirs[i][1];
+          if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS) continue;
+          if (dist[nr][nc] < bestD) {
+            bestD = dist[nr][nc];
+            best = { c: nc, r: nr };
+          }
+        }
+        if (!best) break;
+        path.push(best);
+        c = best.c;
+        r = best.r;
+      }
+      return path;
+    }
+
+    function refreshPathField() {
+      distField = computeBFS();
+      previewPath = extractPath(distField);
+    }
+
+    function canPlaceTowerAt(c, r) {
+      if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return { ok: false, reason: 'bounds' };
+      if ((c === ENTRY.c && r === ENTRY.r) || (c === EXIT.c && r === EXIT.r)) return { ok: false, reason: 'portal' };
+      if (grid[r][c] !== null) return { ok: false, reason: 'occupied' };
+
+      // Check no enemy currently inside this cell
+      for (let i = 0; i < enemies.length; i++) {
+        const ec = Math.floor(enemies[i].x);
+        const er = Math.floor(enemies[i].y);
+        if (ec === c && er === r) return { ok: false, reason: 'enemy' };
+      }
+
+      // Strict BFS validation: Entry -> Exit AND every active enemy -> Exit
+      const testDist = computeBFS(c, r);
+      if (!isFinite(testDist[ENTRY.r][ENTRY.c])) return { ok: false, reason: 'blocked' };
+      for (let i = 0; i < enemies.length; i++) {
+        const ec = Math.max(0, Math.min(COLS - 1, Math.floor(enemies[i].x)));
+        const er = Math.max(0, Math.min(ROWS - 1, Math.floor(enemies[i].y)));
+        if (!isFinite(testDist[er][ec])) return { ok: false, reason: 'blocked' };
+      }
+      return { ok: true, dist: testDist };
+    }
+
+    function showToast(msg, good = false) {
+      elToast.textContent = msg;
+      elToast.classList.toggle('good', good);
+      elToast.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => elToast.classList.remove('show'), 1500);
+    }
+
+    function resize() {
+      const rect = boardWrap.getBoundingClientRect();
+      const padW = Math.max(240, rect.width - 12);
+      const padH = Math.max(180, rect.height - 12);
+      cellSize = Math.floor(Math.min(padW / COLS, padH / ROWS));
+      cellSize = Math.max(24, Math.min(68, cellSize));
+      const cw = cellSize * COLS;
+      const ch = cellSize * ROWS;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.style.width = cw + 'px';
+      canvas.style.height = ch + 'px';
+      canvas.width = Math.floor(cw * dpr);
+      canvas.height = Math.floor(ch * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function buildDock() {
+      elDock.innerHTML = '';
+      TOWER_TYPES.forEach(t => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'tower-card' + (selectedTool === t.id ? ' selected' : '') + (gold < t.cost ? ' cant-afford' : '');
+        btn.dataset.id = t.id;
+        btn.innerHTML = `
+          <div class="tc-top"><span class="tc-dot" style="background:${t.color};box-shadow:0 0 8px ${t.color}"></span><span>${SDK.t(t.zh, t.en)}</span></div>
+          <div class="tc-cost">💰${t.cost}</div>
+          <div class="tc-role">${SDK.t(t.roleZh, t.roleEn)}</div>
+        `;
+        btn.addEventListener('click', () => {
+          selectedTool = t.id;
+          inspectedTower = null;
+          elInspector.classList.remove('show');
+          SDK.sfx.tap();
+          buildDock();
+        });
+        elDock.appendChild(btn);
+      });
+    }
+
+    function updateInspector() {
+      if (!inspectedTower) {
+        elInspector.classList.remove('show');
+        return;
+      }
+      const tw = inspectedTower;
+      const def = TOWER_MAP[tw.type];
+      const maxLv = 4;
+      const upgCost = Math.round(def.cost * (0.72 + tw.level * 0.45));
+      const sellVal = Math.round(tw.invested * 0.75);
+
+      elInspTitle.textContent = `${SDK.t(def.zh, def.en)} Lv.${tw.level}`;
+      elInspMeta.textContent = SDK.t(
+        `伤害 ${Math.round(tw.damage)} · 射程 ${tw.range.toFixed(1)}`,
+        `DMG ${Math.round(tw.damage)} · RNG ${tw.range.toFixed(1)}`
+      );
+      if (tw.level >= maxLv) {
+        btnUpg.disabled = true;
+        btnUpg.textContent = SDK.t('已满级', 'MAX');
+      } else {
+        btnUpg.disabled = gold < upgCost;
+        btnUpg.textContent = SDK.t(`升级 💰${upgCost}`, `Upgrade 💰${upgCost}`);
+      }
+      btnSell.textContent = SDK.t(`出售 +${sellVal}`, `Sell +${sellVal}`);
+      elInspector.classList.add('show');
+    }
+
+    function updateHeaderUI() {
+      elGold.textContent = String(gold);
+      elLife.textContent = String(life);
+      elWaveLbl.textContent = SDK.t('波次', 'WAVE');
+      elWaveVal.textContent = String(wave);
+      btnSpeed.textContent = speedMult === 2 ? '2x ⏩' : '1x';
+      btnSpeed.classList.toggle('speed-on', speedMult === 2);
+
+      const canEarlyCall = spawnQueue.length === 0;
+      btnWave.disabled = !running || gameOver || !canEarlyCall;
+      if (wave === 0) {
+        btnWave.textContent = SDK.t('▶ 开始第 1 波', '▶ Start Wave 1');
+      } else if (canEarlyCall && enemies.length === 0 && nextWaveCd > 0) {
+        const bonus = Math.max(10, Math.round(nextWaveCd * 6));
+        btnWave.textContent = SDK.t(`⚡ 召波 (+${bonus}💰)`, `⚡ Call (+${bonus}💰)`);
+      } else if (canEarlyCall) {
+        btnWave.textContent = SDK.t('⚡ 提前召波 (+25💰)', '⚡ Call Next (+25💰)');
+      } else {
+        btnWave.textContent = SDK.t(`出兵中 (${spawnQueue.length})`, `Spawning (${spawnQueue.length})`);
+      }
+
+      // Refresh affordability on dock cards
+      const cards = elDock.querySelectorAll('.tower-card');
+      cards.forEach(c => {
+        const def = TOWER_MAP[c.dataset.id];
+        if (def) c.classList.toggle('cant-afford', gold < def.cost);
+      });
+      if (inspectedTower) updateInspector();
+    }
+
+    function startNextWave(earlyCall = false) {
+      if (earlyCall && wave > 0 && spawnQueue.length === 0) {
+        const bonus = enemies.length === 0 ? Math.max(10, Math.round(nextWaveCd * 6)) : 25;
+        gold += bonus;
+        score += bonus * 2;
+        SDK.setScore(score);
+        showToast(SDK.t(`提前召波奖励 +${bonus} 金币！`, `Early Wave Bonus +${bonus} Gold!`), true);
+        SDK.sfx.score();
+      }
+      wave++;
+      nextWaveCd = 8.5;
+      spawnQueue = [];
+      const count = 6 + Math.min(26, wave * 2);
+      const hpScale = Math.pow(1.19, wave - 1);
+      const isBossWave = wave % 5 === 0;
+
+      for (let i = 0; i < count; i++) {
+        let kind = 'scout';
+        if (wave >= 2 && i % 3 === 1) kind = 'runner';
+        if (wave >= 3 && i % 4 === 2) kind = 'armored';
+        if (wave >= 4 && i % 5 === 3) kind = 'brute';
+        spawnQueue.push({ kind, hpScale });
+      }
+      if (isBossWave) {
+        spawnQueue.push({ kind: 'boss', hpScale: hpScale * 1.15 });
+      }
+      spawnTimer = 0.25;
+      SDK.sfx.powerup();
+      updateHeaderUI();
+    }
+
+    function spawnEnemyUnit(spec) {
+      const k = spec.kind;
+      const base = {
+        scout:   { hp: 42,  spd: 1.45, armor: 0,  reward: 9,  dmg: 1, r: 0.26, color: '#fb7185' },
+        runner:  { hp: 30,  spd: 2.35, armor: 0,  reward: 11, dmg: 1, r: 0.22, color: '#facc15' },
+        armored: { hp: 72,  spd: 1.2,  armor: 8,  reward: 15, dmg: 2, r: 0.29, color: '#38bdf8' },
+        brute:   { hp: 135, spd: 0.95, armor: 3,  reward: 20, dmg: 2, r: 0.34, color: '#a78bfa' },
+        boss:    { hp: 460, spd: 0.85, armor: 10, reward: 85, dmg: 5, r: 0.42, color: '#f43f5e' }
+      }[k];
+
+      const maxHp = Math.round(base.hp * spec.hpScale);
+      enemies.push({
+        kind: k,
+        x: ENTRY.c + 0.5,
+        y: ENTRY.r + 0.5,
+        hp: maxHp,
+        maxHp,
+        speed: base.spd,
+        armor: base.armor,
+        reward: base.reward,
+        dmg: base.dmg,
+        r: base.r,
+        color: base.color,
+        slowTimer: 0,
+        slowFactor: 1,
+        hitFlash: 0
+      });
+    }
+
+    function addBurst(gx, gy, color, count = 10) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 0.8 + Math.random() * 2.4;
+        particles.push({
+          x: gx, y: gy,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp,
+          r: 2 + Math.random() * 2.5,
+          color,
+          life: 0.28 + Math.random() * 0.25,
+          maxLife: 0.53
+        });
+      }
+    }
+
+    function damageEnemy(enemy, rawDmg, ignoreArmor = false) {
+      const dmg = ignoreArmor ? rawDmg : Math.max(2, rawDmg - enemy.armor);
+      enemy.hp -= dmg;
+      enemy.hitFlash = 0.08;
+      if (enemy.hp <= 0 && !enemy.dead) {
+        enemy.dead = true;
+        gold += enemy.reward;
+        score += enemy.reward * 5 + wave * 4;
+        SDK.setScore(score);
+        addBurst(enemy.x, enemy.y, enemy.color, enemy.kind === 'boss' ? 24 : 11);
+        if (enemy.kind === 'boss') {
+          rings.push({ x: enemy.x, y: enemy.y, r: 0.2, maxR: 1.8, color: '#fbbf24', life: 0.45, maxLife: 0.45 });
+          SDK.sfx.win();
+          SDK.happyTime();
+        } else {
+          SDK.sfx.clear();
+        }
+      }
+    }
+
+    function triggerGameOver() {
+      gameOver = true;
+      running = false;
+      SDK.sfx.fail();
+      SDK.gameplayStop();
+      const res = SDK.setScore(score);
+      SDK.showOverlay({
+        badgeZh: `坚守至第 ${wave} 波`,
+        badgeEn: `SURVIVED TO WAVE ${wave}`,
+        titleZh: '防线失守',
+        titleEn: 'Bastion Breached',
+        descZh: '尝试交错建塔拉长蛇形迷宫，并用寒冰塔配合溅射炮压制集群！',
+        descEn: 'Weave a longer maze with staggered towers and pair Frost Spires with Nova Mortars!',
+        score: res.score,
+        best: res.best,
+        btnZh: '重建防线',
+        btnEn: 'Play Again',
+        onAction: () => restartGame()
+      });
+    }
+
+    function update(rawDt) {
+      const dt = rawDt * speedMult;
+      tick += dt;
+
+      // Wave scheduling
+      if (spawnQueue.length > 0) {
+        spawnTimer -= dt;
+        if (spawnTimer <= 0) {
+          const next = spawnQueue.shift();
+          spawnEnemyUnit(next);
+          spawnTimer = next.kind === 'boss' ? 1.1 : Math.max(0.32, 0.72 - wave * 0.015);
+          updateHeaderUI();
+        }
+      } else if (wave > 0 && enemies.length === 0) {
+        nextWaveCd -= rawDt; // real-time countdown so player can react comfortably
+        if (nextWaveCd <= 0) {
+          startNextWave(false);
+        } else {
+          updateHeaderUI();
+        }
+      }
+
+      // Move enemies along BFS distance field
+      const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        if (e.dead) { enemies.splice(i, 1); continue; }
+        if (e.hitFlash > 0) e.hitFlash -= dt;
+        if (e.slowTimer > 0) {
+          e.slowTimer -= dt;
+          if (e.slowTimer <= 0) e.slowFactor = 1;
+        }
+
+        const c = Math.max(0, Math.min(COLS - 1, Math.floor(e.x)));
+        const r = Math.max(0, Math.min(ROWS - 1, Math.floor(e.y)));
+
+        // Choose neighbor cell with smallest BFS distance
+        let targetC = c, targetR = r;
+        let bestD = distField[r][c];
+        for (let k = 0; k < 4; k++) {
+          const nc = c + dirs[k][0], nr = r + dirs[k][1];
+          if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS) continue;
+          if (distField[nr][nc] < bestD) {
+            bestD = distField[nr][nc];
+            targetC = nc;
+            targetR = nr;
+          }
+        }
+        const tx = targetC + 0.5;
+        const ty = targetR + 0.5;
+        const dx = tx - e.x;
+        const dy = ty - e.y;
+        const d = Math.hypot(dx, dy) || 1;
+        const step = e.speed * e.slowFactor * dt;
+        if (step >= d) {
+          e.x = tx;
+          e.y = ty;
+        } else {
+          e.x += (dx / d) * step;
+          e.y += (dy / d) * step;
+        }
+
+        // Reached exit
+        if (Math.hypot(e.x - (EXIT.c + 0.5), e.y - (EXIT.r + 0.5)) < 0.34) {
+          life = Math.max(0, life - e.dmg);
+          addBurst(EXIT.c + 0.5, EXIT.r + 0.5, '#fb7185', 14);
+          SDK.sfx.hit();
+          enemies.splice(i, 1);
+          updateHeaderUI();
+          if (life <= 0) {
+            triggerGameOver();
+            return;
+          }
+        }
+      }
+
+      // Towers target & fire
+      for (let i = 0; i < towers.length; i++) {
+        const tw = towers[i];
+        tw.cd = Math.max(0, tw.cd - dt);
+        if (tw.flash > 0) tw.flash -= dt;
+
+        // Pick enemy closest to EXIT within range
+        let best = null;
+        let bestDistToExit = Infinity;
+        for (let j = 0; j < enemies.length; j++) {
+          const e = enemies[j];
+          if (e.dead) continue;
+          const d = Math.hypot(e.x - (tw.c + 0.5), e.y - (tw.r + 0.5));
+          if (d <= tw.range) {
+            const ec = Math.max(0, Math.min(COLS - 1, Math.floor(e.x)));
+            const er = Math.max(0, Math.min(ROWS - 1, Math.floor(e.y)));
+            const exitD = distField[er][ec];
+            if (exitD < bestDistToExit) {
+              bestDistToExit = exitD;
+              best = e;
+            }
+          }
+        }
+
+        if (best) {
+          tw.angle = Math.atan2(best.y - (tw.r + 0.5), best.x - (tw.c + 0.5));
+          if (tw.cd <= 0) {
+            tw.cd = tw.fireRate;
+            tw.flash = 0.12;
+            const def = TOWER_MAP[tw.type];
+            if (def.instant) {
+              // Rail Laser hitscan
+              damageEnemy(best, tw.damage, true);
+              beams.push({
+                x1: tw.c + 0.5, y1: tw.r + 0.5,
+                x2: best.x, y2: best.y,
+                color: def.color, life: 0.16, maxLife: 0.16
+              });
+              SDK.sfx.shoot();
+            } else {
+              projectiles.push({
+                type: tw.type,
+                x: tw.c + 0.5,
+                y: tw.r + 0.5,
+                tx: best.x,
+                ty: best.y,
+                target: best,
+                speed: def.projSpeed,
+                damage: tw.damage,
+                splash: def.splash || 0,
+                slowFactor: tw.slowFactor || 1,
+                slowDur: def.slowDur || 0,
+                color: def.color
+              });
+              SDK.sfx.shoot();
+            }
+          }
+        }
+      }
+
+      // Projectiles
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        if (p.target && !p.target.dead) {
+          p.tx = p.target.x;
+          p.ty = p.target.y;
+        }
+        const dx = p.tx - p.x;
+        const dy = p.ty - p.y;
+        const d = Math.hypot(dx, dy);
+        const step = p.speed * dt;
+        if (d <= step + 0.14) {
+          if (p.splash > 0) {
+            rings.push({ x: p.tx, y: p.ty, r: 0.15, maxR: p.splash, color: p.color, life: 0.28, maxLife: 0.28 });
+            addBurst(p.tx, p.ty, p.color, 12);
+            for (let j = 0; j < enemies.length; j++) {
+              const e = enemies[j];
+              if (!e.dead && Math.hypot(e.x - p.tx, e.y - p.ty) <= p.splash) {
+                damageEnemy(e, p.damage, false);
+              }
+            }
+          } else if (p.target && !p.target.dead) {
+            damageEnemy(p.target, p.damage, false);
+            if (p.slowDur > 0) {
+              p.target.slowFactor = Math.min(p.target.slowFactor, p.slowFactor);
+              p.target.slowTimer = Math.max(p.target.slowTimer, p.slowDur);
+            }
+          }
+          projectiles.splice(i, 1);
+          updateHeaderUI();
+        } else {
+          p.x += (dx / d) * step;
+          p.y += (dy / d) * step;
+        }
+      }
+
+      // Cleanup dead enemies immediately
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        if (enemies[i].dead) enemies.splice(i, 1);
+      }
+
+      // FX
+      for (let i = beams.length - 1; i >= 0; i--) {
+        beams[i].life -= rawDt;
+        if (beams[i].life <= 0) beams.splice(i, 1);
+      }
+      for (let i = rings.length - 1; i >= 0; i--) {
+        rings[i].life -= rawDt;
+        if (rings[i].life <= 0) rings.splice(i, 1);
+      }
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * rawDt;
+        pt.y += pt.vy * rawDt;
+        pt.life -= rawDt;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+    }
+
+    function draw() {
+      const cw = cellSize * COLS;
+      const ch = cellSize * ROWS;
+      ctx.clearRect(0, 0, cw, ch);
+
+      // Background grid cells
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const x = c * cellSize, y = r * cellSize;
+          ctx.fillStyle = (c + r) % 2 === 0 ? '#0d162c' : '#101b34';
+          ctx.fillRect(x, y, cellSize, cellSize);
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.1)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x + 0.5, y + 0.5, cellSize - 1, cellSize - 1);
+
+          // Static rock obstacles
+          if (grid[r][c] && grid[r][c].rock) {
+            ctx.fillStyle = '#1e293b';
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.roundRect(x + 4, y + 4, cellSize - 8, cellSize - 8, 6);
+            ctx.fill();
+            ctx.stroke();
+          }
+        }
+      }
+
+      // Glowing BFS shortest path preview
+      if (previewPath.length > 1) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(34, 211, 238, 0.28)';
+        ctx.lineWidth = Math.max(2, cellSize * 0.11);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.setLineDash([cellSize * 0.22, cellSize * 0.22]);
+        ctx.lineDashOffset = -tick * 24;
+        ctx.beginPath();
+        for (let i = 0; i < previewPath.length; i++) {
+          const px = (previewPath[i].c + 0.5) * cellSize;
+          const py = (previewPath[i].r + 0.5) * cellSize;
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
+      // Entry & Exit portals
+      drawPortal(ENTRY.c, ENTRY.r, '#22d3ee', SDK.t('入', 'IN'));
+      drawPortal(EXIT.c, EXIT.r, '#fbbf24', SDK.t('核', 'OUT'));
+
+      // Hover cell preview
+      if (hoverCell && !inspectedTower) {
+        const { c, r } = hoverCell;
+        if (grid[r] && grid[r][c] === null && !(c === ENTRY.c && r === ENTRY.r) && !(c === EXIT.c && r === EXIT.r)) {
+          const def = TOWER_MAP[selectedTool];
+          const valid = canPlaceTowerAt(c, r).ok && gold >= def.cost;
+          ctx.fillStyle = valid ? 'rgba(34, 211, 238, 0.22)' : 'rgba(244, 63, 94, 0.24)';
+          ctx.fillRect(c * cellSize + 2, r * cellSize + 2, cellSize - 4, cellSize - 4);
+          if (valid) {
+            ctx.strokeStyle = 'rgba(34, 211, 238, 0.35)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc((c + 0.5) * cellSize, (r + 0.5) * cellSize, def.range * cellSize, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+      }
+
+      // Inspected tower range highlight
+      if (inspectedTower) {
+        const tx = (inspectedTower.c + 0.5) * cellSize;
+        const ty = (inspectedTower.r + 0.5) * cellSize;
+        ctx.fillStyle = 'rgba(34, 211, 238, 0.08)';
+        ctx.strokeStyle = 'rgba(34, 211, 238, 0.65)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(tx, ty, inspectedTower.range * cellSize, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Towers
+      for (let i = 0; i < towers.length; i++) {
+        drawTower(towers[i]);
+      }
+
+      // Enemies
+      for (let i = 0; i < enemies.length; i++) {
+        const e = enemies[i];
+        const ex = e.x * cellSize;
+        const ey = e.y * cellSize;
+        const er = e.r * cellSize;
+
+        ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : e.color;
+        ctx.strokeStyle = e.slowTimer > 0 ? '#93c5fd' : '#0f172a';
+        ctx.lineWidth = e.slowTimer > 0 ? 2.5 : 1.5;
+        ctx.beginPath();
+        if (e.kind === 'armored') {
+          ctx.roundRect(ex - er, ey - er, er * 2, er * 2, 4);
+        } else if (e.kind === 'boss') {
+          for (let k = 0; k < 6; k++) {
+            const a = tick + (Math.PI * 2 * k) / 6;
+            const px = ex + Math.cos(a) * er, py = ey + Math.sin(a) * er;
+            if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+        } else {
+          ctx.arc(ex, ey, er, 0, Math.PI * 2);
+        }
+        ctx.fill();
+        ctx.stroke();
+
+        // HP bar
+        const bw = er * 2.2;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+        ctx.fillRect(ex - bw / 2, ey - er - 7, bw, 4);
+        ctx.fillStyle = e.hp / e.maxHp > 0.45 ? '#34d399' : '#fb7185';
+        ctx.fillRect(ex - bw / 2, ey - er - 7, bw * Math.max(0, e.hp / e.maxHp), 4);
+      }
+
+      // Laser beams
+      for (let i = 0; i < beams.length; i++) {
+        const b = beams[i];
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, b.life / b.maxLife);
+        ctx.strokeStyle = b.color;
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.moveTo(b.x1 * cellSize, b.y1 * cellSize);
+        ctx.lineTo(b.x2 * cellSize, b.y2 * cellSize);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Projectiles
+      for (let i = 0; i < projectiles.length; i++) {
+        const p = projectiles[i];
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x * cellSize, p.y * cellSize, p.splash > 0 ? 5 : 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Rings
+      for (let i = 0; i < rings.length; i++) {
+        const rg = rings[i];
+        const prog = 1 - rg.life / rg.maxLife;
+        ctx.strokeStyle = rg.color;
+        ctx.globalAlpha = Math.max(0, 1 - prog);
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(rg.x * cellSize, rg.y * cellSize, (rg.r + (rg.maxR - rg.r) * prog) * cellSize, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
+      // Particles
+      for (let i = 0; i < particles.length; i++) {
+        const pt = particles[i];
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x * cellSize, pt.y * cellSize, pt.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function drawPortal(c, r, color, label) {
+      const cx = (c + 0.5) * cellSize;
+      const cy = (r + 0.5) * cellSize;
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(cx, cy, cellSize * 0.38, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.font = `900 ${Math.max(10, Math.floor(cellSize * 0.28))}px system-ui`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, cx, cy + 1);
+      ctx.restore();
+    }
+
+    function drawTower(tw) {
+      const def = TOWER_MAP[tw.type];
+      const cx = (tw.c + 0.5) * cellSize;
+      const cy = (tw.r + 0.5) * cellSize;
+      const s = cellSize * 0.4;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      // Base pad
+      ctx.fillStyle = '#14203b';
+      ctx.strokeStyle = inspectedTower === tw ? '#ffffff' : def.color;
+      ctx.lineWidth = inspectedTower === tw ? 2.4 : 1.6;
+      ctx.beginPath();
+      ctx.roundRect(-s, -s, s * 2, s * 2, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Turret barrel/crystal
+      ctx.rotate(tw.angle);
+      if (tw.type === 'pulse') {
+        ctx.fillStyle = def.color;
+        ctx.fillRect(0, -3, s * 0.95, 6);
+        ctx.beginPath();
+        ctx.arc(0, 0, s * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (tw.type === 'frost') {
+        ctx.fillStyle = def.color;
+        ctx.beginPath();
+        ctx.moveTo(0, -s * 0.62);
+        ctx.lineTo(s * 0.62, 0);
+        ctx.lineTo(0, s * 0.62);
+        ctx.lineTo(-s * 0.62, 0);
+        ctx.closePath();
+        ctx.fill();
+      } else if (tw.type === 'laser') {
+        ctx.fillStyle = def.color;
+        ctx.fillRect(0, -2.5, s * 1.1, 5);
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(0, 0, s * 0.42, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (tw.type === 'mortar') {
+        ctx.fillStyle = def.color;
+        ctx.fillRect(-2, -5.5, s * 0.92, 11);
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(0, 0, s * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Level stars/dots
+      for (let l = 0; l < tw.level; l++) {
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(cx - ((tw.level - 1) * 3.5) + l * 7, cy + s - 3, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function loop(ts) {
+      requestAnimationFrame(loop);
+      if (!lastTs) lastTs = ts;
+      const dt = Math.min(0.05, (ts - lastTs) / 1000);
+      lastTs = ts;
+      if (running && !SDK.isPaused() && !gameOver) {
+        update(dt);
+      }
+      draw();
+    }
+
+    function getCellFromEvent(e) {
+      const r = canvas.getBoundingClientRect();
+      const x = e.clientX - r.left;
+      const y = e.clientY - r.top;
+      const c = Math.floor(x / cellSize);
+      const row = Math.floor(y / cellSize);
+      if (c < 0 || c >= COLS || row < 0 || row >= ROWS) return null;
+      return { c, r: row };
+    }
+
+    canvas.addEventListener('pointermove', (e) => {
+      hoverCell = getCellFromEvent(e);
+    });
+    canvas.addEventListener('pointerleave', () => { hoverCell = null; });
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!running || SDK.isPaused() || gameOver) return;
+      e.preventDefault();
+      const cell = getCellFromEvent(e);
+      if (!cell) return;
+      const existing = grid[cell.r][cell.c];
+
+      // Tap existing tower to inspect
+      if (existing && !existing.rock) {
+        inspectedTower = existing;
+        SDK.sfx.tap();
+        updateInspector();
+        return;
+      }
+
+      // Close inspector if tapping empty cell while inspecting
+      if (inspectedTower) {
+        inspectedTower = null;
+        elInspector.classList.remove('show');
+      }
+
+      // Attempt to build selected tower
+      const def = TOWER_MAP[selectedTool];
+      if (!def) return;
+      if (gold < def.cost) {
+        showToast(SDK.t('金币不足！', 'Not enough gold!'));
+        SDK.sfx.fail();
+        return;
+      }
+      const check = canPlaceTowerAt(cell.c, cell.r);
+      if (!check.ok) {
+        if (check.reason === 'blocked') {
+          showToast(SDK.t('无法封死敌军路径！', 'Cannot completely block enemy path!'));
+        } else if (check.reason === 'enemy') {
+          showToast(SDK.t('敌军正经过此格！', 'Enemy occupies this tile!'));
+        } else {
+          showToast(SDK.t('此位置不可建造', 'Cannot build here'));
+        }
+        SDK.sfx.fail();
+        return;
+      }
+
+      gold -= def.cost;
+      const tw = {
+        type: def.id,
+        c: cell.c,
+        r: cell.r,
+        level: 1,
+        invested: def.cost,
+        damage: def.damage,
+        range: def.range,
+        fireRate: def.fireRate,
+        slowFactor: def.slowFactor || 1,
+        cd: 0,
+        angle: 0,
+        flash: 0
+      };
+      grid[cell.r][cell.c] = tw;
+      towers.push(tw);
+      refreshPathField();
+      addBurst(cell.c + 0.5, cell.r + 0.5, def.color, 10);
+      SDK.sfx.merge();
+      updateHeaderUI();
+
+      // Auto-start wave 1 once first tower is placed if player hasn't clicked start wave yet
+      if (wave === 0) {
+        nextWaveCd = 3.5;
+      }
+    });
+
+    btnUpg.addEventListener('click', () => {
+      if (!inspectedTower || inspectedTower.level >= 4) return;
+      const def = TOWER_MAP[inspectedTower.type];
+      const cost = Math.round(def.cost * (0.72 + inspectedTower.level * 0.45));
+      if (gold < cost) {
+        showToast(SDK.t('金币不足！', 'Not enough gold!'));
+        SDK.sfx.fail();
+        return;
+      }
+      gold -= cost;
+      inspectedTower.invested += cost;
+      inspectedTower.level++;
+      inspectedTower.damage *= 1.42;
+      inspectedTower.range += 0.35;
+      inspectedTower.fireRate *= 0.92;
+      if (inspectedTower.type === 'frost') {
+        inspectedTower.slowFactor = Math.max(0.35, inspectedTower.slowFactor - 0.05);
+      }
+      addBurst(inspectedTower.c + 0.5, inspectedTower.r + 0.5, '#fbbf24', 14);
+      SDK.sfx.powerup();
+      updateHeaderUI();
+    });
+
+    btnSell.addEventListener('click', () => {
+      if (!inspectedTower) return;
+      const tw = inspectedTower;
+      const refund = Math.round(tw.invested * 0.75);
+      gold += refund;
+      grid[tw.r][tw.c] = null;
+      const idx = towers.indexOf(tw);
+      if (idx >= 0) towers.splice(idx, 1);
+      inspectedTower = null;
+      elInspector.classList.remove('show');
+      refreshPathField();
+      SDK.sfx.score();
+      updateHeaderUI();
+    });
+
+    btnCloseInsp.addEventListener('click', () => {
+      inspectedTower = null;
+      elInspector.classList.remove('show');
+    });
+
+    btnSpeed.addEventListener('click', () => {
+      speedMult = speedMult === 1 ? 2 : 1;
+      SDK.sfx.tap();
+      updateHeaderUI();
+    });
+
+    btnWave.addEventListener('click', () => {
+      if (!running || gameOver || spawnQueue.length > 0) return;
+      startNextWave(wave > 0);
+    });
+
+    window.addEventListener('resize', resize);
+
+    function resetGame() {
+      gold = 160;
+      life = 20;
+      score = 0;
+      wave = 0;
+      speedMult = 1;
+      nextWaveCd = 5.0;
+      spawnQueue = [];
+      spawnTimer = 0;
+      towers = [];
+      enemies = [];
+      projectiles = [];
+      beams = [];
+      particles = [];
+      rings = [];
+      inspectedTower = null;
+      gameOver = false;
+      elInspector.classList.remove('show');
+      initGrid();
+      refreshPathField();
+      SDK.setScore(0);
+      buildDock();
+      updateHeaderUI();
+    }
+
+    function restartGame() {
+      SDK.hideOverlay();
+      resetGame();
+      started = true;
+      running = true;
+      lastTs = performance.now();
+      SDK.gameplayStart();
+    }
+
+    function showStartOverlay() {
+      SDK.showOverlay({
+        badgeZh: '开放迷宫策略塔防',
+        badgeEn: 'OPEN-MAZE TOWER DEFENSE',
+        titleZh: '霓虹防塔',
+        titleEn: 'Bastion Grid',
+        descZh: '在网格上自由筑塔规划蛇形迷宫（智能 BFS 路径校验防封路）！组合脉冲炮、寒冰塔、激光塔与溅射炮，点击已建炮塔即可升级或出售。',
+        descEn: 'Shape enemy mazes freely on the grid with live BFS path validation! Combine Pulse, Frost, Rail Laser & Nova Mortar towers, tap to upgrade/sell, and call waves early for bonus gold.',
+        btnZh: '部署防线',
+        btnEn: 'Deploy Bastion',
+        onAction: () => restartGame()
+      });
+    }
+
+    SDK.mountHUD({
+      slug: 'bastion-grid',
+      titleZh: '霓虹防塔',
+      titleEn: 'Bastion Grid',
+      onPause: (p) => { if (!p) lastTs = performance.now(); },
+      onRestart: () => restartGame(),
+      onLang: () => {
+        buildDock();
+        updateHeaderUI();
+        if (!started) showStartOverlay();
+      }
+    });
+
+    resetGame();
+    resize();
+    showStartOverlay();
+    requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>

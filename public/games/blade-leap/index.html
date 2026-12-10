@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>一指跃刃 · Blade Leap</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%; height: 100dvh; overflow: hidden;
+      background: #070b18;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      user-select: none; touch-action: none;
+    }
+    #app {
+      position: fixed; inset: 48px 0 0 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 6px 8px 8px; gap: 6px;
+    }
+    .hud-strip {
+      width: min(460px, 100%);
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      flex-shrink: 0;
+    }
+    .pill {
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      border-radius: 10px; padding: 4px 10px;
+      font-size: 12px; color: #cbd5e1;
+      display: inline-flex; align-items: center; gap: 5px;
+      white-space: nowrap;
+    }
+    .pill strong { color: #38bdf8; font-variant-numeric: tabular-nums; }
+    .pill.zone strong { color: #e879f9; }
+    .pill.combo strong { color: #fbbf24; }
+    .pill.shield { border-color: rgba(52, 211, 153, 0.55); background: rgba(6, 78, 59, 0.45); }
+    .pill.shield strong { color: #6ee7b7; }
+    .stage-wrap {
+      position: relative;
+      flex: 1 1 auto; min-height: 0; width: 100%; max-width: 460px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #gameCanvas {
+      display: block; border-radius: 16px;
+      border: 1.5px solid rgba(129, 140, 248, 0.32);
+      box-shadow: 0 20px 52px rgba(0, 0, 0, 0.65);
+      background: #070b1a;
+      touch-action: none; cursor: crosshair;
+    }
+    .hint-bar {
+      font-size: 11px; color: #94a3b8; text-align: center; flex-shrink: 0;
+    }
+    @media (max-width: 420px) {
+      .pill { padding: 3px 7px; font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="hud-strip">
+      <div class="pill zone"><span id="lblZone"></span> <strong id="valZone"></strong></div>
+      <div class="pill"><span id="lblAlt"></span> <strong id="valAlt">0m</strong></div>
+      <div class="pill combo" id="comboPill" style="display:none;"><span id="lblCombo"></span> <strong id="valCombo">x1</strong></div>
+      <div class="pill shield" id="shieldPill" style="display:none;"><span>🛡</span><strong id="valShield">ON</strong></div>
+    </div>
+
+    <div class="stage-wrap" id="stageWrap">
+      <canvas id="gameCanvas"></canvas>
+    </div>
+
+    <div class="hint-bar" id="hintBar"></div>
+  </div>
+
+  <script src="./glint-sdk.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    const SDK = window.GlintSDK;
+    const SLUG = 'blade-leap';
+
+    const W = 420;
+    const H = 640;
+    const GRAVITY = 1040;
+    const MAX_DASH_SPEED = 780;
+    const MIN_DASH_SPEED = 490;
+
+    const ZONES = [
+      { alt: 0,    zh: '月影靛庭', en: 'Moonlit Court', top: '#090d24', bot: '#1b1d4a', accent: '#818cf8', shrine: '#1e1b4b', trim: '#6366f1' },
+      { alt: 250,  zh: '绯云鸟居', en: 'Crimson Torii', top: '#1c091c', bot: '#4a1530', accent: '#fb7185', shrine: '#2e1024', trim: '#f43f5e' },
+      { alt: 550,  zh: '翠星天塔', en: 'Emerald Spire', top: '#051a24', bot: '#0f3d44', accent: '#34d399', shrine: '#0c2b33', trim: '#10b981' },
+      { alt: 900,  zh: '金耀星巅', en: 'Astral Summit', top: '#140c2e', bot: '#3b2463', accent: '#fbbf24', shrine: '#261742', trim: '#f59e0b' }
+    ];
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const stageWrap = document.getElementById('stageWrap');
+    const lblZone = document.getElementById('lblZone');
+    const valZone = document.getElementById('valZone');
+    const lblAlt = document.getElementById('lblAlt');
+    const valAlt = document.getElementById('valAlt');
+    const comboPill = document.getElementById('comboPill');
+    const lblCombo = document.getElementById('lblCombo');
+    const valCombo = document.getElementById('valCombo');
+    const shieldPill = document.getElementById('shieldPill');
+    const valShield = document.getElementById('valShield');
+    const hintBar = document.getElementById('hintBar');
+
+    let dpr = 1;
+    let displayScale = 1;
+
+    // Parallax starfield
+    const stars = Array.from({ length: 85 }, () => ({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      r: 0.6 + Math.random() * 1.6,
+      depth: 0.12 + Math.random() * 0.45,
+      tw: Math.random() * Math.PI * 2
+    }));
+
+    const state = {
+      started: false,
+      gameOver: false,
+      score: 0,
+      killScore: 0,
+      altitude: 0,
+      maxAltitude: 0,
+      zoneIdx: 0,
+      cameraY: 0,
+      highestSpawnY: 0,
+      player: {
+        x: W / 2,
+        y: 500,
+        vx: 0,
+        vy: 0,
+        r: 14,
+        facing: 1,
+        grounded: true,
+        canDash: true,
+        dashTimer: 0,
+        shield: false,
+        invuln: 0,
+        trail: []
+      },
+      holding: false,
+      holdMode: 'pointer', // 'pointer' | 'key'
+      pointerX: W / 2,
+      pointerY: 300,
+      holdTime: 0,
+      sweepAngle: -Math.PI / 2,
+      combo: 0,
+      hitStop: 0,
+      shake: 0,
+      shrines: [],
+      drones: [],
+      orbs: [],
+      mines: [],
+      slashes: [],
+      particles: [],
+      popups: [],
+      time: 0
+    };
+
+    function hexToRgb(hex) {
+      return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+    }
+    function lerpHex(c1, c2, u) {
+      const a = hexToRgb(c1), b = hexToRgb(c2);
+      const r = Math.round(a[0] + (b[0] - a[0]) * u);
+      const g = Math.round(a[1] + (b[1] - a[1]) * u);
+      const bl = Math.round(a[2] + (b[2] - a[2]) * u);
+      return `rgb(${r},${g},${bl})`;
+    }
+
+    function getZoneBlend() {
+      const alt = state.maxAltitude;
+      let idx = 0;
+      for (let i = 0; i < ZONES.length; i++) {
+        if (alt >= ZONES[i].alt) idx = i;
+      }
+      state.zoneIdx = idx;
+      if (idx === ZONES.length - 1) {
+        return { cur: ZONES[idx], next: ZONES[idx], u: 0 };
+      }
+      const cur = ZONES[idx];
+      const next = ZONES[idx + 1];
+      const u = Math.max(0, Math.min(1, (alt - cur.alt) / (next.alt - cur.alt)));
+      return { cur, next, u };
+    }
+
+    function refreshUI() {
+      const z = ZONES[state.zoneIdx];
+      lblZone.textContent = SDK.t('区域', 'Zone');
+      valZone.textContent = SDK.t(z.zh, z.en);
+      lblAlt.textContent = SDK.t('高度', 'Alt');
+      valAlt.textContent = Math.floor(state.maxAltitude) + 'm';
+      lblCombo.textContent = SDK.t('连斩', 'Slash');
+      valShield.textContent = SDK.t('护盾', 'SHIELD');
+      if (state.combo > 1) {
+        comboPill.style.display = 'inline-flex';
+        valCombo.textContent = 'x' + state.combo;
+      } else {
+        comboPill.style.display = 'none';
+      }
+      shieldPill.style.display = state.player.shield ? 'inline-flex' : 'none';
+      hintBar.textContent = SDK.t(
+        '按住屏幕瞄准蓄力(子弹时间)松手跃刃 · 空中斩杀哨兵刷新冲刺!',
+        'Hold anywhere to slow-mo aim & release to Blade Dash · Slice drones to reset dash!'
+      );
+    }
+
+    function addPopup(x, y, text, color) {
+      state.popups.push({
+        x: Math.max(46, Math.min(W - 46, x)),
+        y,
+        text,
+        color,
+        life: 0.9,
+        maxLife: 0.9
+      });
+    }
+
+    function spawnSparks(x, y, color, count, speed) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const v = (0.3 + Math.random() * 0.9) * speed;
+        state.particles.push({
+          x, y,
+          vx: Math.cos(a) * v,
+          vy: Math.sin(a) * v,
+          r: 2 + Math.random() * 3.2,
+          life: 0.35 + Math.random() * 0.3,
+          maxLife: 0.65,
+          color
+        });
+      }
+    }
+
+    function spawnBand(y) {
+      const altMeters = Math.max(0, (520 - y) / 6);
+      const shrink = Math.min(34, altMeters * 0.03);
+      const w = Math.max(76, 128 - shrink + (Math.random() - 0.5) * 26);
+      const x = 28 + Math.random() * (W - 56 - w);
+      const moving = altMeters > 160 && Math.random() < 0.28;
+      state.shrines.push({
+        x, y, w, h: 16,
+        moving,
+        baseX: x,
+        amp: moving ? 32 + Math.random() * 28 : 0,
+        spd: 1.1 + Math.random() * 0.9,
+        phase: Math.random() * Math.PI * 2
+      });
+
+      // Spawn 1-2 sentinel drones between shrines to enable awesome air-slash chains
+      const droneCount = Math.random() < 0.65 ? 2 : 1;
+      for (let i = 0; i < droneCount; i++) {
+        const dy = y - 56 - i * 54 + (Math.random() - 0.5) * 24;
+        const dx = 46 + Math.random() * (W - 92);
+        state.drones.push({
+          x: dx, y: dy, baseX: dx, baseY: dy,
+          r: 16,
+          ampX: 22 + Math.random() * 44,
+          spd: 1.2 + Math.random() * 1.4,
+          phase: Math.random() * Math.PI * 2,
+          alive: true
+        });
+      }
+
+      // Periodic Glowing Shield Orb pickup
+      if (Math.random() < 0.14) {
+        state.orbs.push({
+          x: 52 + Math.random() * (W - 104),
+          y: y - 44,
+          r: 12,
+          phase: Math.random() * Math.PI * 2,
+          collected: false
+        });
+      }
+
+      // Crimson hazard mines appear at higher altitude
+      if (altMeters > 120 && Math.random() < Math.min(0.42, 0.15 + altMeters * 0.0003)) {
+        const mx = 52 + Math.random() * (W - 104);
+        const my = y - 78;
+        // Keep clear of drones
+        const tooClose = state.drones.some(d => Math.hypot(d.x - mx, d.y - my) < 54);
+        if (!tooClose) {
+          state.mines.push({
+            x: mx, y: my, r: 13,
+            angle: 0
+          });
+        }
+      }
+    }
+
+    function ensureWorldAbove() {
+      while (state.highestSpawnY > state.cameraY - 320) {
+        const stepY = 128 + Math.random() * 34;
+        state.highestSpawnY -= stepY;
+        spawnBand(state.highestSpawnY);
+      }
+      // Prune entities far below camera
+      const cullY = state.cameraY + H + 140;
+      state.shrines = state.shrines.filter(s => s.y < cullY);
+      state.drones = state.drones.filter(d => d.alive && d.y < cullY);
+      state.orbs = state.orbs.filter(o => !o.collected && o.y < cullY);
+      state.mines = state.mines.filter(m => m.y < cullY);
+    }
+
+    function computeAimVector() {
+      const p = state.player;
+      if (state.holdMode === 'key') {
+        const a = state.sweepAngle;
+        const charge = Math.min(1, state.holdTime / 0.55);
+        const spd = MIN_DASH_SPEED + (MAX_DASH_SPEED - MIN_DASH_SPEED) * (0.45 + 0.55 * charge);
+        return { vx: Math.cos(a) * spd, vy: Math.sin(a) * spd };
+      }
+      // Pointer mode: aim from ronin screen pos toward pointer screen pos
+      const pScreenY = p.y - state.cameraY;
+      let dx = state.pointerX - p.x;
+      let dy = state.pointerY - pScreenY;
+      let dist = Math.hypot(dx, dy);
+      if (dist < 16) {
+        // Pure tap near player: aim upward toward nearest upper drone or straight up
+        let best = null;
+        let bestD = 320;
+        for (const d of state.drones) {
+          if (!d.alive) continue;
+          const dd = Math.hypot(d.x - p.x, d.y - p.y);
+          if (d.y < p.y + 10 && dd < bestD) { bestD = dd; best = d; }
+        }
+        if (best) {
+          dx = best.x - p.x;
+          dy = best.y - p.y;
+          dist = Math.hypot(dx, dy) || 1;
+        } else {
+          dx = 0; dy = -1; dist = 1;
+        }
+      }
+      const nx = dx / dist;
+      const ny = dy / dist;
+      const powerRatio = Math.max(0.45, Math.min(1, dist / 185 + Math.min(0.35, state.holdTime * 0.6)));
+      const spd = MIN_DASH_SPEED + (MAX_DASH_SPEED - MIN_DASH_SPEED) * powerRatio;
+      return { vx: nx * spd, vy: ny * spd };
+    }
+
+    function releaseDash() {
+      if (!state.holding) return;
+      state.holding = false;
+      const p = state.player;
+      if (!state.started || state.gameOver || SDK.isPaused() || !p.canDash) return;
+
+      const vec = computeAimVector();
+      p.vx = vec.vx;
+      p.vy = vec.vy;
+      p.grounded = false;
+      p.canDash = false;
+      p.dashTimer = 0.34;
+      p.facing = vec.vx >= 0 ? 1 : -1;
+      SDK.sfx.jump();
+      spawnSparks(p.x, p.y, '#38bdf8', 10, 140);
+    }
+
+    function triggerAstralRescue() {
+      const p = state.player;
+      p.shield = false;
+      p.invuln = 1.4;
+      p.vy = -860;
+      p.vx = (W / 2 - p.x) * 1.4;
+      p.canDash = true;
+      p.dashTimer = 0.4;
+      state.shake = 0.35;
+      SDK.sfx.powerup();
+      spawnSparks(p.x, p.y, '#6ee7b7', 26, 240);
+      addPopup(p.x, p.y - 24, SDK.t('护盾救赎!', 'SHIELD SAVE!'), '#6ee7b7');
+      refreshUI();
+    }
+
+    function endGame() {
+      if (state.gameOver) return;
+      state.gameOver = true;
+      state.holding = false;
+      SDK.gameplayStop();
+      SDK.sfx.fail();
+      const res = SDK.setScore(state.score);
+      const z = ZONES[state.zoneIdx];
+      SDK.showOverlay({
+        badgeZh: res.isNewBest ? '新纪录!' : '坠入星渊',
+        badgeEn: res.isNewBest ? 'NEW RECORD!' : 'FALLEN IN VOID',
+        titleZh: '跃刃落幕',
+        titleEn: 'Blade Run Over',
+        descZh: `抵达区域：${z.zh} (${Math.floor(state.maxAltitude)}m) · 空中连斩哨兵可无限续冲!`,
+        descEn: `Reached ${z.en} (${Math.floor(state.maxAltitude)}m) · Chain mid-air drone slices to stay aloft!`,
+        score: res.score,
+        best: res.best,
+        btnZh: '再战高塔',
+        btnEn: 'Climb Again',
+        onAction: () => resetGame(true)
+      });
+    }
+
+    function update(rawDt) {
+      state.time += rawDt;
+
+      if (state.hitStop > 0) {
+        state.hitStop -= rawDt;
+        return;
+      }
+      if (state.shake > 0) state.shake = Math.max(0, state.shake - rawDt);
+
+      const p = state.player;
+      const slowActive = state.holding && p.canDash;
+      const timeScale = slowActive ? 0.18 : 1.0;
+      const dt = rawDt * timeScale;
+
+      if (state.holding) {
+        state.holdTime += rawDt;
+        if (state.holdMode === 'key') {
+          state.sweepAngle = -Math.PI / 2 + Math.sin(state.time * 3.4) * 0.95;
+        }
+      }
+
+      if (p.invuln > 0) p.invuln = Math.max(0, p.invuln - rawDt);
+      if (p.dashTimer > 0) p.dashTimer = Math.max(0, p.dashTimer - dt);
+
+      // Update moving shrines
+      for (const s of state.shrines) {
+        if (s.moving) {
+          s.x = s.baseX + Math.sin(state.time * s.spd + s.phase) * s.amp;
+          s.x = Math.max(18, Math.min(W - 18 - s.w, s.x));
+        }
+      }
+
+      // Update drones
+      for (const d of state.drones) {
+        if (!d.alive) continue;
+        d.x = d.baseX + Math.sin(state.time * d.spd + d.phase) * d.ampX;
+        d.y = d.baseY + Math.cos(state.time * 2.1 + d.phase) * 7;
+      }
+
+      // Update mines
+      for (const m of state.mines) m.angle += dt * 2.4;
+
+      // Player physics
+      const prevY = p.y;
+      if (!p.grounded) {
+        p.vy += GRAVITY * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vx *= Math.pow(0.992, dt * 60);
+      } else {
+        // Stay with moving shrine if standing on one
+        let onAny = false;
+        for (const s of state.shrines) {
+          if (p.x >= s.x - 8 && p.x <= s.x + s.w + 8 && Math.abs((p.y + p.r) - s.y) < 6) {
+            onAny = true;
+            if (s.moving) {
+              p.x += Math.cos(state.time * s.spd + s.phase) * s.amp * s.spd * dt;
+            }
+            break;
+          }
+        }
+        if (!onAny) p.grounded = false;
+      }
+
+      // Wall bounce (ninja wall kick feel)
+      if (p.x - p.r < 10) {
+        p.x = 10 + p.r;
+        p.vx = Math.abs(p.vx) * 0.72;
+        p.facing = 1;
+        SDK.sfx.move();
+      } else if (p.x + p.r > W - 10) {
+        p.x = W - 10 - p.r;
+        p.vx = -Math.abs(p.vx) * 0.72;
+        p.facing = -1;
+        SDK.sfx.move();
+      }
+
+      // One-way landing on shrines when descending
+      if (!p.grounded && p.vy > 0) {
+        for (const s of state.shrines) {
+          if (p.x >= s.x - 10 && p.x <= s.x + s.w + 10) {
+            if (prevY + p.r <= s.y + 10 && p.y + p.r >= s.y) {
+              p.y = s.y - p.r;
+              p.vy = 0;
+              p.vx = 0;
+              p.grounded = true;
+              p.canDash = true;
+              p.dashTimer = 0;
+              if (state.combo > 0) {
+                state.combo = 0;
+                refreshUI();
+              }
+              SDK.sfx.tap();
+              spawnSparks(p.x, s.y, ZONES[state.zoneIdx].accent, 6, 90);
+              break;
+            }
+          }
+        }
+      }
+
+      // Trail points
+      if (!p.grounded) {
+        p.trail.push({ x: p.x, y: p.y, life: 0.24, dash: p.dashTimer > 0 });
+      }
+      for (let i = p.trail.length - 1; i >= 0; i--) {
+        p.trail[i].life -= rawDt;
+        if (p.trail[i].life <= 0) p.trail.splice(i, 1);
+      }
+
+      // Slice Sentinel Drones!
+      const hitRadiusBoost = p.dashTimer > 0 ? 14 : 6;
+      for (const d of state.drones) {
+        if (!d.alive) continue;
+        if (Math.hypot(p.x - d.x, p.y - d.y) < p.r + d.r + hitRadiusBoost) {
+          d.alive = false;
+          state.combo++;
+          const pts = 50 * state.combo;
+          state.killScore += pts;
+          p.canDash = true;
+          p.dashTimer = 0.22;
+          p.vy = Math.min(p.vy, -360);
+          p.vx *= 0.6;
+          state.hitStop = 0.042;
+          state.shake = 0.2;
+          state.slashes.push({
+            x: d.x, y: d.y,
+            angle: Math.atan2(p.vy || -1, p.vx || 1),
+            life: 0.26
+          });
+          spawnSparks(d.x, d.y, '#fbbf24', 18, 220);
+          spawnSparks(d.x, d.y, '#38bdf8', 10, 160);
+          if (state.combo >= 3) {
+            SDK.sfx.powerup();
+            if (state.combo >= 5) SDK.happyTime();
+          } else {
+            SDK.sfx.clear();
+          }
+          addPopup(d.x, d.y - 16, state.combo > 1 ? `+${pts} x${state.combo}` : `+${pts}`, '#fde047');
+          refreshUI();
+        }
+      }
+
+      // Collect Shield Orbs
+      for (const o of state.orbs) {
+        if (o.collected) continue;
+        if (Math.hypot(p.x - o.x, p.y - o.y) < p.r + o.r + 6) {
+          o.collected = true;
+          if (!p.shield) {
+            p.shield = true;
+            addPopup(o.x, o.y - 14, SDK.t('光盾充能!', 'SHIELD UP!'), '#6ee7b7');
+          } else {
+            state.killScore += 120;
+            addPopup(o.x, o.y - 14, '+120', '#6ee7b7');
+          }
+          SDK.sfx.powerup();
+          spawnSparks(o.x, o.y, '#34d399', 16, 180);
+          refreshUI();
+        }
+      }
+
+      // Hazard Mines collision
+      if (p.invuln <= 0) {
+        for (let i = state.mines.length - 1; i >= 0; i--) {
+          const m = state.mines[i];
+          if (Math.hypot(p.x - m.x, p.y - m.y) < p.r + m.r - 3) {
+            state.mines.splice(i, 1);
+            spawnSparks(m.x, m.y, '#fb7185', 22, 240);
+            if (p.shield) {
+              p.shield = false;
+              p.invuln = 1.1;
+              p.vy = -480;
+              p.canDash = true;
+              state.shake = 0.28;
+              SDK.sfx.hit();
+              addPopup(m.x, m.y - 16, SDK.t('护盾抵消!', 'BLOCKED!'), '#6ee7b7');
+              refreshUI();
+            } else {
+              endGame();
+              return;
+            }
+          }
+        }
+      }
+
+      // Camera ascends smoothly with player peak
+      const targetCam = p.y - H * 0.56;
+      if (targetCam < state.cameraY) {
+        state.cameraY += (targetCam - state.cameraY) * Math.min(1, rawDt * 8);
+      }
+
+      // Update altitude & total score
+      const curAlt = Math.max(0, (520 - p.y) / 6);
+      if (curAlt > state.maxAltitude) {
+        const prevZone = state.zoneIdx;
+        state.maxAltitude = curAlt;
+        getZoneBlend();
+        if (state.zoneIdx > prevZone) {
+          const nz = ZONES[state.zoneIdx];
+          addPopup(W / 2, p.y - 60, SDK.t(`✦ 进入 ${nz.zh}`, `✦ ${nz.en.toUpperCase()}`), nz.accent);
+          SDK.sfx.win();
+          SDK.happyTime();
+        }
+      }
+      const nextScore = Math.floor(state.maxAltitude * 3) + state.killScore;
+      if (nextScore > state.score) {
+        state.score = nextScore;
+        SDK.setScore(state.score);
+        refreshUI();
+      }
+
+      ensureWorldAbove();
+
+      // Void fall check
+      if (p.y - state.cameraY > H + 28) {
+        if (p.shield) {
+          p.y = state.cameraY + H - 30;
+          triggerAstralRescue();
+        } else {
+          endGame();
+          return;
+        }
+      }
+
+      // Update VFX
+      for (let i = state.slashes.length - 1; i >= 0; i--) {
+        state.slashes[i].life -= rawDt;
+        if (state.slashes[i].life <= 0) state.slashes.splice(i, 1);
+      }
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.x += pt.vx * rawDt;
+        pt.y += pt.vy * rawDt;
+        pt.vy += 320 * rawDt;
+        pt.life -= rawDt;
+        if (pt.life <= 0) state.particles.splice(i, 1);
+      }
+      for (let i = state.popups.length - 1; i >= 0; i--) {
+        const pp = state.popups[i];
+        pp.y -= 36 * rawDt;
+        pp.life -= rawDt;
+        if (pp.life <= 0) state.popups.splice(i, 1);
+      }
+    }
+
+    function draw() {
+      ctx.save();
+      ctx.scale(dpr * displayScale, dpr * displayScale);
+
+      if (state.shake > 0) {
+        const m = state.shake * 14;
+        ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m);
+      }
+
+      const { cur, next, u } = getZoneBlend();
+      const skyTop = lerpHex(cur.top, next.top, u);
+      const skyBot = lerpHex(cur.bot, next.bot, u);
+      const accent = lerpHex(cur.accent, next.accent, u);
+
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, skyTop);
+      bg.addColorStop(1, skyBot);
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Crescent Moon in upper sky
+      ctx.save();
+      const moonY = 92 - (state.cameraY * 0.015) % 40;
+      const mg = ctx.createRadialGradient(W - 76, moonY, 8, W - 76, moonY, 64);
+      mg.addColorStop(0, 'rgba(224, 231, 255, 0.35)');
+      mg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = mg;
+      ctx.beginPath(); ctx.arc(W - 76, moonY, 64, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e0e7ff';
+      ctx.beginPath(); ctx.arc(W - 76, moonY, 22, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = skyTop;
+      ctx.beginPath(); ctx.arc(W - 67, moonY - 5, 19, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      // Parallax starfield
+      for (const s of stars) {
+        const sy = ((s.y - state.cameraY * s.depth) % H + H) % H;
+        const a = 0.25 + 0.65 * (0.5 + 0.5 * Math.sin(state.time * 2.2 + s.tw));
+        ctx.fillStyle = `rgba(241, 245, 249, ${a.toFixed(2)})`;
+        ctx.beginPath(); ctx.arc(s.x, sy, s.r, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Bullet-time vignette when aiming
+      const p = state.player;
+      if (state.holding && p.canDash && state.started && !state.gameOver) {
+        const vig = ctx.createRadialGradient(W / 2, H / 2, H * 0.25, W / 2, H / 2, H * 0.72);
+        vig.addColorStop(0, 'rgba(56, 189, 248, 0)');
+        vig.addColorStop(1, 'rgba(56, 189, 248, 0.22)');
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      // World space transform
+      ctx.save();
+      ctx.translate(0, -state.cameraY);
+
+      // Shrines (floating dark-indigo torii platforms)
+      for (const s of state.shrines) {
+        // Under-glow
+        const sg = ctx.createLinearGradient(s.x, s.y, s.x, s.y + 26);
+        sg.addColorStop(0, cur.trim + '55');
+        sg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = sg;
+        ctx.fillRect(s.x + 8, s.y + s.h, s.w - 16, 14);
+
+        // Main shrine beam
+        ctx.fillStyle = cur.shrine;
+        ctx.strokeStyle = cur.trim;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(s.x, s.y, s.w, s.h, 5);
+        else ctx.rect(s.x, s.y, s.w, s.h);
+        ctx.fill();
+        ctx.stroke();
+
+        // Upturned shrine eaves & hanging glowing lanterns
+        ctx.fillStyle = cur.trim;
+        ctx.fillRect(s.x - 5, s.y - 3, s.w + 10, 4);
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath(); ctx.arc(s.x + 10, s.y + s.h + 5, 3, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(s.x + s.w - 10, s.y + s.h + 5, 3, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Shield Orbs
+      for (const o of state.orbs) {
+        if (o.collected) continue;
+        const bob = Math.sin(state.time * 4 + o.phase) * 5;
+        const og = ctx.createRadialGradient(o.x, o.y + bob, 2, o.x, o.y + bob, 22);
+        og.addColorStop(0, 'rgba(110, 231, 183, 0.85)');
+        og.addColorStop(1, 'rgba(16, 185, 129, 0)');
+        ctx.fillStyle = og;
+        ctx.beginPath(); ctx.arc(o.x, o.y + bob, 22, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#a7f3d0';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(o.x, o.y + bob, o.r, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#ecfdf5';
+        ctx.beginPath(); ctx.arc(o.x, o.y + bob, 4.5, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Crimson Hazard Mines
+      for (const m of state.mines) {
+        ctx.save();
+        ctx.translate(m.x, m.y);
+        ctx.rotate(m.angle);
+        ctx.fillStyle = '#9f1239';
+        ctx.strokeStyle = '#fb7185';
+        ctx.lineWidth = 2;
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * (m.r - 2), Math.sin(a) * (m.r - 2));
+          ctx.lineTo(Math.cos(a) * (m.r + 6), Math.sin(a) * (m.r + 6));
+          ctx.stroke();
+        }
+        ctx.beginPath(); ctx.arc(0, 0, m.r - 1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fecdd3';
+        ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      // Glowing Sentinel Drones
+      for (const d of state.drones) {
+        if (!d.alive) continue;
+        const dg = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, 28);
+        dg.addColorStop(0, 'rgba(251, 191, 36, 0.55)');
+        dg.addColorStop(1, 'rgba(251, 191, 36, 0)');
+        ctx.fillStyle = dg;
+        ctx.beginPath(); ctx.arc(d.x, d.y, 28, 0, Math.PI * 2); ctx.fill();
+
+        // Outer rotating ring
+        ctx.save();
+        ctx.translate(d.x, d.y);
+        ctx.rotate(state.time * 2.5 + d.phase);
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, d.r, 0, Math.PI * 1.4);
+        ctx.stroke();
+        // Diamond core
+        ctx.fillStyle = '#fef3c7';
+        ctx.beginPath();
+        ctx.moveTo(0, -10); ctx.lineTo(10, 0); ctx.lineTo(0, 10); ctx.lineTo(-10, 0); ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      // Parabolic aim arc preview while holding
+      if (state.holding && p.canDash && state.started && !state.gameOver) {
+        const vec = computeAimVector();
+        ctx.save();
+        for (let i = 1; i <= 14; i++) {
+          const t = i * 0.042;
+          const px = p.x + vec.vx * t;
+          const py = p.y + vec.vy * t + 0.5 * GRAVITY * t * t;
+          const a = 1 - i / 16;
+          ctx.fillStyle = `rgba(125, 211, 252, ${a.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(px, py, 4.2 - i * 0.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Katana Ribbon Trail
+      if (p.trail.length > 1) {
+        for (let i = 1; i < p.trail.length; i++) {
+          const a0 = p.trail[i - 1], a1 = p.trail[i];
+          const alpha = Math.max(0, a1.life / 0.24);
+          ctx.strokeStyle = a1.dash
+            ? `rgba(56, 189, 248, ${(alpha * 0.85).toFixed(2)})`
+            : `rgba(148, 163, 184, ${(alpha * 0.35).toFixed(2)})`;
+          ctx.lineWidth = a1.dash ? 10 * alpha : 4 * alpha;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(a0.x, a0.y);
+          ctx.lineTo(a1.x, a1.y);
+          ctx.stroke();
+        }
+      }
+
+      // Player Ronin
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      if (p.invuln > 0 && Math.floor(state.time * 18) % 2 === 0) ctx.globalAlpha = 0.45;
+
+      // Dash-ready ring aura
+      if (p.canDash) {
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.r + 6 + Math.sin(state.time * 8) * 1.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // Shield barrier ring
+      if (p.shield) {
+        ctx.strokeStyle = 'rgba(110, 231, 183, 0.88)';
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.r + 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Flowing scarf
+      ctx.strokeStyle = '#f43f5e';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-p.facing * 4, -2);
+      ctx.quadraticCurveTo(-p.facing * 18, 2 + Math.sin(state.time * 14) * 5, -p.facing * 26, 8);
+      ctx.stroke();
+
+      // Cloak body
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(0, 2, p.r - 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Conical ronin hat
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.moveTo(-17, -6);
+      ctx.lineTo(0, -17);
+      ctx.lineTo(17, -6);
+      ctx.closePath();
+      ctx.fill();
+
+      // Glowing katana blade
+      ctx.strokeStyle = p.dashTimer > 0 ? '#38bdf8' : '#fef08a';
+      ctx.lineWidth = p.dashTimer > 0 ? 3.5 : 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-p.facing * 6, 4);
+      ctx.lineTo(p.facing * 22, -8);
+      ctx.stroke();
+
+      ctx.restore();
+
+      // Slash flash arcs
+      for (const sl of state.slashes) {
+        const a = Math.max(0, sl.life / 0.26);
+        ctx.save();
+        ctx.translate(sl.x, sl.y);
+        ctx.rotate(sl.angle);
+        ctx.globalAlpha = a;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 5 * a;
+        ctx.beginPath();
+        ctx.moveTo(-36, 0);
+        ctx.lineTo(36, 0);
+        ctx.stroke();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 26 * (1.2 - a * 0.5), -0.9, 0.9);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Particles
+      for (const pt of state.particles) {
+        const a = Math.max(0, pt.life / pt.maxLife);
+        ctx.globalAlpha = a;
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r * a, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Popups
+      ctx.textAlign = 'center';
+      for (const pp of state.popups) {
+        const a = Math.min(1, pp.life / 0.35);
+        ctx.globalAlpha = a;
+        ctx.font = '800 16px system-ui, sans-serif';
+        ctx.strokeStyle = 'rgba(2, 6, 23, 0.85)';
+        ctx.lineWidth = 4;
+        ctx.strokeText(pp.text, pp.x, pp.y);
+        ctx.fillStyle = pp.color;
+        ctx.fillText(pp.text, pp.x, pp.y);
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.restore(); // end world transform
+
+      // Bottom rising void mist warning
+      const voidGrad = ctx.createLinearGradient(0, H - 54, 0, H);
+      voidGrad.addColorStop(0, 'rgba(244, 63, 94, 0)');
+      voidGrad.addColorStop(1, 'rgba(244, 63, 94, 0.35)');
+      ctx.fillStyle = voidGrad;
+      ctx.fillRect(0, H - 54, W, 54);
+
+      ctx.restore();
+    }
+
+    function clientToLogical(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: ((clientX - rect.left) / rect.width) * W,
+        y: ((clientY - rect.top) / rect.height) * H
+      };
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!state.started || state.gameOver || SDK.isPaused()) return;
+      e.preventDefault();
+      const pt = clientToLogical(e.clientX, e.clientY);
+      state.pointerX = pt.x;
+      state.pointerY = pt.y;
+      state.holding = true;
+      state.holdMode = 'pointer';
+      state.holdTime = 0;
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!state.holding || state.holdMode !== 'pointer') return;
+      const pt = clientToLogical(e.clientX, e.clientY);
+      state.pointerX = pt.x;
+      state.pointerY = pt.y;
+    });
+    canvas.addEventListener('pointerup', releaseDash);
+    canvas.addEventListener('pointercancel', () => { state.holding = false; });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && !e.repeat) {
+        if (!state.started || state.gameOver || SDK.isPaused()) return;
+        e.preventDefault();
+        state.holding = true;
+        state.holdMode = 'key';
+        state.holdTime = 0;
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'Space') {
+        if (state.holding && state.holdMode === 'key') releaseDash();
+      }
+    });
+
+    function resize() {
+      const rect = stageWrap.getBoundingClientRect();
+      const availW = Math.max(240, rect.width);
+      const availH = Math.max(340, rect.height);
+      displayScale = Math.min(availW / W, availH / H);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.style.width = Math.floor(W * displayScale) + 'px';
+      canvas.style.height = Math.floor(H * displayScale) + 'px';
+      canvas.width = Math.floor(W * displayScale * dpr);
+      canvas.height = Math.floor(H * displayScale * dpr);
+    }
+
+    function resetGame(autoStart) {
+      state.started = !!autoStart;
+      state.gameOver = false;
+      state.score = 0;
+      state.killScore = 0;
+      state.altitude = 0;
+      state.maxAltitude = 0;
+      state.zoneIdx = 0;
+      state.cameraY = 0;
+      state.highestSpawnY = 520;
+      state.player = {
+        x: W / 2,
+        y: 520 - 14,
+        vx: 0,
+        vy: 0,
+        r: 14,
+        facing: 1,
+        grounded: true,
+        canDash: true,
+        dashTimer: 0,
+        shield: false,
+        invuln: 0,
+        trail: []
+      };
+      state.holding = false;
+      state.holdTime = 0;
+      state.combo = 0;
+      state.hitStop = 0;
+      state.shake = 0;
+      state.shrines = [{ x: W / 2 - 80, y: 520, w: 160, h: 16, moving: false, baseX: W / 2 - 80, amp: 0, spd: 0, phase: 0 }];
+      state.drones = [];
+      state.orbs = [];
+      state.mines = [];
+      state.slashes = [];
+      state.particles = [];
+      state.popups = [];
+      // Place an inviting starter drone right above the starting shrine
+      state.drones.push({ x: W / 2, y: 405, baseX: W / 2, baseY: 405, r: 16, ampX: 20, spd: 1.3, phase: 0, alive: true });
+      ensureWorldAbove();
+      SDK.setScore(0);
+      if (autoStart) SDK.gameplayStart();
+      refreshUI();
+    }
+
+    window.addEventListener('resize', resize);
+
+    let lastTs = performance.now();
+    function loop(ts) {
+      const dt = Math.min(0.033, Math.max(0, (ts - lastTs) / 1000));
+      lastTs = ts;
+      if (state.started && !state.gameOver && !SDK.isPaused()) {
+        update(dt);
+      }
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    SDK.mountHUD({
+      slug: SLUG,
+      titleZh: '一指跃刃',
+      titleEn: 'Blade Leap',
+      onPause: () => { lastTs = performance.now(); state.holding = false; },
+      onRestart: () => resetGame(true),
+      onLang: () => refreshUI()
+    });
+
+    resize();
+    resetGame(false);
+    SDK.showOverlay({
+      badgeZh: '一指动作',
+      badgeEn: 'ONE-FINGER ACTION',
+      titleZh: '一指跃刃',
+      titleEn: 'Blade Leap',
+      descZh: '按住任意位置进入子弹时间瞄准，松手划出炽热跃刃！空中斩裂发光哨兵立即重置冲刺并叠加连斩倍率，拾取光盾球抵御危机。',
+      descEn: 'Hold anywhere (or Space) to trigger bullet-time aim, release to Blade Dash! Slice hovering sentinel drones mid-air to reset your dash and chain combos.',
+      btnZh: '拔刃攀塔',
+      btnEn: 'Draw Blade',
+      onAction: () => resetGame(true)
+    });
+
+    requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>

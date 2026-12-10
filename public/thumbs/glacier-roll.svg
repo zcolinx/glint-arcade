@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 225">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0c1e38"/>
+      <stop offset="100%" stop-color="#0b1220"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="42%" r="55%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#e0f2fe" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="400" height="225" fill="url(#bg)"/>
+  <rect width="400" height="225" fill="url(#glow)"/>
+  
+      <polygon points="80,152 170,50 230,50 320,152" fill="#1e3a5f"/>
+      <polygon points="118,152 182,50 218,50 282,152" fill="#38bdf8" fill-opacity="0.28"/>
+      <circle cx="200" cy="122" r="24" fill="#f8fafc"/>
+      <polygon points="135,124 148,92 161,124" fill="#10b981"/>
+      <polygon points="246,112 257,84 268,112" fill="#10b981"/>
+    
+  <rect x="0" y="172" width="400" height="53" fill="#070c18" fill-opacity="0.86"/>
+  <text x="20" y="198" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="18" font-weight="800">冰川滚球</text>
+  <text x="20" y="216" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="12" font-weight="700" letter-spacing="1.2">GLACIER ROLL</text>
+  <circle cx="372" cy="198" r="14" fill="#38bdf8"/>
+  <polygon points="368,191 380,198 368,205" fill="#0b1220"/>
+</svg>

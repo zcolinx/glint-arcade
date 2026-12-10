@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Lexi Grid / 字海寻踪</title>
+  <style>
+    :root {
+      --bg1: #0b1428;
+      --bg2: #12213d;
+      --bg3: #070d1a;
+      --panel: rgba(15, 25, 48, 0.9);
+      --border: rgba(148, 163, 184, 0.24);
+      --gold: #f59e0b;
+      --emerald: #10b981;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 15%, var(--bg2) 0%, var(--bg1) 52%, var(--bg3) 100%);
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #app {
+      position: fixed;
+      inset: 48px 0 0 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 8px 10px 10px;
+      gap: 8px;
+      overflow: hidden;
+    }
+
+    .top-controls {
+      width: 100%;
+      max-width: 920px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pack-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .chip-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.8);
+      color: #cbd5e1;
+      border-radius: 9px;
+      padding: 4px 9px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+      white-space: nowrap;
+    }
+    .chip-btn.active {
+      background: linear-gradient(135deg, #f59e0b, #fbbf24);
+      border-color: #fbbf24;
+      color: #0f172a;
+    }
+    .chip-btn.alt-active {
+      background: rgba(16, 185, 129, 0.2);
+      border-color: rgba(16, 185, 129, 0.65);
+      color: #6ee7b7;
+    }
+
+    .right-tools {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .main-layout {
+      flex: 1;
+      width: 100%;
+      max-width: 920px;
+      min-height: 0;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .grid-stage {
+      flex: 0 0 auto;
+      position: relative;
+      background: rgba(10, 18, 36, 0.92);
+      border: 1.5px solid rgba(148, 163, 184, 0.3);
+      border-radius: 16px;
+      padding: 8px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+      touch-action: none;
+    }
+
+    .grid-inner {
+      position: relative;
+    }
+
+    #svg-lines {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    #letter-grid {
+      position: relative;
+      z-index: 3;
+      display: grid;
+      gap: 2px;
+    }
+
+    .cell {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      border-radius: 8px;
+      color: #e2e8f0;
+      cursor: pointer;
+      transition: transform 0.1s ease, color 0.15s ease, background 0.15s ease;
+      position: relative;
+    }
+    .cell.in-selection {
+      color: #ffffff;
+      transform: scale(1.08);
+    }
+    .cell.anchor-cell {
+      box-shadow: 0 0 0 2px #fbbf24;
+      background: rgba(245, 158, 11, 0.24);
+      color: #fef3c7;
+    }
+    .cell.hint-spotlight {
+      box-shadow: 0 0 0 2.5px #fbbf24, 0 0 18px rgba(251, 191, 36, 0.85);
+      background: rgba(245, 158, 11, 0.32);
+      color: #fff;
+      animation: spotPulse 0.7s ease-in-out 3;
+    }
+    @keyframes spotPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.16); }
+    }
+
+    .side-panel {
+      flex: 1;
+      min-width: 220px;
+      max-width: 320px;
+      max-height: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      overflow: hidden;
+    }
+
+    .status-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 12px;
+      color: #cbd5e1;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    .status-strip strong { color: #fde68a; font-variant-numeric: tabular-nums; }
+    .combo-badge {
+      background: rgba(16, 185, 129, 0.18);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .preview-pill {
+      min-height: 28px;
+      background: rgba(8, 13, 28, 0.75);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      color: #fbbf24;
+      padding: 2px 8px;
+    }
+
+    .word-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      overflow-y: auto;
+      padding: 2px 0;
+      align-content: flex-start;
+    }
+
+    .word-chip {
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      color: #e2e8f0;
+      transition: all 0.2s ease;
+    }
+    .word-chip.found {
+      text-decoration: line-through;
+      opacity: 0.65;
+      color: #fff;
+      border-color: transparent;
+    }
+
+    .tip-note {
+      font-size: 11px;
+      color: #94a3b8;
+      line-height: 1.4;
+      margin-top: auto;
+    }
+
+    @media (max-width: 760px) {
+      #app { padding: 6px 6px 8px; gap: 6px; }
+      .top-controls { padding: 5px 7px; gap: 4px; }
+      .chip-btn { padding: 4px 7px; font-size: 11px; }
+      .main-layout {
+        flex-direction: column;
+        gap: 6px;
+        justify-content: flex-start;
+      }
+      .side-panel {
+        width: 100%;
+        max-width: 520px;
+        min-width: 0;
+        flex: 0 1 auto;
+        padding: 8px 10px;
+        gap: 6px;
+      }
+      .word-chip { font-size: 11.5px; padding: 3px 8px; }
+      .tip-note { display: none; }
+      .preview-pill { min-height: 24px; font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="top-controls">
+      <div class="pack-tabs" id="pack-tabs"></div>
+      <div class="right-tools">
+        <button type="button" class="chip-btn" id="btn-grid-size"></button>
+        <button type="button" class="chip-btn alt-active" id="btn-word-lang"></button>
+        <button type="button" class="chip-btn" id="btn-hint"></button>
+      </div>
+    </div>
+
+    <div class="main-layout">
+      <div class="grid-stage" id="grid-stage">
+        <div class="grid-inner" id="grid-inner">
+          <svg id="svg-lines"></svg>
+          <div id="letter-grid"></div>
+        </div>
+      </div>
+
+      <div class="side-panel">
+        <div class="status-strip">
+          <span><span id="lbl-time"></span> <strong id="val-time">00:00</strong></span>
+          <span><span id="lbl-found"></span> <strong id="val-found">0/6</strong></span>
+          <span class="combo-badge" id="val-combo">×1</span>
+        </div>
+        <div class="preview-pill" id="preview-pill">—</div>
+        <div class="word-list" id="word-list"></div>
+        <div class="tip-note" id="tip-note"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./glint-sdk.js"></script>
+  <script>
+  (function () {
+    const SLUG = 'lexi-grid';
+    function t(zh, en) { return GlintSDK.t(zh, en); }
+
+    const PACKS = {
+      cosmos: {
+        nameZh: '🪐 太空', nameEn: '🪐 Cosmos',
+        en: ['PLANET', 'NEBULA', 'GALAXY', 'COMET', 'ORBIT', 'QUASAR', 'METEOR', 'PULSAR', 'STAR', 'LUNAR', 'SOLAR', 'COSMOS', 'ROCKET', 'ECLIPSE'],
+        zh: ['星河灿烂', '浩瀚宇宙', '日月星辰', '太空漫步', '流星划空', '星云奇观', '银河系', '黑洞引力', '行星轨道', '脉冲星', '日全食', '航天器'],
+        zhFill: '星河宇宙日月苍穹辰光陨石轨洞空漫步云奇观引天器银蓝辉耀辰星芒'
+      },
+      nature: {
+        nameZh: '🌿 自然', nameEn: '🌿 Nature',
+        en: ['FOREST', 'CANYON', 'MEADOW', 'GLACIER', 'BAMBOO', 'AUTUMN', 'FLOWER', 'RIVER', 'VALLEY', 'BREEZE', 'SUMMIT', 'PETAL', 'WILLOW', 'MOSS'],
+        zh: ['春暖花开', '山清水秀', '绿意盎然', '风和日丽', '鸟语花香', '层林尽染', '瀑布飞泉', '雪山冰川', '翠竹清风', '幽谷溪流', '落叶归根', '云雾缭绕'],
+        zhFill: '春暖花开山清水秀绿意风日鸟语林泉雪冰川竹溪谷云雾叶松石露霞'
+      },
+      tech: {
+        nameZh: '💻 科技', nameEn: '💻 Tech',
+        en: ['BINARY', 'CIPHER', 'KERNEL', 'MATRIX', 'NEURAL', 'PIXEL', 'QUANTUM', 'ROBOT', 'SCRIPT', 'SERVER', 'VECTOR', 'CLOUD', 'SIGNAL', 'LOGIC'],
+        zh: ['人工智能', '量子计算', '数据洪流', '星际通信', '芯片内核', '算法优化', '虚拟现实', '云端架构', '神经网络', '加密协议', '智能芯片', '前沿科技'],
+        zhFill: '智能量子数据星通信芯片内核算法虚拟云端神经网加密前沿科技代码'
+      },
+      ocean: {
+        nameZh: '🌊 海洋', nameEn: '🌊 Ocean',
+        en: ['CORAL', 'DOLPHIN', 'TRENCH', 'LAGOON', 'WHALE', 'ISLAND', 'ANCHOR', 'REEF', 'TIDE', 'PEARL', 'SHARK', 'KELP', 'HARBOR', 'ABYSS'],
+        zh: ['碧海蓝天', '深海巨鲸', '珊瑚礁群', '潮起潮落', '乘风破浪', '海阔天空', '珍珠贝壳', '海豚跃水', '极地冰洋', '灯塔远航', '海底峡谷', '浪花飞溅'],
+        zhFill: '碧海蓝天深鲸珊瑚礁潮浪风阔珍珠贝豚跃水极冰洋灯塔航峡谷渔舟'
+      }
+    };
+
+    const FOUND_COLORS = [
+      'rgba(245, 158, 11, 0.42)',
+      'rgba(16, 185, 129, 0.42)',
+      'rgba(56, 189, 248, 0.42)',
+      'rgba(168, 85, 247, 0.42)',
+      'rgba(244, 63, 94, 0.42)',
+      'rgba(34, 211, 238, 0.42)',
+      'rgba(132, 204, 22, 0.42)',
+      'rgba(251, 146, 60, 0.42)'
+    ];
+    const CHIP_BG = ['#d97706', '#059669', '#0284c7', '#7c3aed', '#e11d48', '#0891b2', '#65a30d', '#ea580c'];
+
+    const DIRS = [
+      [0, 1], [0, -1], [1, 0], [-1, 0],
+      [1, 1], [-1, -1], [1, -1], [-1, 1]
+    ];
+
+    const saved = GlintSDK.loadState(SLUG, null) || {};
+    let packKey = PACKS[saved.packKey] ? saved.packKey : 'cosmos';
+    let gridSize = saved.gridSize === 10 ? 10 : 8;
+    let wordLang = saved.wordLang === 'zh' || saved.wordLang === 'en' ? saved.wordLang : GlintSDK.getLang();
+
+    let matrix = [];
+    let placements = []; // { word, cells: [{r,c}], found: false, colorIdx }
+    let cellEls = [];
+    let cellSize = 36;
+    let gapSize = 2;
+
+    let score = 0;
+    let combo = 1;
+    let lastFoundTime = 0;
+    let elapsedSeconds = 0;
+    let timerId = null;
+    let gameActive = false;
+    let gameWon = false;
+
+    let isDragging = false;
+    let startCell = null;
+    let tapAnchor = null;
+    let currentLine = [];
+
+    const packTabsEl = document.getElementById('pack-tabs');
+    const btnGridSize = document.getElementById('btn-grid-size');
+    const btnWordLang = document.getElementById('btn-word-lang');
+    const btnHint = document.getElementById('btn-hint');
+    const gridStage = document.getElementById('grid-stage');
+    const gridInner = document.getElementById('grid-inner');
+    const svgLines = document.getElementById('svg-lines');
+    const letterGrid = document.getElementById('letter-grid');
+    const lblTime = document.getElementById('lbl-time');
+    const valTime = document.getElementById('val-time');
+    const lblFound = document.getElementById('lbl-found');
+    const valFound = document.getElementById('val-found');
+    const valCombo = document.getElementById('val-combo');
+    const previewPill = document.getElementById('preview-pill');
+    const wordListEl = document.getElementById('word-list');
+    const tipNoteEl = document.getElementById('tip-note');
+
+    function savePrefs() {
+      GlintSDK.saveState(SLUG, { packKey, gridSize, wordLang });
+    }
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+    }
+
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function refreshUI() {
+      packTabsEl.innerHTML = '';
+      Object.keys(PACKS).forEach(k => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'chip-btn' + (k === packKey ? ' active' : '');
+        b.textContent = t(PACKS[k].nameZh, PACKS[k].nameEn);
+        b.addEventListener('click', () => {
+          if (packKey === k) return;
+          packKey = k;
+          savePrefs();
+          GlintSDK.sfx.tap();
+          startGame();
+        });
+        packTabsEl.appendChild(b);
+      });
+
+      btnGridSize.textContent = `${gridSize}×${gridSize}`;
+      btnWordLang.textContent = wordLang === 'zh' ? t('词库: 中文成语', 'Words: 中文') : t('词库: English', 'Words: EN');
+      btnHint.textContent = t('💡 提示', '💡 Hint');
+      lblTime.textContent = t('用时', 'Time');
+      lblFound.textContent = t('已找到', 'Found');
+      tipNoteEl.textContent = t(
+        '提示：支持按住拖拽 8 方向连线，或先点起点再点终点选中词语。',
+        'Tip: Drag in any of 8 directions, or tap start & end cells to select a word.'
+      );
+      updateStats();
+    }
+
+    function updateStats() {
+      const foundCnt = placements.filter(p => p.found).length;
+      valTime.textContent = formatTime(elapsedSeconds);
+      valFound.textContent = `${foundCnt}/${placements.length}`;
+      valCombo.textContent = `×${combo}`;
+      GlintSDK.setScore(score);
+    }
+
+    function generatePuzzle() {
+      const pack = PACKS[packKey];
+      const pool = (wordLang === 'zh' ? pack.zh : pack.en).filter(w => w.length <= gridSize);
+      const targetCount = gridSize === 10 ? 8 : 6;
+      const chosen = shuffle(pool).slice(0, Math.min(targetCount, pool.length));
+      chosen.sort((a, b) => b.length - a.length);
+
+      for (let attempt = 0; attempt < 40; attempt++) {
+        matrix = Array.from({ length: gridSize }, () => Array(gridSize).fill(''));
+        placements = [];
+        let ok = true;
+
+        for (let wIdx = 0; wIdx < chosen.length; wIdx++) {
+          const word = chosen[wIdx];
+          let placed = false;
+          for (let tries = 0; tries < 140; tries++) {
+            const dir = DIRS[Math.floor(Math.random() * DIRS.length)];
+            const dr = dir[0], dc = dir[1];
+            const minR = dr < 0 ? word.length - 1 : 0;
+            const maxR = dr > 0 ? gridSize - word.length : gridSize - 1;
+            const minC = dc < 0 ? word.length - 1 : 0;
+            const maxC = dc > 0 ? gridSize - word.length : gridSize - 1;
+            if (minR > maxR || minC > maxC) continue;
+
+            const r0 = minR + Math.floor(Math.random() * (maxR - minR + 1));
+            const c0 = minC + Math.floor(Math.random() * (maxC - minC + 1));
+
+            let fits = true;
+            for (let i = 0; i < word.length; i++) {
+              const ch = matrix[r0 + dr * i][c0 + dc * i];
+              if (ch !== '' && ch !== word[i]) { fits = false; break; }
+            }
+            if (!fits) continue;
+
+            const cells = [];
+            for (let i = 0; i < word.length; i++) {
+              const rr = r0 + dr * i, cc = c0 + dc * i;
+              matrix[rr][cc] = word[i];
+              cells.push({ r: rr, c: cc });
+            }
+            placements.push({ word, cells, found: false, colorIdx: wIdx % FOUND_COLORS.length });
+            placed = true;
+            break;
+          }
+          if (!placed) { ok = false; break; }
+        }
+        if (ok) break;
+      }
+
+      // Fill blanks
+      const filler = wordLang === 'zh' ? pack.zhFill : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+      for (let r = 0; r < gridSize; r++) {
+        for (let c = 0; c < gridSize; c++) {
+          if (!matrix[r][c]) {
+            matrix[r][c] = filler[Math.floor(Math.random() * filler.length)];
+          }
+        }
+      }
+    }
+
+    function computeCellSize() {
+      const mobile = window.innerWidth <= 760;
+      const maxBoardW = mobile ? Math.min(window.innerWidth - 32, 460) : Math.min(window.innerWidth - 360, 520);
+      const maxBoardH = mobile ? Math.min(window.innerHeight - 285, 420) : Math.min(window.innerHeight - 135, 520);
+      const avail = Math.max(210, Math.min(maxBoardW, maxBoardH));
+      gapSize = gridSize === 10 ? 2 : 3;
+      cellSize = Math.floor((avail - gapSize * (gridSize - 1)) / gridSize);
+      cellSize = Math.max(22, Math.min(54, cellSize));
+
+      const total = cellSize * gridSize + gapSize * (gridSize - 1);
+      gridInner.style.width = total + 'px';
+      gridInner.style.height = total + 'px';
+      letterGrid.style.gridTemplateColumns = `repeat(${gridSize}, ${cellSize}px)`;
+      letterGrid.style.gridTemplateRows = `repeat(${gridSize}, ${cellSize}px)`;
+      letterGrid.style.gap = gapSize + 'px';
+
+      const fontPx = wordLang === 'zh' ? Math.round(cellSize * 0.56) : Math.round(cellSize * 0.54);
+      cellEls.forEach(row => row.forEach(el => {
+        el.style.width = cellSize + 'px';
+        el.style.height = cellSize + 'px';
+        el.style.fontSize = fontPx + 'px';
+      }));
+      renderSVGOverlay();
+    }
+
+    function buildGridDOM() {
+      letterGrid.innerHTML = '';
+      cellEls = [];
+      for (let r = 0; r < gridSize; r++) {
+        const rowArr = [];
+        for (let c = 0; c < gridSize; c++) {
+          const el = document.createElement('div');
+          el.className = 'cell';
+          el.textContent = matrix[r][c];
+          el.dataset.r = String(r);
+          el.dataset.c = String(c);
+          letterGrid.appendChild(el);
+          rowArr.push(el);
+        }
+        cellEls.push(rowArr);
+      }
+      renderWordList();
+      computeCellSize();
+    }
+
+    function renderWordList() {
+      wordListEl.innerHTML = '';
+      placements.forEach(p => {
+        const span = document.createElement('span');
+        span.className = 'word-chip' + (p.found ? ' found' : '');
+        if (p.found) span.style.background = CHIP_BG[p.colorIdx];
+        span.textContent = p.word;
+        wordListEl.appendChild(span);
+      });
+    }
+
+    function cellCenter(r, c) {
+      return {
+        x: c * (cellSize + gapSize) + cellSize / 2,
+        y: r * (cellSize + gapSize) + cellSize / 2
+      };
+    }
+
+    function renderSVGOverlay() {
+      const total = cellSize * gridSize + gapSize * (gridSize - 1);
+      svgLines.setAttribute('viewBox', `0 0 ${total} ${total}`);
+      let html = '';
+      const strokeW = Math.round(cellSize * 0.78);
+
+      placements.forEach(p => {
+        if (!p.found) return;
+        const a = cellCenter(p.cells[0].r, p.cells[0].c);
+        const b = cellCenter(p.cells[p.cells.length - 1].r, p.cells[p.cells.length - 1].c);
+        html += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${FOUND_COLORS[p.colorIdx]}" stroke-width="${strokeW}" stroke-linecap="round"/>`;
+      });
+
+      if (currentLine.length > 0) {
+        const a = cellCenter(currentLine[0].r, currentLine[0].c);
+        const b = cellCenter(currentLine[currentLine.length - 1].r, currentLine[currentLine.length - 1].c);
+        html += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="rgba(251, 191, 36, 0.55)" stroke-width="${strokeW}" stroke-linecap="round"/>`;
+      }
+      svgLines.innerHTML = html;
+    }
+
+    function clearSelectionVisuals() {
+      cellEls.forEach(row => row.forEach(el => el.classList.remove('in-selection', 'anchor-cell')));
+      currentLine = [];
+      previewPill.textContent = '—';
+      renderSVGOverlay();
+    }
+
+    function getRayLine(from, to) {
+      const dr = to.r - from.r;
+      const dc = to.c - from.c;
+      if (dr === 0 && dc === 0) return [{ r: from.r, c: from.c }];
+
+      // Snap pointer angle to nearest of 8 compass directions
+      const angle = Math.atan2(dr, dc);
+      const octant = Math.round(angle / (Math.PI / 4));
+      const dirs8 = [
+        [0, 1], [1, 1], [1, 0], [1, -1],
+        [0, -1], [-1, -1], [-1, 0], [-1, 1]
+      ];
+      const idx = ((octant % 8) + 8) % 8;
+      const stepR = dirs8[idx][0];
+      const stepC = dirs8[idx][1];
+      const steps = Math.max(Math.abs(dr), Math.abs(dc));
+
+      const line = [];
+      for (let i = 0; i <= steps; i++) {
+        const nr = from.r + stepR * i;
+        const nc = from.c + stepC * i;
+        if (nr < 0 || nr >= gridSize || nc < 0 || nc >= gridSize) break;
+        line.push({ r: nr, c: nc });
+      }
+      return line;
+    }
+
+    function updateLinePreview(line) {
+      cellEls.forEach(row => row.forEach(el => el.classList.remove('in-selection')));
+      currentLine = line;
+      let str = '';
+      line.forEach(pt => {
+        cellEls[pt.r][pt.c].classList.add('in-selection');
+        str += matrix[pt.r][pt.c];
+      });
+      previewPill.textContent = str || '—';
+      renderSVGOverlay();
+    }
+
+    function validateSelection(line) {
+      if (line.length < 2) return false;
+      const forward = line.map(p => matrix[p.r][p.c]).join('');
+      const backward = [...forward].reverse().join('');
+
+      const match = placements.find(p => !p.found && (p.word === forward || p.word === backward));
+      if (!match) {
+        GlintSDK.sfx.hit();
+        return false;
+      }
+
+      match.found = true;
+      // Ensure highlighted cells match the user's found span if word occurred identically
+      match.cells = [...line];
+
+      const now = Date.now();
+      if (lastFoundTime && now - lastFoundTime <= 15000) {
+        combo = Math.min(5, combo + 1);
+      } else {
+        combo = 1;
+      }
+      lastFoundTime = now;
+
+      const pts = 120 * combo + match.word.length * 15;
+      score += pts;
+      if (combo >= 2) GlintSDK.sfx.powerup();
+      else GlintSDK.sfx.score();
+
+      renderWordList();
+      updateStats();
+      checkWin();
+      return true;
+    }
+
+    function checkWin() {
+      if (gameWon) return;
+      if (placements.every(p => p.found)) {
+        gameWon = true;
+        const timeBonus = Math.max(0, 360 - elapsedSeconds * 2);
+        score += 200 + timeBonus;
+        const res = GlintSDK.setScore(score);
+        GlintSDK.sfx.win();
+        GlintSDK.happyTime();
+        GlintSDK.gameplayStop();
+
+        setTimeout(() => {
+          GlintSDK.showOverlay({
+            badgeZh: res.isNewBest ? '新纪录通关' : '字海全破',
+            badgeEn: res.isNewBest ? 'NEW RECORD' : 'PUZZLE SOLVED',
+            titleZh: '全部词汇已寻获！',
+            titleEn: 'All Words Found!',
+            descZh: `用时 ${formatTime(elapsedSeconds)} · 速度奖励 +${timeBonus}`,
+            descEn: `Cleared in ${formatTime(elapsedSeconds)} · Speed Bonus +${timeBonus}`,
+            score: res.score,
+            best: res.best,
+            btnZh: '下一题',
+            btnEn: 'Next Puzzle',
+            onAction: startGame
+          });
+        }, 350);
+      }
+    }
+
+    function cellFromPoint(clientX, clientY) {
+      const rect = gridInner.getBoundingClientRect();
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+      const step = cellSize + gapSize;
+      const c = Math.floor(x / step);
+      const r = Math.floor(y / step);
+      if (r < 0 || r >= gridSize || c < 0 || c >= gridSize) return null;
+      return { r, c };
+    }
+
+    gridStage.addEventListener('pointerdown', (e) => {
+      if (GlintSDK.isPaused() || gameWon) return;
+      const pt = cellFromPoint(e.clientX, e.clientY);
+      if (!pt) return;
+      e.preventDefault();
+      try { gridStage.setPointerCapture(e.pointerId); } catch (_) {}
+
+      isDragging = true;
+      startCell = pt;
+      updateLinePreview([pt]);
+      GlintSDK.sfx.tap();
+    });
+
+    gridStage.addEventListener('pointermove', (e) => {
+      if (!isDragging || !startCell || GlintSDK.isPaused() || gameWon) return;
+      const pt = cellFromPoint(e.clientX, e.clientY);
+      if (!pt) return;
+      e.preventDefault();
+      const line = getRayLine(startCell, pt);
+      if (line.length !== currentLine.length || line[line.length - 1].r !== currentLine[currentLine.length - 1].r || line[line.length - 1].c !== currentLine[currentLine.length - 1].c) {
+        updateLinePreview(line);
+      }
+    });
+
+    function endPointer(e) {
+      if (!isDragging) return;
+      try { gridStage.releasePointerCapture(e.pointerId); } catch (_) {}
+      isDragging = false;
+
+      if (currentLine.length >= 2) {
+        tapAnchor = null;
+        validateSelection(currentLine);
+        clearSelectionVisuals();
+      } else if (startCell) {
+        // Tap-start / tap-end support for phones
+        if (!tapAnchor) {
+          tapAnchor = startCell;
+          clearSelectionVisuals();
+          cellEls[tapAnchor.r][tapAnchor.c].classList.add('anchor-cell');
+          previewPill.textContent = matrix[tapAnchor.r][tapAnchor.c] + ' → ?';
+        } else if (tapAnchor.r === startCell.r && tapAnchor.c === startCell.c) {
+          tapAnchor = null;
+          clearSelectionVisuals();
+        } else {
+          const dr = startCell.r - tapAnchor.r;
+          const dc = startCell.c - tapAnchor.c;
+          const isExact8Dir = (dr === 0 || dc === 0 || Math.abs(dr) === Math.abs(dc));
+          const line = getRayLine(tapAnchor, startCell);
+          tapAnchor = null;
+          if (isExact8Dir && line.length >= 2) {
+            validateSelection(line);
+          } else {
+            GlintSDK.sfx.hit();
+          }
+          clearSelectionVisuals();
+        }
+      }
+      startCell = null;
+    }
+
+    gridStage.addEventListener('pointerup', endPointer);
+    gridStage.addEventListener('pointercancel', endPointer);
+
+    // Hint Spotlight
+    btnHint.addEventListener('click', () => {
+      if (GlintSDK.isPaused() || gameWon) return;
+      const remaining = placements.filter(p => !p.found);
+      if (remaining.length === 0) return;
+      const pick = remaining[Math.floor(Math.random() * remaining.length)];
+      const first = pick.cells[0];
+      const el = cellEls[first.r][first.c];
+      el.classList.remove('hint-spotlight');
+      void el.offsetWidth;
+      el.classList.add('hint-spotlight');
+      setTimeout(() => el.classList.remove('hint-spotlight'), 2200);
+      score = Math.max(0, score - 25);
+      GlintSDK.sfx.tap();
+      updateStats();
+    });
+
+    btnGridSize.addEventListener('click', () => {
+      gridSize = gridSize === 8 ? 10 : 8;
+      savePrefs();
+      GlintSDK.sfx.tap();
+      startGame();
+    });
+
+    btnWordLang.addEventListener('click', () => {
+      wordLang = wordLang === 'zh' ? 'en' : 'zh';
+      savePrefs();
+      GlintSDK.sfx.tap();
+      startGame();
+    });
+
+    function startTimerLoop() {
+      if (timerId) return;
+      timerId = setInterval(() => {
+        if (!gameActive || gameWon || GlintSDK.isPaused()) return;
+        elapsedSeconds++;
+        valTime.textContent = formatTime(elapsedSeconds);
+      }, 1000);
+    }
+
+    function startGame() {
+      gameWon = false;
+      gameActive = true;
+      score = 0;
+      combo = 1;
+      lastFoundTime = 0;
+      elapsedSeconds = 0;
+      tapAnchor = null;
+      currentLine = [];
+      generatePuzzle();
+      buildGridDOM();
+      refreshUI();
+      startTimerLoop();
+      GlintSDK.gameplayStart();
+    }
+
+    window.addEventListener('resize', computeCellSize);
+
+    GlintSDK.mountHUD({
+      slug: SLUG,
+      titleZh: '字海寻踪',
+      titleEn: 'Lexi Grid',
+      onPause: () => {},
+      onRestart: () => startGame(),
+      onLang: (newLang) => {
+        // Also switch word pack mode cleanly when user toggles language
+        wordLang = newLang;
+        savePrefs();
+        startGame();
+      }
+    });
+
+    startGame();
+
+    GlintSDK.showOverlay({
+      badgeZh: '八向寻词解谜',
+      badgeEn: '8-DIRECTION WORD SEARCH',
+      titleZh: '字海寻踪',
+      titleEn: 'Lexi Grid',
+      descZh: '在字母与汉字矩阵中沿横、竖、斜八个方向找出隐藏词汇！支持太空、自然、科技、海洋四大主题，以及中英文词库自由切换。',
+      descEn: 'Find hidden words along all 8 directions! Explore Cosmos, Nature, Tech, and Ocean packs in both English and Chinese modes with drag or tap-to-select.',
+      btnZh: '开始寻词',
+      btnEn: 'Start Search',
+      onAction: () => {
+        elapsedSeconds = 0;
+        updateStats();
+      }
+    });
+  })();
+  </script>
+</body>
+</html>

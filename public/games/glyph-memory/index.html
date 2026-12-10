@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Glyph Memory / 符文翻牌</title>
+  <style>
+    :root {
+      --bg1: #0c1228;
+      --bg2: #121c3a;
+      --bg3: #070b18;
+      --panel: rgba(16, 25, 49, 0.88);
+      --border: rgba(148, 163, 184, 0.24);
+      --gold: #f59e0b;
+      --emerald: #10b981;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 20%, var(--bg2) 0%, var(--bg1) 52%, var(--bg3) 100%);
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #app {
+      position: fixed;
+      inset: 48px 0 0 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 8px 10px 12px;
+      gap: 8px;
+      overflow: hidden;
+    }
+
+    .controls-bar {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 7px 10px;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      background: rgba(8, 13, 28, 0.8);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 5px 9px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+      white-space: nowrap;
+    }
+    .seg-btn.active {
+      background: linear-gradient(135deg, #f59e0b, #fbbf24);
+      color: #0f172a;
+    }
+
+    .stats-row {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 12px;
+      color: #cbd5e1;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-variant-numeric: tabular-nums;
+    }
+    .stat-pill strong { color: #fef3c7; font-weight: 900; }
+    .stat-pill.danger strong { color: #f87171; animation: blinkRed 0.7s infinite; }
+    .stat-pill.combo-hot {
+      border-color: rgba(16, 185, 129, 0.6);
+      background: rgba(16, 185, 129, 0.16);
+    }
+    .stat-pill.combo-hot strong { color: #34d399; }
+
+    @keyframes blinkRed {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+
+    .board-wrap {
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    #grid {
+      display: grid;
+      gap: 8px;
+      perspective: 1000px;
+    }
+
+    .tile {
+      position: relative;
+      cursor: pointer;
+      background: transparent;
+      border: none;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      perspective: 900px;
+    }
+
+    .tile-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+      border-radius: 12px;
+    }
+    .tile.flipped .tile-inner,
+    .tile.matched .tile-inner {
+      transform: rotateY(180deg);
+    }
+
+    .tile-face {
+      position: absolute;
+      inset: 0;
+      border-radius: 12px;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .tile-back {
+      background:
+        radial-gradient(circle at 50% 50%, rgba(245, 158, 11, 0.16) 0%, transparent 58%),
+        linear-gradient(145deg, #1b284d 0%, #101933 100%);
+      border: 1.5px solid rgba(148, 163, 184, 0.32);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4), inset 0 0 0 2px rgba(245, 158, 11, 0.16);
+      transition: border-color 0.15s, transform 0.12s;
+    }
+    .tile:hover:not(.flipped):not(.matched) .tile-back {
+      border-color: rgba(251, 191, 36, 0.75);
+    }
+    .tile-back svg {
+      width: 52%;
+      height: 52%;
+      opacity: 0.45;
+    }
+
+    .tile-front {
+      transform: rotateY(180deg);
+      background: linear-gradient(160deg, #172342 0%, #0d162c 100%);
+      border: 2px solid var(--rune-color, #fbbf24);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45), inset 0 0 14px rgba(255, 255, 255, 0.06);
+    }
+    .tile-front svg {
+      width: 70%;
+      height: 70%;
+      filter: drop-shadow(0 0 6px var(--rune-color, #fbbf24));
+    }
+
+    .tile.matched .tile-front {
+      background: linear-gradient(160deg, rgba(16, 185, 129, 0.22), rgba(13, 22, 44, 0.94));
+      box-shadow: 0 0 18px color-mix(in srgb, var(--rune-color, #10b981) 50%, transparent);
+      animation: matchPop 0.35s ease;
+    }
+
+    .tile.wrong .tile-inner {
+      animation: shakeWrong 0.35s ease;
+    }
+
+    @keyframes matchPop {
+      0% { transform: rotateY(180deg) scale(1); }
+      50% { transform: rotateY(180deg) scale(1.08); }
+      100% { transform: rotateY(180deg) scale(1); }
+    }
+    @keyframes shakeWrong {
+      0%, 100% { transform: rotateY(180deg) translateX(0); }
+      25% { transform: rotateY(180deg) translateX(-5px); }
+      75% { transform: rotateY(180deg) translateX(5px); }
+    }
+
+    .float-burst {
+      position: fixed;
+      pointer-events: none;
+      z-index: 200;
+      font-size: 16px;
+      font-weight: 900;
+      color: #fde68a;
+      text-shadow: 0 2px 8px rgba(0,0,0,0.85);
+      animation: riseFade 0.8s ease-out forwards;
+    }
+    @keyframes riseFade {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.95); }
+      100% { opacity: 0; transform: translate(-50%, -40px) scale(1.18); }
+    }
+
+    @media (max-width: 520px) {
+      #app { padding: 6px 6px 8px; gap: 6px; }
+      .controls-bar { padding: 5px 7px; }
+      .seg-btn { font-size: 11px; padding: 4px 7px; }
+      .stat-pill { padding: 3px 9px; font-size: 11px; }
+      #grid { gap: 5px; }
+      .tile-face { border-radius: 9px; }
+      .tile-inner { border-radius: 9px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="controls-bar">
+      <div class="seg-group" id="size-group">
+        <button type="button" class="seg-btn" data-size="4x4">4×4</button>
+        <button type="button" class="seg-btn" data-size="4x5">4×5</button>
+        <button type="button" class="seg-btn" data-size="6x6">6×6</button>
+      </div>
+      <div class="seg-group" id="mode-group">
+        <button type="button" class="seg-btn" data-mode="zen" id="btn-zen"></button>
+        <button type="button" class="seg-btn" data-mode="blitz" id="btn-blitz"></button>
+      </div>
+    </div>
+
+    <div class="stats-row">
+      <span class="stat-pill" id="pill-time"><span id="lbl-time"></span> <strong id="val-time">00:00</strong></span>
+      <span class="stat-pill"><span id="lbl-moves"></span> <strong id="val-moves">0</strong></span>
+      <span class="stat-pill"><span id="lbl-pairs"></span> <strong id="val-pairs">0/8</strong></span>
+      <span class="stat-pill" id="pill-combo"><span id="lbl-combo"></span> <strong id="val-combo">×1</strong></span>
+    </div>
+
+    <div class="board-wrap" id="board-wrap">
+      <div id="grid"></div>
+    </div>
+  </div>
+
+  <script src="./glint-sdk.js"></script>
+  <script>
+  (function () {
+    const SLUG = 'glyph-memory';
+    function t(zh, en) { return GlintSDK.t(zh, en); }
+
+    // 18 distinct original celestial/geometric SVG runes with vivid distinct colors
+    const RUNES = [
+      { id: 'sun', color: '#fbbf24', svg: '<circle cx="32" cy="32" r="11" fill="none" stroke="currentColor" stroke-width="3.5"/><circle cx="32" cy="32" r="4" fill="currentColor"/><path d="M32 7v8M32 49v8M7 32h8M49 32h8M14 14l6 6M44 44l6 6M50 14l-6 6M20 44l-6 6" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>' },
+      { id: 'moon', color: '#93c5fd', svg: '<path d="M40 12A20 20 0 1 0 52 42A15 15 0 1 1 40 12Z" fill="currentColor"/><circle cx="44" cy="20" r="2.5" fill="currentColor"/>' },
+      { id: 'star8', color: '#f472b6', svg: '<polygon points="32,6 37,24 55,20 41,32 55,44 37,40 32,58 27,40 9,44 23,32 9,20 27,24" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="32" cy="32" r="4" fill="currentColor"/>' },
+      { id: 'hex', color: '#34d399', svg: '<polygon points="32,8 52,20 52,44 32,56 12,44 12,20" fill="none" stroke="currentColor" stroke-width="3.5"/><polygon points="32,18 44,25 44,39 32,46 20,39 20,25" fill="currentColor" opacity="0.35"/><circle cx="32" cy="32" r="4" fill="currentColor"/>' },
+      { id: 'diamond', color: '#38bdf8', svg: '<polygon points="32,7 54,32 32,57 10,32" fill="none" stroke="currentColor" stroke-width="3.5"/><line x1="10" y1="32" x2="54" y2="32" stroke="currentColor" stroke-width="2.5"/><line x1="32" y1="7" x2="32" y2="57" stroke="currentColor" stroke-width="2.5"/>' },
+      { id: 'triforce', color: '#a78bfa', svg: '<polygon points="32,9 54,49 10,49" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/><polygon points="32,49 21,29 43,29" fill="currentColor" opacity="0.45"/><circle cx="32" cy="36" r="3.5" fill="currentColor"/>' },
+      { id: 'eye', color: '#fb7185', svg: '<path d="M8 32C15 18 49 18 56 32C49 46 15 46 8 32Z" fill="none" stroke="currentColor" stroke-width="3.5"/><circle cx="32" cy="32" r="8" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="32" r="3.5" fill="currentColor"/>' },
+      { id: 'hourglass', color: '#f97316', svg: '<path d="M16 10h32L32 32l16 22H16l16-22Z" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/><line x1="12" y1="10" x2="52" y2="10" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/><line x1="12" y1="54" x2="52" y2="54" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>' },
+      { id: 'orbit', color: '#2dd4bf', svg: '<ellipse cx="32" cy="32" rx="23" ry="10" transform="rotate(-35 32 32)" fill="none" stroke="currentColor" stroke-width="3"/><ellipse cx="32" cy="32" rx="23" ry="10" transform="rotate(35 32 32)" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="32" r="5" fill="currentColor"/>' },
+      { id: 'compass', color: '#facc15', svg: '<circle cx="32" cy="32" r="21" fill="none" stroke="currentColor" stroke-width="2.5"/><polygon points="32,8 37,27 56,32 37,37 32,56 27,37 8,32 27,27" fill="currentColor"/>' },
+      { id: 'spiral', color: '#c084fc', svg: '<path d="M32 32c0-4 5-4 5 0c0 7-10 7-10 0c0-11 16-11 16 0c0 15-22 15-22 0c0-19 28-19 28 0" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>' },
+      { id: 'crown', color: '#fde047', svg: '<path d="M10 46L14 20l11 11 7-17 7 17 11-11 4 26Z" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/><line x1="10" y1="52" x2="54" y2="52" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>' },
+      { id: 'wave', color: '#22d3ee', svg: '<path d="M8 22c6-7 12-7 18 0s12 7 18 0s8-4 12 0M8 34c6-7 12-7 18 0s12 7 18 0s8-4 12 0M8 46c6-7 12-7 18 0s12 7 18 0s8-4 12 0" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>' },
+      { id: 'bolt', color: '#a3e635', svg: '<polygon points="36,7 14,35 30,35 26,57 50,27 34,27" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>' },
+      { id: 'lotus', color: '#fb923c', svg: '<path d="M32 10C40 22 40 36 32 48C24 36 24 22 32 10Z" fill="none" stroke="currentColor" stroke-width="3"/><path d="M32 48C18 42 12 30 14 18C24 22 30 34 32 48Z" fill="none" stroke="currentColor" stroke-width="3"/><path d="M32 48C46 42 52 30 50 18C40 22 34 34 32 48Z" fill="none" stroke="currentColor" stroke-width="3"/>' },
+      { id: 'key', color: '#e879f9', svg: '<circle cx="24" cy="24" r="11" fill="none" stroke="currentColor" stroke-width="3.5"/><path d="M32 32l20 20M44 44l6-6M38 50l6-6" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>' },
+      { id: 'prism', color: '#4ade80', svg: '<polygon points="32,8 54,24 46,52 18,52 10,24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/><path d="M32 8v44M10 24h44" stroke="currentColor" stroke-width="2.2" opacity="0.7"/>' },
+      { id: 'infinity', color: '#f87171', svg: '<path d="M22 22c-7 0-12 4.5-12 10s5 10 12 10c8 0 12-20 20-20c7 0 12 4.5 12 10s-5 10-12 10c-8 0-12-20-20-20Z" fill="none" stroke="currentColor" stroke-width="3.8"/>' }
+    ];
+
+    const BACK_SIGIL = '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="none" stroke="#fbbf24" stroke-width="2" stroke-dasharray="4 4"/><polygon points="32,12 46,32 32,52 18,32" fill="none" stroke="#94a3b8" stroke-width="2"/><circle cx="32" cy="32" r="4" fill="#fbbf24"/></svg>';
+
+    const GRID_CFGS = {
+      '4x4': { rows: 4, cols: 4, blitzSec: 60 },
+      '4x5': { rows: 4, cols: 5, blitzSec: 75 },
+      '6x6': { rows: 6, cols: 6, blitzSec: 90 }
+    };
+
+    const saved = GlintSDK.loadState(SLUG, { size: '4x4', mode: 'zen' }) || { size: '4x4', mode: 'zen' };
+    let gridKey = GRID_CFGS[saved.size] ? saved.size : '4x4';
+    let mode = saved.mode === 'blitz' ? 'blitz' : 'zen';
+
+    let cards = [];
+    let firstIdx = -1;
+    let secondIdx = -1;
+    let lockBoard = false;
+    let matchedPairs = 0;
+    let totalPairs = 8;
+    let moves = 0;
+    let streak = 0;
+    let maxStreak = 0;
+    let score = 0;
+    let seconds = 0;
+    let gameActive = false;
+    let gameEnded = false;
+    let timerId = null;
+
+    const gridEl = document.getElementById('grid');
+    const boardWrap = document.getElementById('board-wrap');
+    const sizeGroup = document.getElementById('size-group');
+    const modeGroup = document.getElementById('mode-group');
+    const btnZen = document.getElementById('btn-zen');
+    const btnBlitz = document.getElementById('btn-blitz');
+    const pillTime = document.getElementById('pill-time');
+    const lblTime = document.getElementById('lbl-time');
+    const valTime = document.getElementById('val-time');
+    const lblMoves = document.getElementById('lbl-moves');
+    const valMoves = document.getElementById('val-moves');
+    const lblPairs = document.getElementById('lbl-pairs');
+    const valPairs = document.getElementById('val-pairs');
+    const pillCombo = document.getElementById('pill-combo');
+    const lblCombo = document.getElementById('lbl-combo');
+    const valCombo = document.getElementById('val-combo');
+
+    function formatTime(sec) {
+      const s = Math.max(0, sec);
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+    }
+
+    function refreshTexts() {
+      btnZen.textContent = t('禅意模式', 'Zen');
+      btnBlitz.textContent = t('限时冲刺', 'Blitz');
+      lblTime.textContent = mode === 'blitz' ? t('剩余', 'Left') : t('用时', 'Time');
+      lblMoves.textContent = t('步数', 'Moves');
+      lblPairs.textContent = t('配对', 'Pairs');
+      lblCombo.textContent = t('连击', 'Combo');
+
+      sizeGroup.querySelectorAll('.seg-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.size === gridKey);
+      });
+      modeGroup.querySelectorAll('.seg-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.mode === mode);
+      });
+    }
+
+    function updateStatsUI() {
+      valTime.textContent = formatTime(seconds);
+      pillTime.classList.toggle('danger', mode === 'blitz' && seconds <= 12 && gameActive && !gameEnded);
+      valMoves.textContent = String(moves);
+      valPairs.textContent = `${matchedPairs}/${totalPairs}`;
+      const mult = Math.min(5, Math.max(1, streak + 1));
+      valCombo.textContent = streak > 0 ? `×${Math.min(5, streak)} 🔥` : '×1';
+      pillCombo.classList.toggle('combo-hot', streak >= 2);
+      GlintSDK.setScore(score);
+    }
+
+    function layoutGrid() {
+      const cfg = GRID_CFGS[gridKey];
+      const portrait = window.innerHeight > window.innerWidth && gridKey === '4x5';
+      const cols = portrait ? cfg.rows : cfg.cols;
+      const rows = portrait ? cfg.cols : cfg.rows;
+
+      const wrapRect = boardWrap.getBoundingClientRect();
+      const gap = window.innerWidth < 520 ? 5 : 8;
+      const maxW = Math.min(wrapRect.width - 6, 680);
+      const maxH = wrapRect.height - 6;
+
+      const tileSize = Math.floor(Math.min((maxW - gap * (cols - 1)) / cols, (maxH - gap * (rows - 1)) / rows));
+      const clamped = Math.max(40, Math.min(110, tileSize));
+
+      gridEl.style.gridTemplateColumns = `repeat(${cols}, ${clamped}px)`;
+      gridEl.style.gridTemplateRows = `repeat(${rows}, ${clamped}px)`;
+    }
+
+    function spawnBurst(x, y, text, color) {
+      const el = document.createElement('div');
+      el.className = 'float-burst';
+      el.style.left = x + 'px';
+      el.style.top = y + 'px';
+      el.style.color = color || '#fde68a';
+      el.textContent = text;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 820);
+    }
+
+    function shuffle(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function startTimerLoop() {
+      if (timerId) return;
+      timerId = setInterval(() => {
+        if (!gameActive || gameEnded || GlintSDK.isPaused()) return;
+        if (mode === 'zen') {
+          seconds++;
+        } else {
+          seconds--;
+          if (seconds <= 0) {
+            seconds = 0;
+            updateStatsUI();
+            handleTimeout();
+            return;
+          }
+        }
+        updateStatsUI();
+      }, 1000);
+    }
+
+    function startGame() {
+      const cfg = GRID_CFGS[gridKey];
+      totalPairs = (cfg.rows * cfg.cols) / 2;
+      matchedPairs = 0;
+      moves = 0;
+      streak = 0;
+      maxStreak = 0;
+      score = 0;
+      firstIdx = -1;
+      secondIdx = -1;
+      lockBoard = false;
+      gameEnded = false;
+      gameActive = true;
+      seconds = mode === 'blitz' ? cfg.blitzSec : 0;
+
+      const chosen = shuffle([...RUNES]).slice(0, totalPairs);
+      const deck = shuffle([...chosen, ...chosen]);
+
+      cards = deck.map((rune, idx) => ({
+        idx,
+        rune,
+        flipped: false,
+        matched: false,
+        el: null
+      }));
+
+      gridEl.innerHTML = '';
+      cards.forEach((c, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'tile';
+        btn.style.setProperty('--rune-color', c.rune.color);
+        btn.innerHTML = `
+          <div class="tile-inner">
+            <div class="tile-face tile-back">${BACK_SIGIL}</div>
+            <div class="tile-face tile-front">
+              <svg viewBox="0 0 64 64" style="color:${c.rune.color}">${c.rune.svg}</svg>
+            </div>
+          </div>
+        `;
+        btn.addEventListener('click', () => onTileClick(idx));
+        c.el = btn;
+        gridEl.appendChild(btn);
+      });
+
+      refreshTexts();
+      layoutGrid();
+      updateStatsUI();
+      startTimerLoop();
+      GlintSDK.gameplayStart();
+    }
+
+    function onTileClick(idx) {
+      if (lockBoard || gameEnded || GlintSDK.isPaused()) return;
+      const card = cards[idx];
+      if (!card || card.flipped || card.matched) return;
+
+      card.flipped = true;
+      card.el.classList.add('flipped');
+      GlintSDK.sfx.tap();
+
+      if (firstIdx === -1) {
+        firstIdx = idx;
+        return;
+      }
+
+      secondIdx = idx;
+      moves++;
+      lockBoard = true;
+
+      const c1 = cards[firstIdx];
+      const c2 = cards[secondIdx];
+
+      if (c1.rune.id === c2.rune.id) {
+        c1.matched = true;
+        c2.matched = true;
+        c1.el.classList.add('matched');
+        c2.el.classList.add('matched');
+        matchedPairs++;
+        streak++;
+        if (streak > maxStreak) maxStreak = streak;
+
+        const mult = Math.min(5, streak);
+        const pts = 100 * mult;
+        score += pts;
+
+        let timeMsg = '';
+        if (mode === 'blitz' && streak >= 2) {
+          seconds += 3;
+          timeMsg = ' +3s';
+        }
+
+        const rect = c2.el.getBoundingClientRect();
+        spawnBurst(rect.left + rect.width / 2, rect.top, `+${pts}${mult > 1 ? ' ×' + mult : ''}${timeMsg}`, mult >= 3 ? '#34d399' : '#fde68a');
+        if (mult >= 2) GlintSDK.sfx.powerup();
+        else GlintSDK.sfx.score();
+
+        firstIdx = -1;
+        secondIdx = -1;
+        lockBoard = false;
+        updateStatsUI();
+
+        if (matchedPairs >= totalPairs) {
+          handleWin();
+        }
+      } else {
+        streak = 0;
+        c1.el.classList.add('wrong');
+        c2.el.classList.add('wrong');
+        GlintSDK.sfx.hit();
+        updateStatsUI();
+
+        const f = firstIdx;
+        const s = secondIdx;
+        setTimeout(() => {
+          if (cards[f] && !cards[f].matched) {
+            cards[f].flipped = false;
+            cards[f].el.classList.remove('flipped', 'wrong');
+          }
+          if (cards[s] && !cards[s].matched) {
+            cards[s].flipped = false;
+            cards[s].el.classList.remove('flipped', 'wrong');
+          }
+          firstIdx = -1;
+          secondIdx = -1;
+          lockBoard = false;
+        }, 680);
+      }
+    }
+
+    function handleWin() {
+      gameEnded = true;
+      const effBonus = Math.max(0, (totalPairs * 3 - moves) * 20);
+      const timeBonus = mode === 'blitz' ? seconds * 12 : Math.max(0, 240 - seconds * 2);
+      score += effBonus + timeBonus;
+      const res = GlintSDK.setScore(score);
+      GlintSDK.sfx.win();
+      GlintSDK.happyTime();
+      GlintSDK.gameplayStop();
+
+      setTimeout(() => {
+        GlintSDK.showOverlay({
+          badgeZh: res.isNewBest ? '新纪录达成' : '全符文共鸣',
+          badgeEn: res.isNewBest ? 'NEW RECORD' : 'ALL RUNES MATCHED',
+          titleZh: '星辰符文全解锁！',
+          titleEn: 'Glyph Board Cleared!',
+          descZh: `${gridKey} · ${moves} 步 · 最高连击 ×${Math.min(5, Math.max(1, maxStreak))} · 奖励 +${effBonus + timeBonus}`,
+          descEn: `${gridKey} · ${moves} moves · Max Streak ×${Math.min(5, Math.max(1, maxStreak))} · Bonus +${effBonus + timeBonus}`,
+          score: res.score,
+          best: res.best,
+          btnZh: '再玩一局',
+          btnEn: 'Play Again',
+          onAction: startGame
+        });
+      }, 420);
+    }
+
+    function handleTimeout() {
+      gameEnded = true;
+      const res = GlintSDK.setScore(score);
+      GlintSDK.sfx.fail();
+      GlintSDK.gameplayStop();
+      GlintSDK.showOverlay({
+        badgeZh: '时间耗尽',
+        badgeEn: 'TIME UP',
+        titleZh: '限时冲刺结束',
+        titleEn: 'Blitz Time Expired',
+        descZh: `已配对 ${matchedPairs} / ${totalPairs} 组符文。连击匹配可获得 +3 秒时间奖励！`,
+        descEn: `Matched ${matchedPairs} / ${totalPairs} pairs. Chain streak matches for +3s bonus time!`,
+        score: res.score,
+        best: res.best,
+        btnZh: '再次挑战',
+        btnEn: 'Retry Blitz',
+        onAction: startGame
+      });
+    }
+
+    sizeGroup.addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn || btn.dataset.size === gridKey) return;
+      gridKey = btn.dataset.size;
+      GlintSDK.saveState(SLUG, { size: gridKey, mode });
+      GlintSDK.sfx.tap();
+      startGame();
+    });
+
+    modeGroup.addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn || btn.dataset.mode === mode) return;
+      mode = btn.dataset.mode;
+      GlintSDK.saveState(SLUG, { size: gridKey, mode });
+      GlintSDK.sfx.tap();
+      startGame();
+    });
+
+    window.addEventListener('resize', layoutGrid);
+
+    GlintSDK.mountHUD({
+      slug: SLUG,
+      titleZh: '符文翻牌',
+      titleEn: 'Glyph Memory',
+      onPause: () => {},
+      onRestart: () => startGame(),
+      onLang: () => refreshTexts()
+    });
+
+    startGame();
+
+    GlintSDK.showOverlay({
+      badgeZh: '记忆配对',
+      badgeEn: 'RUNE MEMORY MATCH',
+      titleZh: '符文翻牌',
+      titleEn: 'Glyph Memory',
+      descZh: '翻开神秘星辰符文并配对相同图案。连续配对触发最高 ×5 连击倍率；支持 4×4 / 4×5 / 6×6 棋盘与禅意 / 限时冲刺双模式！',
+      descEn: 'Flip and match celestial runes. Chain consecutive pairs for up to ×5 combo multipliers across 4×4, 4×5, and 6×6 boards in Zen or Blitz mode!',
+      btnZh: '开始翻牌',
+      btnEn: 'Start Matching',
+      onAction: () => {
+        seconds = mode === 'blitz' ? GRID_CFGS[gridKey].blitzSec : 0;
+        updateStatsUI();
+      }
+    });
+  })();
+  </script>
+</body>
+</html>

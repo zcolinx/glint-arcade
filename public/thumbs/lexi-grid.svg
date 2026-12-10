@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 225">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f2332"/>
+      <stop offset="100%" stop-color="#0b1220"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="42%" r="55%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#fbbf24" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="400" height="225" fill="url(#bg)"/>
+  <rect width="400" height="225" fill="url(#glow)"/>
+  
+      <g font-family="sans-serif" font-weight="800" font-size="20" text-anchor="middle">
+        <rect x="114" y="52" width="172" height="34" rx="17" fill="#f59e0b" fill-opacity="0.3" stroke="#fbbf24" stroke-width="2"/>
+        <text x="140" y="76" fill="#fef3c7">S</text>
+        <text x="180" y="76" fill="#fef3c7">T</text>
+        <text x="220" y="76" fill="#fef3c7">A</text>
+        <text x="260" y="76" fill="#fef3c7">R</text>
+        <text x="140" y="122" fill="#94a3b8">O</text>
+        <text x="180" y="122" fill="#94a3b8">R</text>
+        <text x="220" y="122" fill="#94a3b8">B</text>
+        <text x="260" y="122" fill="#94a3b8">S</text>
+      </g>
+    
+  <rect x="0" y="172" width="400" height="53" fill="#070c18" fill-opacity="0.86"/>
+  <text x="20" y="198" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="18" font-weight="800">字海寻踪</text>
+  <text x="20" y="216" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="12" font-weight="700" letter-spacing="1.2">LEXI GRID</text>
+  <circle cx="372" cy="198" r="14" fill="#10b981"/>
+  <polygon points="368,191 380,198 368,205" fill="#0b1220"/>
+</svg>

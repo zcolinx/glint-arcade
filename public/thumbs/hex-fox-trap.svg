@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 225">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1e1b4b"/>
+      <stop offset="100%" stop-color="#0b1220"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="42%" r="55%">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="400" height="225" fill="url(#bg)"/>
+  <rect width="400" height="225" fill="url(#glow)"/>
+  
+      <g opacity="0.28" stroke="#fbbf24" stroke-width="2" fill="none">
+        <polygon points="120,60 150,77 150,111 120,128 90,111 90,77"/>
+        <polygon points="180,60 210,77 210,111 180,128 150,111 150,77"/>
+        <polygon points="240,60 270,77 270,111 240,128 210,111 210,77"/>
+        <polygon points="150,111 180,128 180,162 150,179 120,162 120,128" fill="#f59e0b" fill-opacity="0.35"/>
+        <polygon points="210,111 240,128 240,162 210,179 180,162 180,128"/>
+      </g>
+      <polygon points="210,85 232,126 188,126" fill="#fb923c"/>
+      <polygon points="196,80 206,102 186,102" fill="#f97316"/>
+      <polygon points="224,80 234,102 214,102" fill="#f97316"/>
+      <circle cx="204" cy="112" r="3" fill="#0b1220"/>
+      <circle cx="216" cy="112" r="3" fill="#0b1220"/>
+    
+  <rect x="0" y="172" width="400" height="53" fill="#070c18" fill-opacity="0.86"/>
+  <text x="20" y="198" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="18" font-weight="800">星狐围城</text>
+  <text x="20" y="216" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="12" font-weight="700" letter-spacing="1.2">HEX FOX TRAP</text>
+  <circle cx="372" cy="198" r="14" fill="#f59e0b"/>
+  <polygon points="368,191 380,198 368,205" fill="#0b1220"/>
+</svg>

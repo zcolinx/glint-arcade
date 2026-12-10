@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>公平排雷 · Fair Sweeper</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 22%, #17253e 0%, #0b1220 72%, #060a14 100%);
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+    }
+    body {
+      padding-top: 48px;
+      display: flex;
+      flex-direction: column;
+    }
+    .app {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 8px 9px;
+      gap: 6px;
+      max-width: 780px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .top-bar {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .preset-group {
+      display: flex;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .preset-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 9px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+    }
+    .preset-btn.active {
+      background: linear-gradient(135deg, #f59e0b, #fbbf24);
+      color: #0f172a;
+      box-shadow: 0 2px 10px rgba(245, 158, 11, 0.35);
+    }
+    .hud-pills {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+    }
+    .pill {
+      background: rgba(19, 30, 51, 0.92);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 999px;
+      padding: 4px 9px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: #cbd5e1;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .pill strong { color: #fbbf24; }
+    .pill.shield strong { color: #34d399; }
+    .board-stage {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .board-frame {
+      background: #0d1629;
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      border-radius: 14px;
+      padding: 6px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .grid {
+      display: grid;
+      gap: 2px;
+      touch-action: manipulation;
+    }
+    .cell {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 5px;
+      font-weight: 900;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
+      position: relative;
+      line-height: 1;
+    }
+    .cell.covered {
+      background: linear-gradient(155deg, #283a5a, #1b2842);
+      border: 1px solid rgba(148, 163, 184, 0.26);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+    .cell.covered:hover {
+      background: linear-gradient(155deg, #32486f, #223252);
+      border-color: rgba(251, 191, 36, 0.55);
+    }
+    .cell.covered:active { transform: scale(0.93); }
+    .cell.flagged {
+      background: linear-gradient(155deg, #3b2a1e, #261b14);
+      border: 1px solid rgba(245, 158, 11, 0.65);
+    }
+    .cell.revealed {
+      background: rgba(11, 18, 32, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      cursor: default;
+    }
+    .cell.revealed.chordable { cursor: pointer; }
+    .cell.revealed.chordable:hover { background: rgba(30, 41, 59, 0.85); }
+    .cell.mine {
+      background: rgba(127, 29, 29, 0.85);
+      border: 1px solid rgba(248, 113, 113, 0.65);
+    }
+    .cell.mine-boom {
+      background: linear-gradient(135deg, #ef4444, #b91c1c);
+      border: 1px solid #fecaca;
+      box-shadow: 0 0 14px rgba(239, 68, 68, 0.7);
+    }
+    .cell.mine-win {
+      background: rgba(6, 78, 59, 0.85);
+      border: 1px solid rgba(52, 211, 153, 0.65);
+    }
+    .cell.wrong-flag {
+      background: rgba(127, 29, 29, 0.6);
+      border: 1px solid #f87171;
+    }
+    .cell.hint-glow {
+      animation: hintPulse 0.9s ease-in-out infinite;
+      border-color: #34d399 !important;
+      box-shadow: 0 0 12px rgba(52, 211, 153, 0.75);
+    }
+    .cell.fair-flash {
+      animation: fairFlash 0.75s ease-out;
+    }
+    @keyframes hintPulse {
+      0%, 100% { box-shadow: 0 0 0 1px #34d399, 0 0 10px rgba(52, 211, 153, 0.7); }
+      50% { box-shadow: 0 0 0 2px #6ee7b7, 0 0 18px rgba(52, 211, 153, 0.95); }
+    }
+    @keyframes fairFlash {
+      0% { background: #34d399; box-shadow: 0 0 18px #34d399; }
+      100% { background: rgba(11, 18, 32, 0.85); box-shadow: none; }
+    }
+    .n1 { color: #38bdf8; }
+    .n2 { color: #34d399; }
+    .n3 { color: #fb7185; }
+    .n4 { color: #a78bfa; }
+    .n5 { color: #fbbf24; }
+    .n6 { color: #2dd4bf; }
+    .n7 { color: #f472b6; }
+    .n8 { color: #e2e8f0; }
+
+    .toast {
+      position: absolute;
+      top: 8px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(52, 211, 153, 0.65);
+      color: #a7f3d0;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 14px;
+      border-radius: 999px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      white-space: nowrap;
+      z-index: 20;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .bottom-bar {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 14px;
+      padding: 6px 8px;
+    }
+    .tool-toggle {
+      display: flex;
+      background: #0b1220;
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 4px;
+    }
+    .tool-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 6px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+    }
+    .tool-btn.active-dig {
+      background: linear-gradient(135deg, #0ea5e9, #38bdf8);
+      color: #082f49;
+      box-shadow: 0 2px 10px rgba(56, 189, 248, 0.35);
+    }
+    .tool-btn.active-flag {
+      background: linear-gradient(135deg, #f59e0b, #fbbf24);
+      color: #0f172a;
+      box-shadow: 0 2px 10px rgba(245, 158, 11, 0.35);
+    }
+    .right-tools {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .util-btn {
+      appearance: none;
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      background: rgba(16, 185, 129, 0.15);
+      color: #a7f3d0;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 7px 11px;
+      border-radius: 10px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+    .util-btn:hover { background: rgba(16, 185, 129, 0.28); border-color: #34d399; }
+    @media (max-width: 480px) {
+      .app { padding: 5px 5px 7px; gap: 5px; }
+      .preset-btn { padding: 4px 7px; font-size: 11px; }
+      .pill { padding: 3px 7px; font-size: 11px; }
+      .tool-btn { padding: 6px 10px; font-size: 12px; }
+      .util-btn { padding: 6px 8px; font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="top-bar">
+      <div class="preset-group">
+        <button type="button" class="preset-btn active" data-preset="beginner" id="p-beginner"></button>
+        <button type="button" class="preset-btn" data-preset="standard" id="p-standard"></button>
+        <button type="button" class="preset-btn" data-preset="expert" id="p-expert"></button>
+      </div>
+      <div class="hud-pills">
+        <span class="pill">💣 <strong id="val-mines">10</strong></span>
+        <span class="pill">⏱ <strong id="val-time">00:00</strong></span>
+        <span class="pill shield" id="pill-shield" title="">🛡 <strong id="val-saves">0</strong></span>
+      </div>
+    </div>
+
+    <div class="board-stage" id="board-stage">
+      <div class="toast" id="toast"></div>
+      <div class="board-frame">
+        <div class="grid" id="grid"></div>
+      </div>
+    </div>
+
+    <div class="bottom-bar">
+      <div class="tool-toggle" role="group">
+        <button type="button" class="tool-btn active-dig" id="btn-dig"></button>
+        <button type="button" class="tool-btn" id="btn-flag"></button>
+      </div>
+      <div class="right-tools">
+        <button type="button" class="util-btn" id="btn-hint"></button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./glint-sdk.js"></script>
+  <script>
+    (function () {
+      const SLUG = 'fair-sweeper';
+      const PRESETS = {
+        beginner: { w: 9, h: 9, mines: 10, baseScore: 600, zh: '初级 9×9', en: '9×9 Easy' },
+        standard: { w: 12, h: 12, mines: 22, baseScore: 1200, zh: '标准 12×12', en: '12×12 Mid' },
+        expert: { w: 16, h: 16, mines: 45, baseScore: 2200, zh: '专家 16×16', en: '16×16 Pro' },
+      };
+
+      const gridEl = document.getElementById('grid');
+      const stageEl = document.getElementById('board-stage');
+      const toastEl = document.getElementById('toast');
+      const valMines = document.getElementById('val-mines');
+      const valTime = document.getElementById('val-time');
+      const valSaves = document.getElementById('val-saves');
+      const pillShield = document.getElementById('pill-shield');
+      const btnDig = document.getElementById('btn-dig');
+      const btnFlag = document.getElementById('btn-flag');
+      const btnHint = document.getElementById('btn-hint');
+      const presetBtns = [
+        document.getElementById('p-beginner'),
+        document.getElementById('p-standard'),
+        document.getElementById('p-expert'),
+      ];
+
+      let presetKey = 'beginner';
+      const saved = GlintSDK.loadState(SLUG, null);
+      if (saved && PRESETS[saved.preset]) presetKey = saved.preset;
+
+      let W = 9, H = 9, TOTAL_MINES = 10;
+      let mines = [];
+      let revealed = [];
+      let flagged = [];
+      let counts = [];
+      let cellsDOM = [];
+      let generated = false;
+      let state = 'playing'; // playing | won | lost
+      let toolMode = 'dig'; // dig | flag
+      let elapsedSec = 0;
+      let fairSaves = 0;
+      let hintsUsed = 0;
+      let hintKey = -1;
+      let fairFlashKey = -1;
+      let boomKey = -1;
+      let toastTimer = null;
+      let lastOverlay = null;
+
+      function idxOf(x, y) { return y * W + x; }
+
+      function getNeighbors(x, y) {
+        const res = [];
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            if (dx === 0 && dy === 0) continue;
+            const nx = x + dx, ny = y + dy;
+            if (nx >= 0 && nx < W && ny >= 0 && ny < H) res.push([nx, ny]);
+          }
+        }
+        return res;
+      }
+
+      function computeCounts() {
+        for (let y = 0; y < H; y++) {
+          for (let x = 0; x < W; x++) {
+            let n = 0;
+            for (const [nx, ny] of getNeighbors(x, y)) {
+              if (mines[ny][nx]) n++;
+            }
+            counts[y][x] = n;
+          }
+        }
+      }
+
+      function generateBoard(safeX, safeY) {
+        mines = Array.from({ length: H }, () => new Array(W).fill(false));
+        const forbidden = new Set();
+        forbidden.add(idxOf(safeX, safeY));
+        for (const [nx, ny] of getNeighbors(safeX, safeY)) forbidden.add(idxOf(nx, ny));
+
+        const candidates = [];
+        for (let y = 0; y < H; y++) {
+          for (let x = 0; x < W; x++) {
+            if (!forbidden.has(idxOf(x, y))) candidates.push([x, y]);
+          }
+        }
+        // Shuffle Fisher-Yates
+        for (let i = candidates.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = candidates[i]; candidates[i] = candidates[j]; candidates[j] = tmp;
+        }
+        for (let k = 0; k < TOTAL_MINES && k < candidates.length; k++) {
+          const [mx, my] = candidates[k];
+          mines[my][mx] = true;
+        }
+        computeCounts();
+        generated = true;
+      }
+
+      // Exact + propagation frontier deduction solver
+      function analyzeBoard() {
+        const frontierMap = new Map(); // cellIdx -> varId
+        const frontierCells = []; // varId -> [x, y, cellIdx]
+        const rawConstraints = []; // { vars: number[], need: number }
+        let revealedCount = 0;
+
+        for (let y = 0; y < H; y++) {
+          for (let x = 0; x < W; x++) {
+            if (!revealed[y][x]) continue;
+            revealedCount++;
+            const unrev = [];
+            for (const [nx, ny] of getNeighbors(x, y)) {
+              if (!revealed[ny][nx]) {
+                const cIdx = idxOf(nx, ny);
+                let vid = frontierMap.get(cIdx);
+                if (vid === undefined) {
+                  vid = frontierCells.length;
+                  frontierMap.set(cIdx, vid);
+                  frontierCells.push([nx, ny, cIdx]);
+                }
+                unrev.push(vid);
+              }
+            }
+            if (unrev.length > 0) {
+              rawConstraints.push({ vars: unrev, need: counts[y][x] });
+            }
+          }
+        }
+
+        const nVars = frontierCells.length;
+        const outsideCells = [];
+        for (let y = 0; y < H; y++) {
+          for (let x = 0; x < W; x++) {
+            if (!revealed[y][x] && !frontierMap.has(idxOf(x, y))) {
+              outsideCells.push([x, y, idxOf(x, y)]);
+            }
+          }
+        }
+
+        // Known status: -1 unknown, 0 guaranteed safe, 1 guaranteed mine
+        const known = new Int8Array(nVars).fill(-1);
+
+        // Iterative propagation + subset difference
+        let changed = true;
+        let constraints = rawConstraints.map((c) => ({ vars: c.vars.slice(), need: c.need }));
+        while (changed) {
+          changed = false;
+          // Simplify with knowns
+          for (const c of constraints) {
+            const rem = [];
+            let need = c.need;
+            for (const v of c.vars) {
+              if (known[v] === 1) need--;
+              else if (known[v] === -1) rem.push(v);
+            }
+            c.vars = rem;
+            c.need = need;
+            if (rem.length > 0) {
+              if (need === 0) {
+                for (const v of rem) { known[v] = 0; changed = true; }
+                c.vars = [];
+              } else if (need === rem.length) {
+                for (const v of rem) { known[v] = 1; changed = true; }
+                c.vars = [];
+              }
+            }
+          }
+          constraints = constraints.filter((c) => c.vars.length > 0);
+
+          // Pairwise subset subtraction
+          if (!changed && constraints.length <= 140) {
+            const added = [];
+            for (let i = 0; i < constraints.length; i++) {
+              for (let j = 0; j < constraints.length; j++) {
+                if (i === j) continue;
+                const a = constraints[i], b = constraints[j];
+                if (a.vars.length >= b.vars.length) continue;
+                if (a.vars.every((v) => b.vars.includes(v))) {
+                  const diff = b.vars.filter((v) => !a.vars.includes(v));
+                  const dNeed = b.need - a.need;
+                  if (dNeed === 0) {
+                    for (const v of diff) { if (known[v] === -1) { known[v] = 0; changed = true; } }
+                  } else if (dNeed === diff.length) {
+                    for (const v of diff) { if (known[v] === -1) { known[v] = 1; changed = true; } }
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        // Group remaining unknown frontier vars into connected components for exact backtracking
+        const adj = Array.from({ length: nVars }, () => new Set());
+        for (const c of constraints) {
+          for (let i = 0; i < c.vars.length; i++) {
+            for (let j = i + 1; j < c.vars.length; j++) {
+              adj[c.vars[i]].add(c.vars[j]);
+              adj[c.vars[j]].add(c.vars[i]);
+            }
+          }
+        }
+
+        const visited = new Uint8Array(nVars);
+        const components = [];
+        for (let v = 0; v < nVars; v++) {
+          if (known[v] !== -1 || visited[v]) continue;
+          const comp = [];
+          const q = [v];
+          visited[v] = 1;
+          while (q.length) {
+            const cur = q.pop();
+            comp.push(cur);
+            for (const nb of adj[cur]) {
+              if (!visited[nb] && known[nb] === -1) {
+                visited[nb] = 1;
+                q.push(nb);
+              }
+            }
+          }
+          const compSet = new Set(comp);
+          const compCons = constraints.filter((c) => c.vars.some((x) => compSet.has(x)));
+          components.push({ vars: comp, cons: compCons });
+        }
+
+        const compSolutions = new Map(); // varId -> { canBeSafe, canBeMine, compIdx }
+        const knownMinesCount = known.reduce((acc, v) => acc + (v === 1 ? 1 : 0), 0);
+
+        components.forEach((comp, compIdx) => {
+          if (comp.vars.length > 22) return;
+          const localIndex = new Map();
+          comp.vars.forEach((gv, li) => localIndex.set(gv, li));
+          const m = comp.vars.length;
+          const cons = comp.cons.map((c) => ({
+            vars: c.vars.map((gv) => localIndex.get(gv)),
+            need: c.need,
+          }));
+          const varToCons = Array.from({ length: m }, () => []);
+          cons.forEach((c, ci) => c.vars.forEach((li) => varToCons[li].push(ci)));
+
+          const assign = new Int8Array(m).fill(-1);
+          const canSafe = new Uint8Array(m);
+          const canMine = new Uint8Array(m);
+          let nodes = 0;
+          let aborted = false;
+
+          function checkCons(li) {
+            for (const ci of varToCons[li]) {
+              const c = cons[ci];
+              let ones = 0, unks = 0;
+              for (const v of c.vars) {
+                if (assign[v] === 1) ones++;
+                else if (assign[v] === -1) unks++;
+              }
+              if (ones > c.need || ones + unks < c.need) return false;
+            }
+            return true;
+          }
+
+          function dfs(pos, minesUsed) {
+            if (++nodes > 20000) { aborted = true; return; }
+            if (minesUsed + knownMinesCount > TOTAL_MINES) return;
+            if (pos === m) {
+              for (let i = 0; i < m; i++) {
+                if (assign[i] === 0) canSafe[i] = 1;
+                else canMine[i] = 1;
+              }
+              return;
+            }
+            for (let val = 0; val <= 1; val++) {
+              assign[pos] = val;
+              if (checkCons(pos)) dfs(pos + 1, minesUsed + val);
+              if (aborted) return;
+            }
+            assign[pos] = -1;
+          }
+
+          dfs(0, 0);
+          if (!aborted) {
+            for (let i = 0; i < m; i++) {
+              const gv = comp.vars[i];
+              if (canSafe[i] && !canMine[i]) known[gv] = 0;
+              else if (!canSafe[i] && canMine[i]) known[gv] = 1;
+              compSolutions.set(gv, { canBeSafe: !!canSafe[i], canBeMine: !!canMine[i], compIdx });
+            }
+          }
+        });
+
+        const guaranteedSafe = [];
+        const guaranteedMine = new Set();
+        for (let v = 0; v < nVars; v++) {
+          if (known[v] === 0) guaranteedSafe.push(frontierCells[v]);
+          else if (known[v] === 1) guaranteedMine.add(frontierCells[v][2]);
+        }
+
+        // Also check global outside cells: if knownMines === TOTAL_MINES, all outside cells are guaranteed safe!
+        const allKnownMines = known.reduce((acc, v) => acc + (v === 1 ? 1 : 0), 0);
+        if (components.length === 0 && allKnownMines === TOTAL_MINES && outsideCells.length > 0) {
+          for (const oc of outsideCells) guaranteedSafe.push(oc);
+        }
+        // If remaining unrevealed == remaining mines, all remaining are mines
+        const remainingUnknown = W * H - revealedCount - guaranteedSafe.length - guaranteedMine.size;
+        if (components.length === 0 && allKnownMines + outsideCells.length === TOTAL_MINES && outsideCells.length > 0) {
+          for (const oc of outsideCells) guaranteedMine.add(oc[2]);
+        }
+
+        return {
+          frontierMap,
+          frontierCells,
+          outsideCells,
+          known,
+          constraints,
+          components,
+          guaranteedSafe,
+          guaranteedMine,
+        };
+      }
+
+      // Attempt to rearrange mines so (tx, ty) is SAFE while satisfying ALL revealed numbers
+      function tryFairRearrange(tx, ty, analysis) {
+        const targetIdx = idxOf(tx, ty);
+        if (analysis.guaranteedMine.has(targetIdx)) return false;
+
+        // Case 1: target is outside frontier -> simple swap with any outside safe cell!
+        if (!analysis.frontierMap.has(targetIdx)) {
+          const safeOut = analysis.outsideCells.filter(([ox, oy]) => !mines[oy][ox] && !(ox === tx && oy === ty));
+          if (safeOut.length > 0) {
+            const [sx, sy] = safeOut[Math.floor(Math.random() * safeOut.length)];
+            mines[ty][tx] = false;
+            mines[sy][sx] = true;
+            computeCounts();
+            return true;
+          }
+          return false;
+        }
+
+        // Case 2: target is in a frontier component -> solve that component with target = 0
+        const targetVid = analysis.frontierMap.get(targetIdx);
+        const comp = analysis.components.find((c) => c.vars.includes(targetVid));
+        if (!comp || comp.vars.length > 22) return false;
+
+        const localIndex = new Map();
+        comp.vars.forEach((gv, li) => localIndex.set(gv, li));
+        const m = comp.vars.length;
+        const tLocal = localIndex.get(targetVid);
+        const cons = comp.cons.map((c) => ({
+          vars: c.vars.map((gv) => localIndex.get(gv)),
+          need: c.need,
+        }));
+        const varToCons = Array.from({ length: m }, () => []);
+        cons.forEach((c, ci) => c.vars.forEach((li) => varToCons[li].push(ci)));
+
+        // Count current mines in this component
+        let oldCompMines = 0;
+        for (const gv of comp.vars) {
+          const [cx, cy] = analysis.frontierCells[gv];
+          if (mines[cy][cx]) oldCompMines++;
+        }
+        const outsideMines = analysis.outsideCells.filter(([ox, oy]) => mines[oy][ox]);
+        const outsideEmpty = analysis.outsideCells.filter(([ox, oy]) => !mines[oy][ox]);
+
+        const assign = new Int8Array(m).fill(-1);
+        let foundAssign = null;
+        let nodes = 0;
+
+        function checkCons(li) {
+          for (const ci of varToCons[li]) {
+            const c = cons[ci];
+            let ones = 0, unks = 0;
+            for (const v of c.vars) {
+              if (assign[v] === 1) ones++;
+              else if (assign[v] === -1) unks++;
+            }
+            if (ones > c.need || ones + unks < c.need) return false;
+          }
+          return true;
+        }
+
+        function dfs(pos, minesUsed) {
+          if (foundAssign || ++nodes > 25000) return;
+          if (pos === m) {
+            const delta = minesUsed - oldCompMines; // positive -> need to remove from outside; negative -> add to outside
+            if (delta === 0 || (delta > 0 && outsideMines.length >= delta) || (delta < 0 && outsideEmpty.length >= -delta)) {
+              foundAssign = assign.slice();
+            }
+            return;
+          }
+          const vals = pos === tLocal ? [0] : (Math.random() < 0.5 ? [0, 1] : [1, 0]);
+          for (const val of vals) {
+            assign[pos] = val;
+            if (checkCons(pos)) dfs(pos + 1, minesUsed + val);
+            if (foundAssign) return;
+          }
+          assign[pos] = -1;
+        }
+
+        dfs(0, 0);
+        if (!foundAssign) return false;
+
+        // Apply new component assignment
+        let newCompMines = 0;
+        for (let i = 0; i < m; i++) {
+          const gv = comp.vars[i];
+          const [cx, cy] = analysis.frontierCells[gv];
+          mines[cy][cx] = foundAssign[i] === 1;
+          if (foundAssign[i] === 1) newCompMines++;
+        }
+        const delta = newCompMines - oldCompMines;
+        if (delta > 0) {
+          for (let k = 0; k < delta; k++) {
+            const [ox, oy] = outsideMines[k];
+            mines[oy][ox] = false;
+          }
+        } else if (delta < 0) {
+          for (let k = 0; k < -delta; k++) {
+            const [ox, oy] = outsideEmpty[k];
+            mines[oy][ox] = true;
+          }
+        }
+        computeCounts();
+        return true;
+      }
+
+      function showToast(zh, en) {
+        toastEl.textContent = GlintSDK.t(zh, en);
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+      }
+
+      function floodOpen(sx, sy) {
+        const stack = [[sx, sy]];
+        while (stack.length) {
+          const [x, y] = stack.pop();
+          if (revealed[y][x] || flagged[y][x]) continue;
+          revealed[y][x] = true;
+          if (counts[y][x] === 0) {
+            for (const [nx, ny] of getNeighbors(x, y)) {
+              if (!revealed[ny][nx] && !flagged[ny][nx]) stack.push([nx, ny]);
+            }
+          }
+        }
+      }
+
+      function checkWin() {
+        let rev = 0;
+        for (let y = 0; y < H; y++) {
+          for (let x = 0; x < W; x++) if (revealed[y][x]) rev++;
+        }
+        if (rev === W * H - TOTAL_MINES) {
+          state = 'won';
+          // Auto-flag all remaining mines visually
+          for (let y = 0; y < H; y++) {
+            for (let x = 0; x < W; x++) if (mines[y][x]) flagged[y][x] = true;
+          }
+          const p = PRESETS[presetKey];
+          const timeBonus = Math.max(0, Math.round(p.baseScore * 0.6 - elapsedSec * 4));
+          const hintPenalty = hintsUsed * 40;
+          const finalScore = Math.max(100, p.baseScore + timeBonus - hintPenalty);
+          const res = GlintSDK.setScore(finalScore);
+          GlintSDK.sfx.win();
+          GlintSDK.happyTime();
+          GlintSDK.gameplayStop();
+          renderBoard();
+          setTimeout(() => {
+            if (state !== 'won') return;
+            showManagedOverlay({
+              badgeZh: `${p.zh} · 完美扫雷`,
+              badgeEn: `${p.en} · CLEARED`,
+              titleZh: '雷区全部排除！',
+              titleEn: 'Minefield Cleared!',
+              descZh: `用时 ${formatTime(elapsedSec)}，公平防猜触发 ${fairSaves} 次，本局得分 ${finalScore}。`,
+              descEn: `Cleared in ${formatTime(elapsedSec)} with ${fairSaves} fair-guess save(s). Score: ${finalScore}.`,
+              score: finalScore,
+              best: res.best,
+              btnZh: '再来一局',
+              btnEn: 'Play Again',
+              onAction: () => startGame(),
+            });
+          }, 300);
+          return true;
+        }
+        return false;
+      }
+
+      function digCell(x, y) {
+        if (state !== 'playing' || GlintSDK.isPaused()) return;
+        if (revealed[y][x] || flagged[y][x]) return;
+
+        hintKey = -1;
+        if (!generated) {
+          generateBoard(x, y);
+        } else if (mines[y][x]) {
+          // Run Fair-Guess Solver!
+          const analysis = analyzeBoard();
+          if (analysis.guaranteedSafe.length === 0 && !analysis.guaranteedMine.has(idxOf(x, y))) {
+            const savedOk = tryFairRearrange(x, y, analysis);
+            if (savedOk) {
+              fairSaves++;
+              fairFlashKey = idxOf(x, y);
+              GlintSDK.sfx.powerup();
+              showToast('🛡 无必然推理，公平防猜保护已为你化险为夷！', '🛡 Forced guess detected — Fair-Guess Shield saved you!');
+            }
+          }
+        }
+
+        if (mines[y][x]) {
+          state = 'lost';
+          boomKey = idxOf(x, y);
+          revealed[y][x] = true;
+          GlintSDK.sfx.fail();
+          GlintSDK.gameplayStop();
+          renderBoard();
+          setTimeout(() => {
+            if (state !== 'lost') return;
+            showManagedOverlay({
+              badgeZh: '触雷引爆',
+              badgeEn: 'DETONATED',
+              titleZh: '踩到地雷了！',
+              titleEn: 'Boom! Hit a Mine',
+              descZh: '棋盘上原本存在可推理的安全格或已知雷位。再接再厉！',
+              descEn: 'A guaranteed safe deduction existed or that cell was a provable mine. Try again!',
+              score: 0,
+              best: GlintSDK.getHighScore(SLUG),
+              btnZh: '重新扫雷',
+              btnEn: 'Try Again',
+              onAction: () => startGame(),
+            });
+          }, 420);
+          return;
+        }
+
+        GlintSDK.sfx.tap();
+        floodOpen(x, y);
+        if (!checkWin()) renderBoard();
+      }
+
+      function toggleFlag(x, y) {
+        if (state !== 'playing' || GlintSDK.isPaused()) return;
+        if (revealed[y][x]) return;
+        flagged[y][x] = !flagged[y][x];
+        GlintSDK.sfx.move();
+        renderBoard();
+      }
+
+      function chordCell(x, y) {
+        if (state !== 'playing' || GlintSDK.isPaused()) return;
+        if (!revealed[y][x] || counts[y][x] === 0) return;
+        let fCount = 0;
+        const nbs = getNeighbors(x, y);
+        for (const [nx, ny] of nbs) if (flagged[ny][nx]) fCount++;
+        if (fCount !== counts[y][x]) return;
+        let dugAny = false;
+        for (const [nx, ny] of nbs) {
+          if (!revealed[ny][nx] && !flagged[ny][nx]) {
+            digCell(nx, ny);
+            dugAny = true;
+            if (state !== 'playing') return;
+          }
+        }
+        if (dugAny) renderBoard();
+      }
+
+      function triggerHint() {
+        if (state !== 'playing' || GlintSDK.isPaused()) return;
+        if (!generated) {
+          showToast('首次点击任意位置都是 100% 安全的！', 'First click is always 100% safe!');
+          GlintSDK.sfx.tap();
+          return;
+        }
+        const analysis = analyzeBoard();
+        if (analysis.guaranteedSafe.length > 0) {
+          const [hx, hy, hIdx] = analysis.guaranteedSafe[0];
+          hintKey = hIdx;
+          hintsUsed++;
+          GlintSDK.sfx.score();
+          showToast('✨ 绿框格子可通过逻辑 100% 推导为安全！', '✨ Highlighted cell is 100% logically safe!');
+          renderBoard();
+        } else {
+          GlintSDK.sfx.powerup();
+          showToast('🛡 当前无可推安全格：公平防猜保护已自动待命！', '🛡 No forced move — Fair-Guess Shield is armed for your guess!');
+        }
+      }
+
+      function formatTime(sec) {
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+      }
+
+      function layoutGrid() {
+        const rect = stageEl.getBoundingClientRect();
+        const availW = Math.max(240, rect.width - 20);
+        const availH = Math.max(240, rect.height - 20);
+        const gap = 2;
+        const maxCellW = Math.floor((availW - gap * (W - 1)) / W);
+        const maxCellH = Math.floor((availH - gap * (H - 1)) / H);
+        const cellSize = Math.max(18, Math.min(44, maxCellW, maxCellH));
+        const fontSize = Math.max(11, Math.round(cellSize * 0.54));
+
+        gridEl.style.gridTemplateColumns = `repeat(${W}, ${cellSize}px)`;
+        gridEl.style.gridTemplateRows = `repeat(${H}, ${cellSize}px)`;
+        for (let i = 0; i < cellsDOM.length; i++) {
+          cellsDOM[i].style.width = cellSize + 'px';
+          cellsDOM[i].style.height = cellSize + 'px';
+          cellsDOM[i].style.fontSize = fontSize + 'px';
+        }
+      }
+
+      function buildDOM() {
+        gridEl.innerHTML = '';
+        cellsDOM = [];
+        for (let y = 0; y < H; y++) {
+          for (let x = 0; x < W; x++) {
+            const el = document.createElement('div');
+            el.className = 'cell covered';
+            let lpTimer = null;
+            let lpFired = false;
+
+            el.addEventListener('contextmenu', (e) => {
+              e.preventDefault();
+              toggleFlag(x, y);
+            });
+
+            el.addEventListener('pointerdown', (e) => {
+              if (e.button === 2) return;
+              lpFired = false;
+              if (e.pointerType === 'touch' && !revealed[y][x]) {
+                lpTimer = setTimeout(() => {
+                  lpFired = true;
+                  toggleFlag(x, y);
+                }, 380);
+              }
+            });
+
+            const clearLP = () => {
+              if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; }
+            };
+            el.addEventListener('pointerup', (e) => {
+              clearLP();
+              if (e.button === 2 || lpFired) return;
+              if (revealed[y][x]) {
+                chordCell(x, y);
+              } else if (toolMode === 'flag') {
+                toggleFlag(x, y);
+              } else {
+                digCell(x, y);
+              }
+            });
+            el.addEventListener('pointercancel', clearLP);
+            el.addEventListener('pointerleave', clearLP);
+
+            gridEl.appendChild(el);
+            cellsDOM.push(el);
+          }
+        }
+        layoutGrid();
+      }
+
+      function renderBoard() {
+        let flagsCount = 0;
+        for (let y = 0; y < H; y++) {
+          for (let x = 0; x < W; x++) {
+            const key = idxOf(x, y);
+            const el = cellsDOM[key];
+            if (!el) continue;
+            if (flagged[y][x]) flagsCount++;
+
+            el.className = 'cell';
+            el.textContent = '';
+
+            if (state === 'lost') {
+              if (mines[y][x]) {
+                el.classList.add(key === boomKey ? 'mine-boom' : 'mine');
+                el.textContent = '💣';
+              } else if (flagged[y][x]) {
+                el.classList.add('wrong-flag');
+                el.textContent = '✕';
+              } else if (revealed[y][x]) {
+                el.classList.add('revealed');
+                if (counts[y][x] > 0) {
+                  el.classList.add('n' + counts[y][x]);
+                  el.textContent = String(counts[y][x]);
+                }
+              } else {
+                el.classList.add('covered');
+              }
+            } else if (state === 'won') {
+              if (mines[y][x]) {
+                el.classList.add('mine-win');
+                el.textContent = '🚩';
+              } else {
+                el.classList.add('revealed');
+                if (counts[y][x] > 0) {
+                  el.classList.add('n' + counts[y][x]);
+                  el.textContent = String(counts[y][x]);
+                }
+              }
+            } else {
+              if (revealed[y][x]) {
+                el.classList.add('revealed');
+                if (key === fairFlashKey) el.classList.add('fair-flash');
+                if (counts[y][x] > 0) {
+                  el.classList.add('n' + counts[y][x], 'chordable');
+                  el.textContent = String(counts[y][x]);
+                }
+              } else if (flagged[y][x]) {
+                el.classList.add('flagged');
+                el.textContent = '🚩';
+              } else {
+                el.classList.add('covered');
+                if (key === hintKey) el.classList.add('hint-glow');
+              }
+            }
+          }
+        }
+        valMines.textContent = String(TOTAL_MINES - flagsCount);
+        valTime.textContent = formatTime(elapsedSec);
+        valSaves.textContent = String(fairSaves);
+      }
+
+      function updateUI() {
+        presetBtns.forEach((btn) => {
+          const p = PRESETS[btn.dataset.preset];
+          btn.textContent = GlintSDK.t(p.zh, p.en);
+          btn.classList.toggle('active', btn.dataset.preset === presetKey);
+        });
+        btnDig.textContent = GlintSDK.t('⛏ 挖开', '⛏ Dig');
+        btnFlag.textContent = GlintSDK.t('🚩 插旗', '🚩 Flag');
+        btnDig.classList.toggle('active-dig', toolMode === 'dig');
+        btnFlag.classList.toggle('active-flag', toolMode === 'flag');
+        btnHint.textContent = GlintSDK.t('💡 逻辑提示', '💡 Hint');
+        pillShield.title = GlintSDK.t('本局公平防猜保护生效次数', 'Fair-Guess Shield activations this round');
+      }
+
+      function showManagedOverlay(cfg) {
+        lastOverlay = cfg;
+        GlintSDK.showOverlay(cfg);
+      }
+
+      function startGame() {
+        const p = PRESETS[presetKey];
+        W = p.w; H = p.h; TOTAL_MINES = p.mines;
+        mines = Array.from({ length: H }, () => new Array(W).fill(false));
+        revealed = Array.from({ length: H }, () => new Array(W).fill(false));
+        flagged = Array.from({ length: H }, () => new Array(W).fill(false));
+        counts = Array.from({ length: H }, () => new Array(W).fill(0));
+        generated = false;
+        state = 'playing';
+        elapsedSec = 0;
+        fairSaves = 0;
+        hintsUsed = 0;
+        hintKey = -1;
+        fairFlashKey = -1;
+        boomKey = -1;
+        lastOverlay = null;
+        GlintSDK.hideOverlay();
+        buildDOM();
+        updateUI();
+        renderBoard();
+        GlintSDK.gameplayStart();
+      }
+
+      setInterval(() => {
+        if (state === 'playing' && generated && !GlintSDK.isPaused()) {
+          elapsedSec++;
+          valTime.textContent = formatTime(elapsedSec);
+        }
+      }, 1000);
+
+      presetBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          GlintSDK.sfx.tap();
+          presetKey = btn.dataset.preset;
+          GlintSDK.saveState(SLUG, { preset: presetKey });
+          startGame();
+        });
+      });
+
+      btnDig.addEventListener('click', () => {
+        GlintSDK.sfx.tap();
+        toolMode = 'dig';
+        updateUI();
+      });
+      btnFlag.addEventListener('click', () => {
+        GlintSDK.sfx.tap();
+        toolMode = 'flag';
+        updateUI();
+      });
+      btnHint.addEventListener('click', triggerHint);
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'f' || e.key === 'F') {
+          toolMode = toolMode === 'dig' ? 'flag' : 'dig';
+          updateUI();
+        } else if (e.key === 'h' || e.key === 'H') {
+          triggerHint();
+        }
+      });
+
+      window.addEventListener('resize', layoutGrid);
+
+      GlintSDK.mountHUD({
+        slug: SLUG,
+        titleZh: '公平排雷',
+        titleEn: 'Fair Sweeper',
+        onPause(paused) {
+          if (paused) GlintSDK.gameplayStop();
+          else if (state === 'playing') GlintSDK.gameplayStart();
+        },
+        onRestart() {
+          startGame();
+        },
+        onLang() {
+          updateUI();
+          if (lastOverlay && document.getElementById('glint-overlay').classList.contains('show') && !GlintSDK.isPaused()) {
+            GlintSDK.showOverlay(lastOverlay);
+          }
+        },
+      });
+
+      startGame();
+    })();
+  </script>
+</body>
+</html>

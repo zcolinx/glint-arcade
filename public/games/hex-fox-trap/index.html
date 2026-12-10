@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>星狐围城 · Hex Fox Trap</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 28%, #16233d 0%, #0b1220 70%, #060a14 100%);
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+    }
+    body {
+      padding-top: 48px;
+      display: flex;
+      flex-direction: column;
+    }
+    .app {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px 10px;
+      gap: 6px;
+      max-width: 820px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .topbar {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .mode-group {
+      display: flex;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .mode-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .mode-btn.active {
+      background: linear-gradient(135deg, #f59e0b, #fbbf24);
+      color: #0f172a;
+      box-shadow: 0 2px 10px rgba(245, 158, 11, 0.35);
+    }
+    .stats-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .chip {
+      background: rgba(19, 30, 51, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 999px;
+      padding: 4px 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: #cbd5e1;
+      white-space: nowrap;
+    }
+    .chip strong {
+      color: #fbbf24;
+      font-variant-numeric: tabular-nums;
+    }
+    .chip.streak strong {
+      color: #34d399;
+    }
+    .stage-wrap {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    canvas#board {
+      display: block;
+      touch-action: none;
+      cursor: pointer;
+      border-radius: 16px;
+      background: rgba(10, 17, 32, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45), inset 0 0 40px rgba(56, 189, 248, 0.04);
+    }
+    .bottom-bar {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 14px;
+      padding: 7px 10px;
+    }
+    .status-text {
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.35;
+      flex: 1;
+      min-width: 0;
+    }
+    .status-text strong {
+      color: #38bdf8;
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .action-btn {
+      appearance: none;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: linear-gradient(135deg, rgba(14, 116, 144, 0.38), rgba(30, 58, 138, 0.45));
+      color: #e0f2fe;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 7px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .action-btn:hover:not(:disabled) {
+      border-color: #38bdf8;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.32);
+      transform: translateY(-1px);
+    }
+    .action-btn.armed {
+      background: linear-gradient(135deg, #0ea5e9, #38bdf8);
+      color: #082f49;
+      border-color: #bae6fd;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.6);
+    }
+    .action-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      filter: grayscale(0.4);
+    }
+    .action-btn.secondary {
+      border-color: rgba(148, 163, 184, 0.3);
+      background: rgba(30, 41, 59, 0.9);
+      color: #e2e8f0;
+    }
+    .action-btn.secondary:hover:not(:disabled) {
+      border-color: #fbbf24;
+      box-shadow: none;
+    }
+    @media (max-width: 520px) {
+      .app { padding: 6px 6px 8px; gap: 5px; }
+      .mode-btn { padding: 4px 8px; font-size: 11px; }
+      .chip { padding: 3px 8px; font-size: 11px; }
+      .bottom-bar { padding: 6px 8px; }
+      .status-text { font-size: 11px; }
+      .action-btn { padding: 6px 9px; font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="mode-group" role="tablist" aria-label="Difficulty">
+        <button type="button" class="mode-btn active" data-mode="classic" id="btn-classic"></button>
+        <button type="button" class="mode-btn" data-mode="dense" id="btn-dense"></button>
+        <button type="button" class="mode-btn" data-mode="master" id="btn-master"></button>
+      </div>
+      <div class="stats-strip">
+        <span class="chip"><span id="lbl-steps"></span> <strong id="val-steps">0</strong></span>
+        <span class="chip streak"><span id="lbl-streak"></span> <strong id="val-streak">0</strong></span>
+      </div>
+    </div>
+
+    <div class="stage-wrap" id="stage-wrap">
+      <canvas id="board"></canvas>
+    </div>
+
+    <div class="bottom-bar">
+      <div class="status-text" id="status-text"></div>
+      <div class="controls">
+        <button type="button" class="action-btn" id="btn-freeze"></button>
+        <button type="button" class="action-btn secondary" id="btn-new"></button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./glint-sdk.js"></script>
+  <script>
+    (function () {
+      const SLUG = 'hex-fox-trap';
+      const W = 11;
+      const H = 11;
+      const MODES = {
+        classic: { walls: 14, baseScore: 300, zh: '经典', en: 'Classic' },
+        dense: { walls: 20, baseScore: 240, zh: '密集', en: 'Dense' },
+        master: { walls: 9, baseScore: 460, zh: '大师', en: 'Master' },
+      };
+
+      const canvas = document.getElementById('board');
+      const ctx = canvas.getContext('2d');
+      const stageWrap = document.getElementById('stage-wrap');
+
+      const btnClassic = document.getElementById('btn-classic');
+      const btnDense = document.getElementById('btn-dense');
+      const btnMaster = document.getElementById('btn-master');
+      const btnFreeze = document.getElementById('btn-freeze');
+      const btnNew = document.getElementById('btn-new');
+      const lblSteps = document.getElementById('lbl-steps');
+      const valSteps = document.getElementById('val-steps');
+      const lblStreak = document.getElementById('lbl-streak');
+      const valStreak = document.getElementById('val-streak');
+      const statusText = document.getElementById('status-text');
+
+      let mode = 'classic';
+      let walls = [];
+      let wallPop = [];
+      let fox = { i: 5, j: 5, px: 0, py: 0, fromX: 0, fromY: 0, toX: 0, toY: 0, anim: 1, facing: 1, trapped: false, frozenFlash: 0 };
+      let steps = 0;
+      let streak = 0;
+      let totalScore = 0;
+      let freezeCharges = 1;
+      let freezeArmed = false;
+      let gameState = 'playing'; // playing | win | lose
+      let hoverCell = null;
+      let particles = [];
+      let ripples = [];
+      let lastOverlay = null;
+
+      // Layout metrics
+      let hexR = 20;
+      let originX = 0;
+      let originY = 0;
+      let canvasW = 400;
+      let canvasH = 400;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+      let timeSec = 0;
+      let lastTs = 0;
+
+      // Load saved best streak & preferred mode
+      const saved = GlintSDK.loadState(SLUG, null);
+      if (saved && MODES[saved.mode]) {
+        mode = saved.mode;
+      }
+
+      // Exact odd-r neighbor topology matching upstream ganlvtech/phaser-catch-the-cat
+      function getNeighbours(i, j) {
+        const even = (j & 1) === 0;
+        return even
+          ? [
+              { i: i - 1, j: j },
+              { i: i - 1, j: j - 1 },
+              { i: i, j: j - 1 },
+              { i: i + 1, j: j },
+              { i: i, j: j + 1 },
+              { i: i - 1, j: j + 1 },
+            ]
+          : [
+              { i: i - 1, j: j },
+              { i: i, j: j - 1 },
+              { i: i + 1, j: j - 1 },
+              { i: i + 1, j: j },
+              { i: i + 1, j: j + 1 },
+              { i: i, j: j + 1 },
+            ];
+      }
+
+      function inBounds(i, j) {
+        return i >= 0 && i < W && j >= 0 && j < H;
+      }
+
+      function isEdge(i, j) {
+        return i === 0 || i === W - 1 || j === 0 || j === H - 1;
+      }
+
+      // Upstream-faithful BFS shortest-path + max routes solver (with Master 1-ply lookahead when trapped)
+      function solveFoxMove(fi, fj) {
+        const dist = Array.from({ length: W }, () => new Array(H).fill(Infinity));
+        const queue = [];
+        for (let i = 0; i < W; i++) {
+          for (let j = 0; j < H; j++) {
+            if (isEdge(i, j) && !walls[i][j]) {
+              dist[i][j] = 0;
+              queue.push([i, j]);
+            }
+          }
+        }
+        let head = 0;
+        while (head < queue.length) {
+          const [ci, cj] = queue[head++];
+          const nextD = dist[ci][cj] + 1;
+          const nbs = getNeighbours(ci, cj);
+          for (let k = 0; k < nbs.length; k++) {
+            const ni = nbs[k].i;
+            const nj = nbs[k].j;
+            if (inBounds(ni, nj) && !walls[ni][nj] && dist[ni][nj] > nextD) {
+              dist[ni][nj] = nextD;
+              queue.push([ni, nj]);
+            }
+          }
+        }
+
+        // Compute routesCount memoized along shortest paths
+        const routesMemo = Array.from({ length: W }, () => new Array(H).fill(-1));
+        function getRoutes(i, j) {
+          if (routesMemo[i][j] !== -1) return routesMemo[i][j];
+          if (dist[i][j] === Infinity) return (routesMemo[i][j] = 0);
+          if (isEdge(i, j)) return (routesMemo[i][j] = 1);
+          let sum = 0;
+          const nbs = getNeighbours(i, j);
+          for (let k = 0; k < nbs.length; k++) {
+            const ni = nbs[k].i;
+            const nj = nbs[k].j;
+            if (inBounds(ni, nj) && !walls[ni][nj] && dist[ni][nj] < dist[i][j]) {
+              sum += getRoutes(ni, nj);
+            }
+          }
+          routesMemo[i][j] = sum;
+          return sum;
+        }
+
+        const nbs = getNeighbours(fi, fj);
+        const openNbs = [];
+        for (let k = 0; k < nbs.length; k++) {
+          const nb = nbs[k];
+          if (inBounds(nb.i, nb.j) && !walls[nb.i][nb.j]) {
+            openNbs.push({ i: nb.i, j: nb.j, d: dist[nb.i][nb.j], r: getRoutes(nb.i, nb.j) });
+          }
+        }
+        if (openNbs.length === 0) return null;
+
+        // If fox has a path to edge, pick minimum distance then maximum routesCount
+        const minDist = Math.min(...openNbs.map((n) => n.d));
+        if (minDist < Infinity) {
+          const best = openNbs.filter((n) => n.d === minDist);
+          best.sort((a, b) => {
+            if (b.r !== a.r) return b.r - a.r;
+            if (mode === 'master') {
+              // Prefer neighbors with more open exits to stay flexible
+              const degA = getNeighbours(a.i, a.j).filter((x) => inBounds(x.i, x.j) && !walls[x.i][x.j]).length;
+              const degB = getNeighbours(b.i, b.j).filter((x) => inBounds(x.i, x.j) && !walls[x.i][x.j]).length;
+              return degB - degA;
+            }
+            return 0;
+          });
+          return { i: best[0].i, j: best[0].j, enclosed: false };
+        }
+
+        // Fox is already enclosed! Move into the neighbor with highest local freedom (prolongs chase)
+        openNbs.sort((a, b) => {
+          const degA = getNeighbours(a.i, a.j).filter((x) => inBounds(x.i, x.j) && !walls[x.i][x.j]).length;
+          const degB = getNeighbours(b.i, b.j).filter((x) => inBounds(x.i, x.j) && !walls[x.i][x.j]).length;
+          return degB - degA;
+        });
+        return { i: openNbs[0].i, j: openNbs[0].j, enclosed: true };
+      }
+
+      function hexCenter(i, j) {
+        const dx = hexR * Math.sqrt(3);
+        const dy = hexR * 1.5;
+        return {
+          x: originX + i * dx + ((j & 1) ? dx * 0.5 : 0),
+          y: originY + j * dy,
+        };
+      }
+
+      function pixelToHex(px, py) {
+        let best = null;
+        let bestD2 = (hexR * 0.96) * (hexR * 0.96);
+        for (let i = 0; i < W; i++) {
+          for (let j = 0; j < H; j++) {
+            const c = hexCenter(i, j);
+            const dx = px - c.x;
+            const dy = py - c.y;
+            const d2 = dx * dx + dy * dy;
+            if (d2 < bestD2) {
+              bestD2 = d2;
+              best = { i, j };
+            }
+          }
+        }
+        return best;
+      }
+
+      function resizeCanvas() {
+        const rect = stageWrap.getBoundingClientRect();
+        const availW = Math.max(240, rect.width);
+        const availH = Math.max(220, rect.height);
+        // Horizontal span: (W + 0.5) * sqrt(3) * R; Vertical span: (H - 1) * 1.5 * R + 2 * R
+        const spanXUnits = (W + 0.5) * Math.sqrt(3);
+        const spanYUnits = (H - 1) * 1.5 + 2;
+        hexR = Math.floor(Math.min((availW - 18) / spanXUnits, (availH - 18) / spanYUnits));
+        hexR = Math.max(11, Math.min(34, hexR));
+
+        const boardW = spanXUnits * hexR;
+        const boardH = spanYUnits * hexR;
+        canvasW = Math.ceil(boardW + 20);
+        canvasH = Math.ceil(boardH + 20);
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        canvas.style.width = canvasW + 'px';
+        canvas.style.height = canvasH + 'px';
+        canvas.width = Math.round(canvasW * dpr);
+        canvas.height = Math.round(canvasH * dpr);
+
+        originX = (canvasW - boardW) * 0.5 + (hexR * Math.sqrt(3)) * 0.5;
+        originY = (canvasH - boardH) * 0.5 + hexR;
+
+        const fc = hexCenter(fox.i, fox.j);
+        fox.px = fc.x;
+        fox.py = fc.y;
+        fox.fromX = fc.x;
+        fox.fromY = fc.y;
+        fox.toX = fc.x;
+        fox.toY = fc.y;
+      }
+
+      function spawnBurst(x, y, color, count = 14) {
+        for (let k = 0; k < count; k++) {
+          const ang = (Math.PI * 2 * k) / count + (Math.random() - 0.5) * 0.4;
+          const spd = 40 + Math.random() * 110;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            life: 0.45 + Math.random() * 0.3,
+            maxLife: 0.75,
+            r: 2 + Math.random() * 3,
+            color,
+          });
+        }
+      }
+
+      function startRound(resetStreak = false) {
+        if (resetStreak) {
+          streak = 0;
+          totalScore = 0;
+          GlintSDK.setScore(0);
+        }
+        walls = Array.from({ length: W }, () => new Array(H).fill(false));
+        wallPop = Array.from({ length: W }, () => new Array(H).fill(1));
+        steps = 0;
+        freezeCharges = 1;
+        freezeArmed = false;
+        gameState = 'playing';
+        particles = [];
+        ripples = [];
+        lastOverlay = null;
+        GlintSDK.hideOverlay();
+
+        // Place initial barriers ensuring center and immediate escape aren't immediately boxed
+        const targetWalls = MODES[mode].walls;
+        let placed = 0;
+        let guard = 0;
+        while (placed < targetWalls && guard < 500) {
+          guard++;
+          const i = Math.floor(Math.random() * W);
+          const j = Math.floor(Math.random() * H);
+          if (i === 5 && j === 5) continue;
+          if (walls[i][j]) continue;
+          // Keep at least 1 ring slightly open in classic/master
+          if (mode === 'master' && Math.abs(i - 5) <= 1 && Math.abs(j - 5) <= 1 && Math.random() < 0.75) continue;
+          walls[i][j] = true;
+          placed++;
+        }
+
+        fox = {
+          i: 5,
+          j: 5,
+          px: 0,
+          py: 0,
+          fromX: 0,
+          fromY: 0,
+          toX: 0,
+          toY: 0,
+          anim: 1,
+          facing: 1,
+          trapped: false,
+          frozenFlash: 0,
+        };
+        const fc = hexCenter(5, 5);
+        fox.px = fox.fromX = fox.toX = fc.x;
+        fox.py = fox.fromY = fox.toY = fc.y;
+
+        GlintSDK.gameplayStart();
+        updateUI();
+      }
+
+      function placeWall(i, j) {
+        if (gameState !== 'playing' || GlintSDK.isPaused()) return;
+        if (fox.anim < 0.85) return;
+        if (walls[i][j] || (i === fox.i && j === fox.j)) return;
+
+        walls[i][j] = true;
+        wallPop[i][j] = 0;
+        steps++;
+
+        const c = hexCenter(i, j);
+        ripples.push({ x: c.x, y: c.y, r: hexR * 0.4, maxR: hexR * 2.1, alpha: 0.9, color: freezeArmed ? '#38bdf8' : '#fbbf24' });
+        spawnBurst(c.x, c.y, freezeArmed ? '#38bdf8' : '#f59e0b', 10);
+
+        if (freezeArmed && freezeCharges > 0) {
+          freezeCharges--;
+          freezeArmed = false;
+          fox.frozenFlash = 1.0;
+          GlintSDK.sfx.powerup();
+          spawnBurst(fox.px, fox.py, '#7dd3fc', 18);
+          // Check if fox is now completely surrounded
+          const probe = solveFoxMove(fox.i, fox.j);
+          if (!probe) {
+            handleWin();
+          } else {
+            fox.trapped = probe.enclosed;
+          }
+          updateUI();
+          return;
+        }
+
+        GlintSDK.sfx.tap();
+
+        // Fox move
+        const move = solveFoxMove(fox.i, fox.j);
+        if (!move) {
+          handleWin();
+          updateUI();
+          return;
+        }
+
+        fox.trapped = move.enclosed;
+        const fromC = hexCenter(fox.i, fox.j);
+        const toC = hexCenter(move.i, move.j);
+        if (toC.x < fromC.x - 1) fox.facing = -1;
+        else if (toC.x > fromC.x + 1) fox.facing = 1;
+
+        fox.i = move.i;
+        fox.j = move.j;
+        fox.fromX = fromC.x;
+        fox.fromY = fromC.y;
+        fox.toX = toC.x;
+        fox.toY = toC.y;
+        fox.anim = 0;
+
+        GlintSDK.sfx.move();
+
+        if (isEdge(fox.i, fox.j)) {
+          gameState = 'lose';
+          GlintSDK.gameplayStop();
+          setTimeout(() => {
+            if (gameState !== 'lose') return;
+            GlintSDK.sfx.fail();
+            const finalScore = totalScore;
+            const res = GlintSDK.setScore(finalScore);
+            showManagedOverlay({
+              badgeZh: '星狐脱逃',
+              badgeEn: 'FOX ESCAPED',
+              titleZh: '防线被突破了！',
+              titleEn: 'The Cyber-Fox Escaped!',
+              descZh: `本轮走了 ${steps} 步，连胜中断于 ${streak} 场。调整布局再来一局！`,
+              descEn: `Used ${steps} moves. Win streak ended at ${streak}. Try enclosing from the outer rim!`,
+              score: finalScore,
+              best: res.best,
+              btnZh: '重新挑战',
+              btnEn: 'Try Again',
+              onAction: () => startRound(true),
+            });
+          }, 260);
+        } else {
+          // Check if the fox stepped into a 0-exit trap
+          const nextProbe = solveFoxMove(fox.i, fox.j);
+          if (!nextProbe) {
+            setTimeout(() => {
+              if (gameState === 'playing') handleWin();
+            }, 220);
+          }
+        }
+        updateUI();
+      }
+
+      function handleWin() {
+        if (gameState !== 'playing') return;
+        gameState = 'win';
+        streak++;
+        const effBonus = Math.max(0, (34 - steps) * 15);
+        const streakBonus = (streak - 1) * 60;
+        const roundGain = MODES[mode].baseScore + effBonus + streakBonus;
+        totalScore += roundGain;
+        const res = GlintSDK.setScore(totalScore);
+        GlintSDK.sfx.win();
+        GlintSDK.happyTime();
+        GlintSDK.gameplayStop();
+        spawnBurst(fox.px, fox.py, '#34d399', 26);
+
+        setTimeout(() => {
+          if (gameState !== 'win') return;
+          showManagedOverlay({
+            badgeZh: `第 ${streak} 场连胜`,
+            badgeEn: `WIN STREAK ×${streak}`,
+            titleZh: '成功围困星狐！',
+            titleEn: 'Cyber-Fox Trapped!',
+            descZh: `仅用 ${steps} 步完成封锁，本轮斩获 +${roundGain} 分（效率奖 +${effBonus}）。`,
+            descEn: `Trapped in ${steps} moves! Round reward: +${roundGain} pts (efficiency +${effBonus}).`,
+            score: totalScore,
+            best: res.best,
+            btnZh: '下一轮围城',
+            btnEn: 'Next Round',
+            onAction: () => startRound(false),
+          });
+        }, 320);
+        updateUI();
+      }
+
+      function showManagedOverlay(cfg) {
+        lastOverlay = cfg;
+        GlintSDK.showOverlay(cfg);
+      }
+
+      function updateUI() {
+        btnClassic.textContent = GlintSDK.t(MODES.classic.zh, MODES.classic.en);
+        btnDense.textContent = GlintSDK.t(MODES.dense.zh, MODES.dense.en);
+        btnMaster.textContent = GlintSDK.t(MODES.master.zh, MODES.master.en);
+        [btnClassic, btnDense, btnMaster].forEach((b) => {
+          b.classList.toggle('active', b.dataset.mode === mode);
+        });
+
+        lblSteps.textContent = GlintSDK.t('步数', 'Moves');
+        valSteps.textContent = String(steps);
+        lblStreak.textContent = GlintSDK.t('连胜', 'Streak');
+        valStreak.textContent = String(streak);
+
+        btnFreeze.disabled = freezeCharges <= 0 || gameState !== 'playing';
+        btnFreeze.classList.toggle('armed', freezeArmed);
+        btnFreeze.textContent = freezeArmed
+          ? GlintSDK.t('❄ 冰冻就绪', '❄ Armed')
+          : GlintSDK.t(`❄ 冰冻陷阱 (${freezeCharges})`, `❄ Freeze (${freezeCharges})`);
+
+        btnNew.textContent = GlintSDK.t('换一局', 'New Map');
+
+        if (gameState === 'win') {
+          statusText.innerHTML = GlintSDK.t('<strong>围困成功！</strong>星狐已无路可逃。', '<strong>Trapped!</strong> The cyber-fox has nowhere to run.');
+        } else if (gameState === 'lose') {
+          statusText.innerHTML = GlintSDK.t('星狐逃到了边界，点击重试继续挑战。', 'The fox reached the border. Try again!');
+        } else if (freezeArmed) {
+          statusText.innerHTML = GlintSDK.t('<strong>冰冻已激活：</strong>下一次放置琥珀屏障时，星狐将原地冻结一回合！', '<strong>Freeze Armed:</strong> Next barrier skips the fox\'s move!');
+        } else if (fox.trapped) {
+          statusText.innerHTML = GlintSDK.t('<strong>已合围！</strong>继续缩小包围圈，彻底锁死星狐。', '<strong>Enclosed!</strong> Shrink the perimeter to trap the fox.');
+        } else {
+          statusText.innerHTML = GlintSDK.t('点击空六边形放置琥珀屏障，阻止星狐逃到边缘。', 'Tap an empty hex to place an amber barrier and block the fox.');
+        }
+      }
+
+      // Drawing helpers
+      function drawHexPath(x, y, r) {
+        ctx.beginPath();
+        for (let k = 0; k < 6; k++) {
+          const ang = (Math.PI / 3) * k - Math.PI / 6;
+          const vx = x + r * Math.cos(ang);
+          const vy = y + r * Math.sin(ang);
+          if (k === 0) ctx.moveTo(vx, vy);
+          else ctx.lineTo(vx, vy);
+        }
+        ctx.closePath();
+      }
+
+      function drawFox(x, y, r, facing, hopPhase) {
+        ctx.save();
+        const hopLift = Math.sin(hopPhase * Math.PI) * r * 0.48;
+        const bob = Math.sin(timeSec * 4.5) * r * 0.05;
+        ctx.translate(x, y - hopLift + bob);
+
+        // Ground shadow
+        ctx.save();
+        ctx.translate(0, hopLift - bob + r * 0.42);
+        ctx.scale(1 - hopLift / (r * 2.2), 0.45);
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.56, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+        ctx.fill();
+        ctx.restore();
+
+        // Frost aura if armed or frozen
+        if (freezeArmed || fox.frozenFlash > 0) {
+          const pulse = 0.55 + 0.35 * Math.sin(timeSec * 6);
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(56, 189, 248, ${Math.max(pulse * 0.7, fox.frozenFlash)})`;
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        }
+
+        ctx.scale(facing, 1);
+
+        // Animated tail
+        const tailWag = Math.sin(timeSec * 6) * 0.18;
+        ctx.save();
+        ctx.translate(-r * 0.32, r * 0.18);
+        ctx.rotate(-0.45 + tailWag);
+        ctx.beginPath();
+        ctx.ellipse(-r * 0.25, 0, r * 0.4, r * 0.19, 0, 0, Math.PI * 2);
+        const tailGrad = ctx.createLinearGradient(-r * 0.65, 0, r * 0.1, 0);
+        tailGrad.addColorStop(0, '#38bdf8');
+        tailGrad.addColorStop(0.45, '#f97316');
+        tailGrad.addColorStop(1, '#ea580c');
+        ctx.fillStyle = tailGrad;
+        ctx.fill();
+        ctx.restore();
+
+        // Body
+        ctx.beginPath();
+        ctx.ellipse(0, r * 0.18, r * 0.42, r * 0.34, 0, 0, Math.PI * 2);
+        const bodyGrad = ctx.createRadialGradient(-r * 0.1, 0, r * 0.05, 0, r * 0.18, r * 0.48);
+        bodyGrad.addColorStop(0, '#fb923c');
+        bodyGrad.addColorStop(1, '#c2410c');
+        ctx.fillStyle = bodyGrad;
+        ctx.fill();
+
+        // Chest fur
+        ctx.beginPath();
+        ctx.ellipse(r * 0.14, r * 0.22, r * 0.19, r * 0.2, 0.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#fef3c7';
+        ctx.fill();
+
+        // Ears
+        const drawEar = (ex, ey, rot) => {
+          ctx.save();
+          ctx.translate(ex, ey);
+          ctx.rotate(rot);
+          ctx.beginPath();
+          ctx.moveTo(-r * 0.16, r * 0.08);
+          ctx.lineTo(0, -r * 0.36);
+          ctx.lineTo(r * 0.16, r * 0.08);
+          ctx.closePath();
+          ctx.fillStyle = '#ea580c';
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(-r * 0.08, r * 0.04);
+          ctx.lineTo(0, -r * 0.24);
+          ctx.lineTo(r * 0.08, r * 0.04);
+          ctx.closePath();
+          ctx.fillStyle = '#38bdf8';
+          ctx.fill();
+          ctx.restore();
+        };
+        drawEar(-r * 0.2, -r * 0.32, -0.25);
+        drawEar(r * 0.18, -r * 0.34, 0.22);
+
+        // Head
+        ctx.beginPath();
+        ctx.ellipse(r * 0.04, -r * 0.14, r * 0.38, r * 0.31, 0, 0, Math.PI * 2);
+        const headGrad = ctx.createRadialGradient(-r * 0.05, -r * 0.22, r * 0.04, r * 0.04, -r * 0.14, r * 0.42);
+        headGrad.addColorStop(0, '#fdba74');
+        headGrad.addColorStop(0.55, '#f97316');
+        headGrad.addColorStop(1, '#c2410c');
+        ctx.fillStyle = headGrad;
+        ctx.fill();
+
+        // Snout / cheeks
+        ctx.beginPath();
+        ctx.ellipse(r * 0.24, -r * 0.06, r * 0.22, r * 0.15, 0.05, 0, Math.PI * 2);
+        ctx.fillStyle = '#fff7ed';
+        ctx.fill();
+
+        // Cyber visor eyes (blink occasionally)
+        const blink = (timeSec % 3.6) > 3.48;
+        ctx.fillStyle = fox.frozenFlash > 0.1 ? '#7dd3fc' : '#22d3ee';
+        if (blink) {
+          ctx.fillRect(r * 0.04, -r * 0.18, r * 0.12, Math.max(1.5, r * 0.04));
+          ctx.fillRect(r * 0.22, -r * 0.18, r * 0.1, Math.max(1.5, r * 0.04));
+        } else {
+          ctx.beginPath();
+          ctx.arc(r * 0.1, -r * 0.18, r * 0.075, 0, Math.PI * 2);
+          ctx.arc(r * 0.27, -r * 0.17, r * 0.065, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(r * 0.12, -r * 0.2, r * 0.028, 0, Math.PI * 2);
+          ctx.arc(r * 0.29, -r * 0.19, r * 0.025, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Nose
+        ctx.beginPath();
+        ctx.arc(r * 0.41, -r * 0.07, r * 0.055, 0, Math.PI * 2);
+        ctx.fillStyle = '#0f172a';
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function render(ts) {
+        requestAnimationFrame(render);
+        const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.016;
+        lastTs = ts;
+
+        if (!GlintSDK.isPaused()) {
+          timeSec += dt;
+          if (fox.anim < 1) {
+            fox.anim = Math.min(1, fox.anim + dt * 5.8);
+            const ease = 1 - Math.pow(1 - fox.anim, 3);
+            fox.px = fox.fromX + (fox.toX - fox.fromX) * ease;
+            fox.py = fox.fromY + (fox.toY - fox.fromY) * ease;
+          }
+          if (fox.frozenFlash > 0) {
+            fox.frozenFlash = Math.max(0, fox.frozenFlash - dt * 1.4);
+          }
+          for (let i = 0; i < W; i++) {
+            for (let j = 0; j < H; j++) {
+              if (wallPop[i][j] < 1) wallPop[i][j] = Math.min(1, wallPop[i][j] + dt * 6);
+            }
+          }
+          for (let k = ripples.length - 1; k >= 0; k--) {
+            const rp = ripples[k];
+            rp.r += dt * hexR * 4.5;
+            rp.alpha -= dt * 2.2;
+            if (rp.alpha <= 0) ripples.splice(k, 1);
+          }
+          for (let k = particles.length - 1; k >= 0; k--) {
+            const p = particles[k];
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.vx *= 0.94;
+            p.vy *= 0.94;
+            p.life -= dt;
+            if (p.life <= 0) particles.splice(k, 1);
+          }
+        }
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, canvasW, canvasH);
+
+        // Draw hex cells
+        for (let j = 0; j < H; j++) {
+          for (let i = 0; i < W; i++) {
+            const c = hexCenter(i, j);
+            const edge = isEdge(i, j);
+            const isWall = walls[i][j];
+            const isHover = hoverCell && hoverCell.i === i && hoverCell.j === j && !isWall && !(i === fox.i && j === fox.j) && gameState === 'playing';
+
+            drawHexPath(c.x, c.y, hexR * 0.91);
+            if (isWall) {
+              const pop = wallPop[i][j];
+              const pulse = 0.88 + 0.12 * Math.sin(timeSec * 2.4 + i * 0.6 + j * 0.8);
+              const grad = ctx.createRadialGradient(c.x - hexR * 0.2, c.y - hexR * 0.2, hexR * 0.1, c.x, c.y, hexR * 0.92);
+              grad.addColorStop(0, '#fde68a');
+              grad.addColorStop(0.5, '#f59e0b');
+              grad.addColorStop(1, '#92400e');
+              ctx.fillStyle = grad;
+              ctx.save();
+              ctx.translate(c.x, c.y);
+              const sc = 0.65 + 0.35 * (1 - Math.pow(1 - pop, 3));
+              ctx.scale(sc, sc);
+              ctx.translate(-c.x, -c.y);
+              ctx.fill();
+              ctx.strokeStyle = `rgba(254, 243, 199, ${0.55 * pulse})`;
+              ctx.lineWidth = 1.6;
+              ctx.stroke();
+              // Inner hex crystal facet
+              drawHexPath(c.x, c.y, hexR * 0.45);
+              ctx.strokeStyle = `rgba(255, 251, 235, ${0.35 * pulse})`;
+              ctx.lineWidth = 1.1;
+              ctx.stroke();
+              ctx.restore();
+            } else {
+              ctx.fillStyle = isHover
+                ? (freezeArmed ? 'rgba(56, 189, 248, 0.32)' : 'rgba(245, 158, 11, 0.28)')
+                : (edge ? 'rgba(30, 41, 59, 0.92)' : 'rgba(19, 30, 51, 0.85)');
+              ctx.fill();
+              ctx.strokeStyle = isHover
+                ? (freezeArmed ? '#38bdf8' : '#fbbf24')
+                : (edge ? 'rgba(251, 113, 133, 0.34)' : 'rgba(148, 163, 184, 0.22)');
+              ctx.lineWidth = isHover ? 2 : 1.1;
+              ctx.stroke();
+            }
+          }
+        }
+
+        // Ripples
+        for (let k = 0; k < ripples.length; k++) {
+          const rp = ripples[k];
+          ctx.beginPath();
+          ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+          ctx.strokeStyle = rp.color;
+          ctx.globalAlpha = Math.max(0, rp.alpha);
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+
+        // Fox
+        drawFox(fox.px, fox.py, hexR * 0.86, fox.facing, fox.anim < 1 ? fox.anim : 0);
+
+        // Particles
+        for (let k = 0; k < particles.length; k++) {
+          const p = particles[k];
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // Pointer handling
+      function getCanvasPos(ev) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: ev.clientX - rect.left,
+          y: ev.clientY - rect.top,
+        };
+      }
+
+      canvas.addEventListener('pointermove', (ev) => {
+        if (ev.pointerType === 'touch') return;
+        const pos = getCanvasPos(ev);
+        hoverCell = pixelToHex(pos.x, pos.y);
+      });
+      canvas.addEventListener('pointerleave', () => {
+        hoverCell = null;
+      });
+      canvas.addEventListener('pointerdown', (ev) => {
+        ev.preventDefault();
+        const pos = getCanvasPos(ev);
+        const cell = pixelToHex(pos.x, pos.y);
+        if (cell) placeWall(cell.i, cell.j);
+      });
+
+      [btnClassic, btnDense, btnMaster].forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const nextMode = btn.dataset.mode;
+          if (nextMode === mode && gameState === 'playing') return;
+          GlintSDK.sfx.tap();
+          mode = nextMode;
+          GlintSDK.saveState(SLUG, { mode });
+          startRound(true);
+        });
+      });
+
+      btnFreeze.addEventListener('click', () => {
+        if (freezeCharges <= 0 || gameState !== 'playing' || GlintSDK.isPaused()) return;
+        GlintSDK.sfx.tap();
+        freezeArmed = !freezeArmed;
+        updateUI();
+      });
+
+      btnNew.addEventListener('click', () => {
+        GlintSDK.sfx.tap();
+        startRound(false);
+      });
+
+      window.addEventListener('resize', resizeCanvas);
+
+      GlintSDK.mountHUD({
+        slug: SLUG,
+        titleZh: '星狐围城',
+        titleEn: 'Hex Fox Trap',
+        onPause(paused) {
+          if (paused) GlintSDK.gameplayStop();
+          else if (gameState === 'playing') GlintSDK.gameplayStart();
+        },
+        onRestart() {
+          startRound(true);
+        },
+        onLang() {
+          updateUI();
+          if (lastOverlay && document.getElementById('glint-overlay').classList.contains('show') && !GlintSDK.isPaused()) {
+            GlintSDK.showOverlay(lastOverlay);
+          }
+        },
+      });
+
+      resizeCanvas();
+      startRound(true);
+      requestAnimationFrame(render);
+    })();
+  </script>
+</body>
+</html>

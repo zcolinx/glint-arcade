@@ -1,0 +1,101 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import GameCard from '../../components/GameCard.astro';
+import { BLOG_POSTS, getBlogPost } from '../../data/blog';
+import { getGame } from '../../data/games';
+
+export function getStaticPaths() {
+  return BLOG_POSTS.map((p) => ({
+    params: { slug: p.slug },
+  }));
+}
+
+const { slug } = Astro.params;
+const post = getBlogPost(slug!);
+if (!post) throw new Error(`Unknown blog post: ${slug}`);
+
+const relatedGames = post.relatedGames.map((s) => getGame(s)).filter((g): g is NonNullable<typeof g> => !!g);
+
+const articleSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'Article',
+  headline: post.titleZh,
+  description: post.summaryZh,
+  datePublished: post.date,
+  author: {
+    '@type': 'Person',
+    name: 'Zhixing Chen',
+  },
+  publisher: {
+    '@type': 'Organization',
+    name: 'Glint Arcade',
+    url: 'https://6688.lat/',
+  },
+};
+---
+
+<BaseLayout
+  title={post.titleZh}
+  description={post.summaryZh}
+  canonicalPath={`/blog/${post.slug}/`}
+  ogType="article"
+  jsonLd={articleSchema}
+  activeNav="blog"
+>
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <a href="/"><span class="lang-zh">首页</span><span class="lang-en">Home</span></a>
+    <span>/</span>
+    <a href="/blog/"><span class="lang-zh">攻略日志</span><span class="lang-en">Blog</span></a>
+    <span>/</span>
+    <span><span class="lang-zh">{post.tagZh}</span><span class="lang-en">{post.tagEn}</span></span>
+  </nav>
+
+  <article class="content-card">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+      <span class="tag">
+        <span class="lang-zh">{post.tagZh}</span>
+        <span class="lang-en">{post.tagEn}</span>
+      </span>
+      <span class="blog-date">{post.date} · Zhixing Chen</span>
+    </div>
+
+    <h1>
+      <span class="lang-zh">{post.titleZh}</span>
+      <span class="lang-en">{post.titleEn}</span>
+    </h1>
+    <p style="font-size:1.04rem;color:var(--text);">
+      <span class="lang-zh">{post.summaryZh}</span>
+      <span class="lang-en">{post.summaryEn}</span>
+    </p>
+
+    <div class="lang-zh">
+      {post.sectionsZh.map((sec) => (
+        <>
+          <h2>{sec.heading}</h2>
+          {sec.paragraphs.map((para) => <p>{para}</p>)}
+        </>
+      ))}
+    </div>
+
+    <div class="lang-en">
+      {post.sectionsEn.map((sec) => (
+        <>
+          <h2>{sec.heading}</h2>
+          {sec.paragraphs.map((para) => <p>{para}</p>)}
+        </>
+      ))}
+    </div>
+  </article>
+
+  {relatedGames.length > 0 && (
+    <section>
+      <div class="section-head">
+        <h2><span class="lang-zh">文中提到的游戏</span><span class="lang-en">Games Featured in This Article</span></h2>
+        <a href="/blog/"><span class="lang-zh">返回攻略列表 →</span><span class="lang-en">All articles →</span></a>
+      </div>
+      <div class="game-grid">
+        {relatedGames.map((g) => <GameCard game={g} />)}
+      </div>
+    </section>
+  )}
+</BaseLayout>

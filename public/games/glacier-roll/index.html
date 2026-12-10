@@ -1,0 +1,1189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Glacier Roll — 冰川滚球</title>
+  <style>
+    :root {
+      --panel: rgba(15, 23, 42, 0.82);
+      --border: rgba(148, 163, 184, 0.28);
+      --cyan: #22d3ee;
+      --gold: #fbbf24;
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #070d1f;
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #stage {
+      position: fixed;
+      top: 48px;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      overflow: hidden;
+      touch-action: none;
+    }
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    #top-ui {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 20;
+    }
+    .cluster {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      backdrop-filter: blur(6px);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .pill .lbl { color: var(--muted); font-weight: 600; }
+    .pill.dist .val { color: #67e8f9; }
+    .pill.combo .val { color: #fde047; }
+    .shield-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px 9px;
+      width: 148px;
+      backdrop-filter: blur(6px);
+    }
+    .shield-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 800;
+      color: #fde68a;
+      margin-bottom: 3px;
+    }
+    .shield-track {
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(30, 41, 59, 0.9);
+      overflow: hidden;
+    }
+    .shield-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38bdf8, #fbbf24);
+      border-radius: 999px;
+      transition: width 0.12s ease;
+    }
+    .theme-bar {
+      display: flex;
+      gap: 4px;
+      pointer-events: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px;
+      backdrop-filter: blur(6px);
+    }
+    .theme-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .theme-btn.active {
+      background: rgba(251, 191, 36, 0.24);
+      color: #fef3c7;
+      box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.55);
+    }
+    #bottom-ui {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 12px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 20;
+    }
+    .steer-hint {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 11px;
+      color: #e2e8f0;
+      backdrop-filter: blur(4px);
+    }
+    .action-btns {
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+    }
+    .act-btn {
+      appearance: none;
+      border: 1.5px solid rgba(56, 189, 248, 0.5);
+      background: rgba(15, 23, 42, 0.86);
+      color: #e0f2fe;
+      border-radius: 999px;
+      padding: 10px 15px;
+      font-size: 12px;
+      font-weight: 900;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      transition: transform 0.1s, opacity 0.15s;
+    }
+    .act-btn:active:not(:disabled) { transform: scale(0.94); }
+    .act-btn.dash {
+      border-color: rgba(251, 191, 36, 0.65);
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.34), rgba(15, 23, 42, 0.9));
+      color: #fef3c7;
+      box-shadow: 0 0 18px rgba(251, 191, 36, 0.25);
+    }
+    .act-btn:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
+
+    @media (max-width: 540px) {
+      .theme-btn { padding: 3px 6px; font-size: 10px; }
+      .shield-box { width: 122px; }
+      .steer-hint { display: none; }
+      .act-btn { padding: 9px 13px; font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="game-canvas"></canvas>
+
+    <div id="top-ui">
+      <div class="cluster">
+        <div class="row">
+          <div class="pill dist"><span class="lbl" id="lbl-dist">距离</span> <span class="val" id="val-dist">0m</span></div>
+          <div class="pill combo">★ <span class="val" id="val-combo">x1</span></div>
+        </div>
+        <div class="shield-box">
+          <div class="shield-head"><span id="lbl-shield">冲刺护盾</span><span id="val-shield">0%</span></div>
+          <div class="shield-track"><div class="shield-fill" id="fill-shield"></div></div>
+        </div>
+      </div>
+
+      <div class="theme-bar" id="theme-bar">
+        <button type="button" class="theme-btn active" data-theme="aurora" id="th-aurora">极光之夜</button>
+        <button type="button" class="theme-btn" data-theme="dawn" id="th-dawn">晨曦雪峰</button>
+        <button type="button" class="theme-btn" data-theme="solar" id="th-solar">烈日冰川</button>
+      </div>
+    </div>
+
+    <div id="bottom-ui">
+      <div class="steer-hint" id="steer-hint">左右点击/滑动 或 A/D 转向 · W/空格跳跃 · Shift 冲刺护盾</div>
+      <div class="action-btns">
+        <button type="button" class="act-btn" id="btn-jump">⬆ 跳跃</button>
+        <button type="button" class="act-btn dash" id="btn-dash" disabled>⚡ 冲刺护盾</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./glint-sdk.js"></script>
+  <script>
+  (() => {
+    const SDK = window.GlintSDK;
+    const stage = document.getElementById('stage');
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+
+    const elDistLbl = document.getElementById('lbl-dist');
+    const elDistVal = document.getElementById('val-dist');
+    const elComboVal = document.getElementById('val-combo');
+    const elShieldLbl = document.getElementById('lbl-shield');
+    const elShieldVal = document.getElementById('val-shield');
+    const elShieldFill = document.getElementById('fill-shield');
+    const elHint = document.getElementById('steer-hint');
+    const btnJump = document.getElementById('btn-jump');
+    const btnDash = document.getElementById('btn-dash');
+    const themeBar = document.getElementById('theme-bar');
+
+    const THEMES = {
+      aurora: {
+        zh: '极光之夜', en: 'Aurora Night',
+        skyTop: '#040818', skyMid: '#0d1b3a', skyBot: '#143354',
+        aurora: ['rgba(34,211,238,0.28)', 'rgba(52,211,153,0.22)', 'rgba(167,139,250,0.22)'],
+        sunColor: '#a5f3fc',
+        mountainFar: '#0f2344', mountainNear: '#152d52',
+        snowA: '#d8f3ff', snowB: '#b9e4fb', snowEdge: '#6fb6e3',
+        laneLine: 'rgba(34, 211, 238, 0.32)',
+        pineDark: '#0f3d47', pineMid: '#155e63', pineSnow: '#e0f7ff',
+        stars: true
+      },
+      dawn: {
+        zh: '晨曦雪峰', en: 'Dawn Peak',
+        skyTop: '#1e1b4b', skyMid: '#6d285c', skyBot: '#f59e0b',
+        aurora: null,
+        sunColor: '#fef08a',
+        mountainFar: '#4c1d4b', mountainNear: '#6d305b',
+        snowA: '#fff1f2', snowB: '#f5d8e6', snowEdge: '#d8a6c4',
+        laneLine: 'rgba(251, 146, 60, 0.34)',
+        pineDark: '#1e3a4c', pineMid: '#2a5666', pineSnow: '#fff1f2',
+        stars: false
+      },
+      solar: {
+        zh: '烈日冰川', en: 'Solar Ice',
+        skyTop: '#0369a1', skyMid: '#0ea5e9', skyBot: '#bae6fd',
+        aurora: null,
+        sunColor: '#ffffff',
+        mountainFar: '#38bdf8', mountainNear: '#7dd3fc',
+        snowA: '#f8fafc', snowB: '#e0f2fe', snowEdge: '#93c5fd',
+        laneLine: 'rgba(2, 132, 199, 0.32)',
+        pineDark: '#064e3b', pineMid: '#047857', pineSnow: '#f0f9ff',
+        stars: false
+      }
+    };
+
+    const saved = SDK.loadState('glacier-roll', { theme: 'aurora' });
+    let currentTheme = THEMES[saved.theme] ? saved.theme : 'aurora';
+
+    let W = 800, H = 600, dpr = 1;
+    let running = false;
+    let started = false;
+    let gameOver = false;
+    let lastTs = 0;
+    let tick = 0;
+
+    let distance = 0;
+    let score = 0;
+    let speed = 1.0; // world z units per second (0 -> 1 depth)
+    let combo = 1;
+    let comboTimer = 0;
+    let shieldCharge = 0; // 0..100
+    let dashTimer = 0;
+    let shake = 0;
+
+    // Player state
+    const hero = {
+      lane: 0,      // -1, 0, 1
+      x: 0,         // smooth interpolated -1..1
+      y: 0,         // jump height
+      vy: 0,
+      rollAngle: 0,
+      scaleBounce: 0
+    };
+
+    let spawnTimer = 0;
+    let rowCounter = 0;
+    let objects = []; // { type: 'pine'|'rock'|'ramp'|'crystal', lane, z, hit, rot }
+    let sidePines = []; // decorative flanking forest { side: -1|1, offset, z, scale }
+    let snowflakes = [];
+    let particles = [];
+    let popups = [];
+    let stars = [];
+
+    function initAmbient() {
+      stars = [];
+      for (let i = 0; i < 65; i++) {
+        stars.push({ x: Math.random(), y: Math.random() * 0.42, r: 0.7 + Math.random() * 1.4, p: Math.random() * 6.28 });
+      }
+      snowflakes = [];
+      for (let i = 0; i < 55; i++) {
+        snowflakes.push({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 2.2, vy: 0.08 + Math.random() * 0.14, vx: (Math.random() - 0.5) * 0.05 });
+      }
+      sidePines = [];
+      for (let i = 0; i < 24; i++) {
+        const z = i / 24;
+        sidePines.push({ side: -1, offset: 1.85 + Math.random() * 1.15, z, scale: 0.85 + Math.random() * 0.45 });
+        sidePines.push({ side: 1,  offset: 1.85 + Math.random() * 1.15, z: (z + 0.02) % 1, scale: 0.85 + Math.random() * 0.45 });
+      }
+    }
+
+    function resize() {
+      const rect = stage.getBoundingClientRect();
+      W = Math.max(320, rect.width);
+      H = Math.max(280, rect.height);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(W * dpr);
+      canvas.height = Math.floor(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    // Pseudo-3D convex snowy globe/mountain projection:
+    // z = 1.0 is the distant crest/horizon, z = 0.0 is right under the hero snowball, z < 0 passes behind camera.
+    function project(laneX, z, height = 0) {
+      const horizonY = H * 0.35;
+      const heroScreenY = H * 0.82;
+      // Perspective factor p: 0 at distant horizon (z=1), 1 at hero (z=0), >1 in front of hero
+      const depth = Math.max(0.06, 1 - z * 0.84);
+      const persp = Math.pow(depth, 1.55);
+
+      // Convex planetary hill drop-off near horizon for authentic rolling-globe look
+      const curveDrop = Math.pow(Math.max(0, z), 2.15) * H * 0.11;
+      const groundY = horizonY + (heroScreenY - horizonY) * persp + curveDrop;
+
+      const roadHalfW = Math.min(W * 0.44, 240) * (0.2 + 0.8 * persp);
+      const sx = W * 0.5 + laneX * (roadHalfW * 0.62);
+      const sy = groundY - height * persp * Math.min(W, H) * 0.28;
+      return { x: sx, y: sy, groundY, scale: persp, roadHalfW };
+    }
+
+    function refreshTexts() {
+      elDistLbl.textContent = SDK.t('滑行', 'DIST');
+      elShieldLbl.textContent = dashTimer > 0 ? SDK.t('护盾冲刺中!', 'DASH ACTIVE!') : SDK.t('冲刺护盾', 'DASH SHIELD');
+      elHint.textContent = SDK.t('左右点击/滑动 或 A/D 转向 · W/空格跳跃 · Shift 冲刺护盾', 'Tap/Swipe L/R or A/D to Steer · W/Space Jump · Shift Dash-Shield');
+      btnJump.textContent = SDK.t('⬆ 跳跃', '⬆ Jump');
+      btnDash.textContent = dashTimer > 0
+        ? SDK.t(`⚡ ${Math.ceil(dashTimer)}s`, `⚡ ${Math.ceil(dashTimer)}s`)
+        : SDK.t('⚡ 冲刺护盾', '⚡ Dash-Shield');
+      document.getElementById('th-aurora').textContent = SDK.t(THEMES.aurora.zh, THEMES.aurora.en);
+      document.getElementById('th-dawn').textContent = SDK.t(THEMES.dawn.zh, THEMES.dawn.en);
+      document.getElementById('th-solar').textContent = SDK.t(THEMES.solar.zh, THEMES.solar.en);
+    }
+
+    function updateHUD() {
+      elDistVal.textContent = Math.floor(distance) + 'm';
+      elComboVal.textContent = 'x' + combo;
+      const pct = dashTimer > 0 ? (dashTimer / 4.0) * 100 : shieldCharge;
+      elShieldVal.textContent = dashTimer > 0 ? Math.ceil(dashTimer) + 's' : Math.floor(shieldCharge) + '%';
+      elShieldFill.style.width = Math.max(0, Math.min(100, pct)) + '%';
+      btnDash.disabled = !running || gameOver || (shieldCharge < 100 && dashTimer <= 0);
+      if (dashTimer > 0) {
+        btnDash.textContent = SDK.t(`⚡ 冲刺 ${Math.ceil(dashTimer)}s`, `⚡ Dash ${Math.ceil(dashTimer)}s`);
+      } else {
+        btnDash.textContent = SDK.t('⚡ 冲刺护盾', '⚡ Dash-Shield');
+      }
+    }
+
+    function addSnowBurst(x, y, color, count = 14) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 50 + Math.random() * 210;
+        particles.push({
+          x, y,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp - 40,
+          r: 2 + Math.random() * 3.5,
+          color,
+          life: 0.32 + Math.random() * 0.35,
+          maxLife: 0.67
+        });
+      }
+    }
+
+    function addPopup(x, y, text, color = '#fde047') {
+      popups.push({ x, y, vy: -42, text, color, life: 0.85, maxLife: 0.85 });
+    }
+
+    function steer(dir) {
+      if (!running || gameOver || SDK.isPaused()) return;
+      const next = Math.max(-1, Math.min(1, hero.lane + dir));
+      if (next !== hero.lane) {
+        hero.lane = next;
+        hero.scaleBounce = 0.22;
+        SDK.sfx.move();
+      }
+    }
+
+    function doJump(boost = 1.0) {
+      if (!running || gameOver || SDK.isPaused()) return;
+      if (hero.y <= 0.02 || boost > 1.0) {
+        hero.vy = 2.05 * boost;
+        hero.scaleBounce = 0.25;
+        SDK.sfx.jump();
+      }
+    }
+
+    function triggerDashShield() {
+      if (!running || gameOver || SDK.isPaused()) return;
+      if (shieldCharge < 100 || dashTimer > 0) return;
+      shieldCharge = 0;
+      dashTimer = 4.0;
+      shake = 8;
+      const hp = project(hero.x, 0, hero.y);
+      addSnowBurst(hp.x, hp.y, '#fbbf24', 24);
+      addPopup(hp.x, hp.y - 34, SDK.t('冲刺护盾启动！', 'DASH-SHIELD ON!'), '#fde047');
+      SDK.sfx.powerup();
+      SDK.happyTime();
+      refreshTexts();
+      updateHUD();
+    }
+
+    function spawnRow() {
+      rowCounter++;
+      const lanes = [-1, 0, 1];
+      // Shuffle lanes
+      for (let i = lanes.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [lanes[i], lanes[j]] = [lanes[j], lanes[i]];
+      }
+      // Place 1 or 2 obstacles (always leaves at least 1 safe lane)
+      const obsCount = (rowCounter > 2 && Math.random() < Math.min(0.68, 0.36 + distance / 1800)) ? 2 : 1;
+      for (let i = 0; i < obsCount; i++) {
+        const isRock = Math.random() < 0.24;
+        objects.push({
+          type: isRock ? 'rock' : 'pine',
+          lane: lanes[i],
+          z: 1.04,
+          hit: false,
+          size: 0.92 + Math.random() * 0.22
+        });
+      }
+      // Free lane gets either a Golden Star Crystal or an Ice Ramp
+      const freeLane = lanes[obsCount];
+      const r = Math.random();
+      if (r < 0.62) {
+        objects.push({ type: 'crystal', lane: freeLane, z: 1.04, hit: false, rot: Math.random() * 6.28 });
+      } else if (r < 0.82) {
+        objects.push({ type: 'ramp', lane: freeLane, z: 1.04, hit: false });
+      }
+    }
+
+    function triggerGameOver() {
+      gameOver = true;
+      running = false;
+      const hp = project(hero.x, 0, hero.y);
+      addSnowBurst(hp.x, hp.y, '#ffffff', 32);
+      shake = 14;
+      SDK.sfx.fail();
+      SDK.gameplayStop();
+      const res = SDK.setScore(score);
+      SDK.showOverlay({
+        badgeZh: `滑行 ${Math.floor(distance)} 米`,
+        badgeEn: `ROLLED ${Math.floor(distance)}M`,
+        titleZh: '雪球撞碎了！',
+        titleEn: 'Glacier Wipeout!',
+        descZh: '收集金色星晶充满冲刺护盾，可无敌撞飞松树并获得连击加分！',
+        descEn: 'Collect Golden Star Crystals to charge Dash-Shield and smash straight through pines!',
+        score: res.score,
+        best: res.best,
+        btnZh: '再滑一局',
+        btnEn: 'Roll Again',
+        onAction: () => restartGame()
+      });
+    }
+
+    function update(dt) {
+      tick += dt;
+      if (shake > 0) shake = Math.max(0, shake - dt * 30);
+      if (hero.scaleBounce > 0) hero.scaleBounce = Math.max(0, hero.scaleBounce - dt * 1.4);
+
+      // Speed smoothly ramps up with distance
+      const baseSpeed = Math.min(1.55, 0.66 + distance * 0.00055);
+      const effSpeed = dashTimer > 0 ? baseSpeed * 1.45 : baseSpeed;
+      speed = effSpeed;
+
+      distance += effSpeed * 42 * dt;
+      score += Math.round(effSpeed * 18 * dt * combo);
+      SDK.setScore(score);
+
+      if (dashTimer > 0) {
+        dashTimer = Math.max(0, dashTimer - dt);
+        if (dashTimer === 0) refreshTexts();
+      }
+      if (combo > 1) {
+        comboTimer -= dt;
+        if (comboTimer <= 0) {
+          combo = Math.max(1, combo - 1);
+          comboTimer = combo > 1 ? 3.2 : 0;
+        }
+      }
+
+      // Smooth lane steering & jump physics
+      hero.x += (hero.lane - hero.x) * Math.min(1, dt * 15);
+      hero.rollAngle += effSpeed * 11 * dt;
+      if (hero.y > 0 || hero.vy > 0) {
+        hero.y += hero.vy * dt;
+        hero.vy -= 5.8 * dt;
+        if (hero.y <= 0) {
+          hero.y = 0;
+          hero.vy = 0;
+          hero.scaleBounce = 0.18;
+        }
+      }
+
+      // Flanking forest scroll
+      for (let i = 0; i < sidePines.length; i++) {
+        sidePines[i].z -= effSpeed * dt;
+        if (sidePines[i].z < -0.12) {
+          sidePines[i].z += 1.15;
+          sidePines[i].offset = 1.85 + Math.random() * 1.15;
+        }
+      }
+
+      // Snowflakes
+      for (let i = 0; i < snowflakes.length; i++) {
+        const sf = snowflakes[i];
+        sf.y += sf.vy * dt;
+        sf.x += (sf.vx - (hero.lane - hero.x) * 0.12) * dt;
+        if (sf.y > 1) { sf.y = -0.02; sf.x = Math.random(); }
+        if (sf.x < 0) sf.x += 1;
+        if (sf.x > 1) sf.x -= 1;
+      }
+
+      // Spawn rows
+      spawnTimer -= effSpeed * dt;
+      if (spawnTimer <= 0) {
+        spawnRow();
+        spawnTimer = Math.max(0.28, 0.44 - Math.min(0.14, distance / 4200));
+      }
+
+      // Update objects & check collisions near z == 0
+      for (let i = objects.length - 1; i >= 0; i--) {
+        const o = objects[i];
+        o.z -= effSpeed * dt;
+        if (o.type === 'crystal') o.rot += dt * 4.2;
+
+        if (!o.hit && o.z < 0.07 && o.z > -0.07) {
+          const laneDist = Math.abs(hero.x - o.lane);
+          if (laneDist < 0.42) {
+            const hp = project(hero.x, 0, hero.y);
+            if (o.type === 'crystal') {
+              o.hit = true;
+              combo = Math.min(5, combo + 1);
+              comboTimer = 4.2;
+              const pts = 50 * combo;
+              score += pts;
+              SDK.setScore(score);
+              if (dashTimer <= 0) {
+                shieldCharge = Math.min(100, shieldCharge + 20);
+              }
+              addSnowBurst(hp.x, hp.y, '#fde047', 14);
+              addPopup(hp.x, hp.y - 26, `+${pts} ★`, '#fde047');
+              SDK.sfx.score();
+              objects.splice(i, 1);
+              continue;
+            } else if (o.type === 'ramp') {
+              if (hero.y < 0.25) {
+                o.hit = true;
+                doJump(1.42);
+                const pts = 40 * combo;
+                score += pts;
+                SDK.setScore(score);
+                addSnowBurst(hp.x, hp.y, '#38bdf8', 16);
+                addPopup(hp.x, hp.y - 28, SDK.t(`冰坡飞跃 +${pts}!`, `AIR BOOST +${pts}!`), '#67e8f9');
+                SDK.sfx.powerup();
+              }
+            } else if (o.type === 'pine' || o.type === 'rock') {
+              const clearHeight = o.type === 'rock' ? 0.34 : 0.52;
+              if (hero.y >= clearHeight) {
+                // Clean jump over obstacle!
+                o.hit = true;
+                score += 25 * combo;
+                addPopup(hp.x, hp.y - 28, SDK.t('凌空飞越!', 'CLEAN LEAP!'), '#a5f3fc');
+              } else if (dashTimer > 0) {
+                // Smash straight through obstacle!
+                o.hit = true;
+                const pts = 65 * combo;
+                score += pts;
+                SDK.setScore(score);
+                shake = 7;
+                addSnowBurst(hp.x, hp.y, '#34d399', 18);
+                addSnowBurst(hp.x, hp.y, '#fde047', 10);
+                addPopup(hp.x, hp.y - 28, SDK.t(`撞碎 +${pts}!`, `SMASH +${pts}!`), '#fde047');
+                SDK.sfx.clear();
+                objects.splice(i, 1);
+                continue;
+              } else if (shieldCharge >= 100) {
+                // Auto-rescue with charged Dash-Shield!
+                o.hit = true;
+                triggerDashShield();
+                objects.splice(i, 1);
+                continue;
+              } else {
+                triggerGameOver();
+                return;
+              }
+            }
+          }
+        }
+
+        if (o.z < -0.18) {
+          objects.splice(i, 1);
+        }
+      }
+
+      // Particles & popups
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vy += 320 * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+      for (let i = popups.length - 1; i >= 0; i--) {
+        popups[i].y += popups[i].vy * dt;
+        popups[i].life -= dt;
+        if (popups[i].life <= 0) popups.splice(i, 1);
+      }
+
+      updateHUD();
+    }
+
+    function drawPine(sx, sy, scale, theme, isFlank = false) {
+      const h = Math.min(W, H) * 0.2 * scale;
+      const w = h * 0.56;
+      // Drop shadow
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.2)';
+      ctx.beginPath();
+      ctx.ellipse(sx, sy + 2, w * 0.55, w * 0.18, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Trunk
+      ctx.fillStyle = '#5c3a21';
+      ctx.fillRect(sx - w * 0.1, sy - h * 0.22, w * 0.2, h * 0.24);
+
+      // 3 layered geometric low-poly cones
+      const tiers = [
+        { y0: 0.18, y1: 0.58, hw: 0.52 },
+        { y0: 0.42, y1: 0.8,  hw: 0.42 },
+        { y0: 0.66, y1: 1.02, hw: 0.28 }
+      ];
+      for (let t = 0; t < tiers.length; t++) {
+        const tr = tiers[t];
+        // Left shaded half
+        ctx.fillStyle = theme.pineDark;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - h * tr.y1);
+        ctx.lineTo(sx - w * tr.hw, sy - h * tr.y0);
+        ctx.lineTo(sx, sy - h * (tr.y0 - 0.04));
+        ctx.closePath();
+        ctx.fill();
+        // Right lit half
+        ctx.fillStyle = theme.pineMid;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - h * tr.y1);
+        ctx.lineTo(sx + w * tr.hw, sy - h * tr.y0);
+        ctx.lineTo(sx, sy - h * (tr.y0 - 0.04));
+        ctx.closePath();
+        ctx.fill();
+      }
+      // Snow cap tip
+      if (!isFlank || scale > 0.35) {
+        ctx.fillStyle = theme.pineSnow;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - h * 1.02);
+        ctx.lineTo(sx - w * 0.13, sy - h * 0.84);
+        ctx.lineTo(sx + w * 0.13, sy - h * 0.84);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    function drawRock(sx, sy, scale) {
+      const r = Math.min(W, H) * 0.065 * scale;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(sx, sy + 2, r * 1.15, r * 0.36, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#475569';
+      ctx.beginPath();
+      ctx.moveTo(sx - r, sy);
+      ctx.lineTo(sx - r * 0.55, sy - r * 0.95);
+      ctx.lineTo(sx + r * 0.25, sy - r * 1.1);
+      ctx.lineTo(sx + r, sy - r * 0.3);
+      ctx.lineTo(sx + r * 0.8, sy + r * 0.12);
+      ctx.closePath();
+      ctx.fill();
+
+      // Ice highlight facet
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath();
+      ctx.moveTo(sx - r * 0.55, sy - r * 0.95);
+      ctx.lineTo(sx + r * 0.25, sy - r * 1.1);
+      ctx.lineTo(sx + r * 0.05, sy - r * 0.4);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function drawRamp(sx, sy, scale) {
+      const w = Math.min(W, H) * 0.11 * scale;
+      const h = w * 0.5;
+      const g = ctx.createLinearGradient(sx, sy - h, sx, sy + 4);
+      g.addColorStop(0, '#67e8f9');
+      g.addColorStop(1, '#0284c7');
+      ctx.fillStyle = g;
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = Math.max(1, 2 * scale);
+      ctx.beginPath();
+      ctx.moveTo(sx - w * 0.7, sy + 4);
+      ctx.lineTo(sx + w * 0.7, sy + 4);
+      ctx.lineTo(sx + w * 0.45, sy - h);
+      ctx.lineTo(sx - w * 0.45, sy - h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Upward chevron arrow
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(1.2, 2.2 * scale);
+      ctx.beginPath();
+      ctx.moveTo(sx - w * 0.24, sy - h * 0.24);
+      ctx.lineTo(sx, sy - h * 0.74);
+      ctx.lineTo(sx + w * 0.24, sy - h * 0.24);
+      ctx.stroke();
+    }
+
+    function drawCrystal(sx, sy, scale, rot) {
+      const r = Math.min(W, H) * 0.048 * scale;
+      const hover = Math.sin(rot * 1.3) * r * 0.35;
+      const cy = sy - r * 1.35 + hover;
+
+      // Ground glow
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, r * 0.85, r * 0.28, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(sx, cy);
+      // Outer diamond star
+      const grad = ctx.createRadialGradient(0, 0, 1, 0, 0, r * 1.4);
+      grad.addColorStop(0, '#fef9c3');
+      grad.addColorStop(0.55, '#fbbf24');
+      grad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      const stretch = 0.6 + 0.4 * Math.abs(Math.cos(rot));
+      ctx.fillStyle = '#fde047';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(1, 1.5 * scale);
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 1.15);
+      ctx.lineTo(r * 0.75 * stretch, 0);
+      ctx.lineTo(0, r * 1.15);
+      ctx.lineTo(-r * 0.75 * stretch, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function draw() {
+      const th = THEMES[currentTheme];
+      ctx.clearRect(0, 0, W, H);
+      ctx.save();
+      if (shake > 0) {
+        ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+      }
+
+      // Sky gradient
+      const sky = ctx.createLinearGradient(0, 0, 0, H * 0.5);
+      sky.addColorStop(0, th.skyTop);
+      sky.addColorStop(0.55, th.skyMid);
+      sky.addColorStop(1, th.skyBot);
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, H);
+
+      // Stars (Aurora theme)
+      if (th.stars) {
+        for (let i = 0; i < stars.length; i++) {
+          const st = stars[i];
+          ctx.fillStyle = '#e2e8f0';
+          ctx.globalAlpha = 0.35 + 0.5 * (0.5 + 0.5 * Math.sin(tick * 2 + st.p));
+          ctx.beginPath();
+          ctx.arc(st.x * W, st.y * H, st.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // Aurora ribbons
+      if (th.aurora) {
+        for (let b = 0; b < 3; b++) {
+          ctx.strokeStyle = th.aurora[b];
+          ctx.lineWidth = 22 - b * 4;
+          ctx.beginPath();
+          for (let x = 0; x <= W; x += 36) {
+            const y = H * (0.13 + b * 0.05) + Math.sin(x * 0.008 + tick * 0.9 + b * 1.7) * 22;
+            if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+      }
+
+      // Sun / Moon disc
+      const sunX = W * 0.76, sunY = H * 0.19;
+      const sunG = ctx.createRadialGradient(sunX, sunY, 4, sunX, sunY, 54);
+      sunG.addColorStop(0, th.sunColor);
+      sunG.addColorStop(0.45, th.sunColor);
+      sunG.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = sunG;
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 54, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Distant mountain range silhouette
+      const horizonY = H * 0.38;
+      ctx.fillStyle = th.mountainFar;
+      ctx.beginPath();
+      ctx.moveTo(0, horizonY + 40);
+      const peaks = [0.0, 0.14, 0.28, 0.44, 0.58, 0.74, 0.88, 1.0];
+      const pH    = [0.04, 0.14, 0.08, 0.16, 0.07, 0.15, 0.11, 0.05];
+      for (let i = 0; i < peaks.length; i++) {
+        ctx.lineTo(peaks[i] * W, horizonY - pH[i] * H);
+      }
+      ctx.lineTo(W, horizonY + 40);
+      ctx.closePath();
+      ctx.fill();
+
+      // Convex Curved Snow Mountain Dome (background surface)
+      const domeR = Math.max(W, H) * 1.45;
+      const domeG = ctx.createLinearGradient(0, horizonY - 12, 0, H);
+      domeG.addColorStop(0, th.snowEdge);
+      domeG.addColorStop(0.35, th.snowB);
+      domeG.addColorStop(1, th.snowA);
+      ctx.fillStyle = domeG;
+      ctx.beginPath();
+      ctx.arc(W / 2, horizonY + domeR - 14, domeR, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.lineTo(W, H);
+      ctx.lineTo(0, H);
+      ctx.closePath();
+      ctx.fill();
+
+      // Scrolling faceted snow bands to emphasize rolling speed
+      const bandCount = 12;
+      const phase = (distance * 0.06) % 1;
+      for (let i = 0; i < bandCount; i++) {
+        const z1 = (i + 1 - phase) / bandCount;
+        const z0 = (i - phase) / bandCount;
+        if (z1 < -0.1 || z0 > 1.05) continue;
+        const p1 = project(0, Math.min(1.02, z1));
+        const p0 = project(0, Math.max(-0.1, z0));
+        if (i % 2 === 0) {
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+          ctx.beginPath();
+          ctx.moveTo(W * 0.5 - p1.roadHalfW * 1.25, p1.groundY);
+          ctx.lineTo(W * 0.5 + p1.roadHalfW * 1.25, p1.groundY);
+          ctx.lineTo(W * 0.5 + p0.roadHalfW * 1.25, p0.groundY);
+          ctx.lineTo(W * 0.5 - p0.roadHalfW * 1.25, p0.groundY);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      // 3-Lane subtle ski track dividers
+      ctx.strokeStyle = th.laneLine;
+      ctx.lineWidth = 2;
+      for (const lx of [-1.5, -0.5, 0.5, 1.5]) {
+        ctx.beginPath();
+        for (let step = 0; step <= 14; step++) {
+          const z = 1.0 - (step / 14) * 1.12;
+          const pt = project(lx, z);
+          if (step === 0) ctx.moveTo(pt.x, pt.groundY);
+          else ctx.lineTo(pt.x, pt.groundY);
+        }
+        ctx.stroke();
+      }
+
+      // Combine side forest & gameplay objects for painter's depth sort (far -> near)
+      const renderList = [];
+      for (let i = 0; i < sidePines.length; i++) {
+        renderList.push({ z: sidePines[i].z, kind: 'flank', item: sidePines[i] });
+      }
+      for (let i = 0; i < objects.length; i++) {
+        renderList.push({ z: objects[i].z, kind: 'obj', item: objects[i] });
+      }
+      renderList.push({ z: 0, kind: 'hero' });
+      renderList.sort((a, b) => b.z - a.z);
+
+      for (let i = 0; i < renderList.length; i++) {
+        const r = renderList[i];
+        if (r.kind === 'flank') {
+          const fp = r.item;
+          if (fp.z < -0.1 || fp.z > 1.04) continue;
+          const pr = project(fp.side * fp.offset, fp.z);
+          drawPine(pr.x, pr.groundY, pr.scale * fp.scale, th, true);
+        } else if (r.kind === 'obj') {
+          const o = r.item;
+          if (o.z < -0.12 || o.z > 1.05) continue;
+          const pr = project(o.lane, o.z);
+          if (o.type === 'pine') drawPine(pr.x, pr.groundY, pr.scale * o.size, th, false);
+          else if (o.type === 'rock') drawRock(pr.x, pr.groundY, pr.scale * o.size);
+          else if (o.type === 'ramp') drawRamp(pr.x, pr.groundY, pr.scale);
+          else if (o.type === 'crystal') drawCrystal(pr.x, pr.groundY, pr.scale, o.rot);
+        } else if (r.kind === 'hero' && !gameOver) {
+          const pr = project(hero.x, 0, hero.y);
+          const baseR = Math.min(W, H) * 0.052;
+          const stretchX = 1 + hero.scaleBounce * 0.35;
+          const stretchY = 1 - hero.scaleBounce * 0.25;
+
+          // Ground shadow
+          const shScale = Math.max(0.4, 1 - hero.y * 0.45);
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+          ctx.beginPath();
+          ctx.ellipse(pr.x, pr.groundY + 4, baseR * 1.05 * shScale, baseR * 0.34 * shScale, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Snowball
+          ctx.save();
+          ctx.translate(pr.x, pr.y - baseR * 0.9);
+          ctx.scale(stretchX, stretchY);
+
+          // Dash-Shield blazing aura
+          if (dashTimer > 0) {
+            const aura = ctx.createRadialGradient(0, 0, baseR * 0.6, 0, 0, baseR * 1.9);
+            aura.addColorStop(0, 'rgba(254, 240, 138, 0.65)');
+            aura.addColorStop(0.55, 'rgba(34, 211, 238, 0.35)');
+            aura.addColorStop(1, 'rgba(34, 211, 238, 0)');
+            ctx.fillStyle = aura;
+            ctx.beginPath();
+            ctx.arc(0, 0, baseR * 1.9, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(0, 0, baseR * 1.32, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          const ballG = ctx.createRadialGradient(-baseR * 0.32, -baseR * 0.35, baseR * 0.15, 0, 0, baseR);
+          ballG.addColorStop(0, '#ffffff');
+          ballG.addColorStop(0.68, '#e0f2fe');
+          ballG.addColorStop(1, '#7dd3fc');
+          ctx.fillStyle = ballG;
+          ctx.beginPath();
+          ctx.arc(0, 0, baseR, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Rolling geometric snow bands on ball
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(0, 0, baseR, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.38)';
+          ctx.lineWidth = 2.5;
+          const ry = ((hero.rollAngle % Math.PI) / Math.PI) * baseR * 2 - baseR;
+          ctx.beginPath();
+          ctx.ellipse(0, ry, baseR * 0.95, baseR * 0.25, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+
+          ctx.strokeStyle = dashTimer > 0 ? '#fde047' : 'rgba(255, 255, 255, 0.8)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, baseR, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // Falling snow foreground
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      for (let i = 0; i < snowflakes.length; i++) {
+        const sf = snowflakes[i];
+        ctx.beginPath();
+        ctx.arc(sf.x * W, sf.y * H, sf.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Particles
+      for (let i = 0; i < particles.length; i++) {
+        const pt = particles[i];
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Popups
+      ctx.font = '900 15px system-ui';
+      ctx.textAlign = 'center';
+      for (let i = 0; i < popups.length; i++) {
+        const pp = popups[i];
+        ctx.globalAlpha = Math.max(0, pp.life / pp.maxLife);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillText(pp.text, pp.x + 1, pp.y + 1);
+        ctx.fillStyle = pp.color;
+        ctx.fillText(pp.text, pp.x, pp.y);
+      }
+      ctx.globalAlpha = 1;
+      ctx.restore();
+    }
+
+    function loop(ts) {
+      requestAnimationFrame(loop);
+      if (!lastTs) lastTs = ts;
+      const dt = Math.min(0.05, (ts - lastTs) / 1000);
+      lastTs = ts;
+      if (running && !SDK.isPaused() && !gameOver) {
+        update(dt);
+      }
+      draw();
+    }
+
+    // Keyboard controls
+    window.addEventListener('keydown', (e) => {
+      if (!running || gameOver || SDK.isPaused()) return;
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') steer(-1);
+      else if (e.code === 'ArrowRight' || e.code === 'KeyD') steer(1);
+      else if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') {
+        e.preventDefault();
+        doJump(1.0);
+      } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'ArrowDown' || e.code === 'KeyS') {
+        triggerDashShield();
+      }
+    });
+
+    // Touch/Pointer tap zones + swipe steering
+    let pDown = null;
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!running || gameOver || SDK.isPaused()) return;
+      pDown = { x: e.clientX, y: e.clientY, time: performance.now(), handled: false };
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!pDown || pDown.handled) return;
+      const dx = e.clientX - pDown.x;
+      const dy = e.clientY - pDown.y;
+      if (Math.hypot(dx, dy) > 34) {
+        pDown.handled = true;
+        if (Math.abs(dx) > Math.abs(dy)) {
+          steer(dx > 0 ? 1 : -1);
+        } else if (dy < -25) {
+          doJump(1.0);
+        } else if (dy > 25) {
+          triggerDashShield();
+        }
+      }
+    });
+    canvas.addEventListener('pointerup', (e) => {
+      if (!pDown) return;
+      if (!pDown.handled) {
+        const rect = canvas.getBoundingClientRect();
+        const relX = (e.clientX - rect.left) / rect.width;
+        steer(relX < 0.5 ? -1 : 1);
+      }
+      pDown = null;
+    });
+
+    btnJump.addEventListener('click', (e) => { e.stopPropagation(); doJump(1.0); });
+    btnDash.addEventListener('click', (e) => { e.stopPropagation(); triggerDashShield(); });
+
+    themeBar.addEventListener('click', (e) => {
+      const btn = e.target.closest('.theme-btn');
+      if (!btn) return;
+      const t = btn.dataset.theme;
+      if (!THEMES[t]) return;
+      currentTheme = t;
+      SDK.saveState('glacier-roll', { theme: t });
+      themeBar.querySelectorAll('.theme-btn').forEach(b => b.classList.toggle('active', b.dataset.theme === t));
+      SDK.sfx.tap();
+    });
+
+    window.addEventListener('resize', resize);
+
+    function resetGame() {
+      distance = 0;
+      score = 0;
+      speed = 0.66;
+      combo = 1;
+      comboTimer = 0;
+      shieldCharge = 0;
+      dashTimer = 0;
+      shake = 0;
+      rowCounter = 0;
+      spawnTimer = 0.25;
+      gameOver = false;
+      hero.lane = 0;
+      hero.x = 0;
+      hero.y = 0;
+      hero.vy = 0;
+      hero.rollAngle = 0;
+      hero.scaleBounce = 0;
+      objects = [];
+      particles = [];
+      popups = [];
+      SDK.setScore(0);
+      themeBar.querySelectorAll('.theme-btn').forEach(b => b.classList.toggle('active', b.dataset.theme === currentTheme));
+      refreshTexts();
+      updateHUD();
+    }
+
+    function restartGame() {
+      SDK.hideOverlay();
+      resetGame();
+      started = true;
+      running = true;
+      lastTs = performance.now();
+      SDK.gameplayStart();
+    }
+
+    function showStartOverlay() {
+      SDK.showOverlay({
+        badgeZh: '3D 冰川疾速滑行',
+        badgeEn: '3D DOWNHILL SNOW RUNNER',
+        titleZh: '冰川滚球',
+        titleEn: 'Glacier Roll',
+        descZh: '点击左右半屏、滑动或使用方向键操控雪球飞驰下坡！避开松树与巨石，借助冰坡飞跃，收集星晶充能冲刺护盾，并可自由切换 3 套雪峰主题！',
+        descEn: 'Tap left/right, swipe, or use Arrow/A-D keys to dodge pines & boulders! Hit ice ramps for air boosts, collect Star Crystals for Dash-Shield combos, and switch between 3 alpine themes!',
+        btnZh: '开始滑行',
+        btnEn: 'Start Rolling',
+        onAction: () => restartGame()
+      });
+    }
+
+    SDK.mountHUD({
+      slug: 'glacier-roll',
+      titleZh: '冰川滚球',
+      titleEn: 'Glacier Roll',
+      onPause: (p) => { if (!p) lastTs = performance.now(); },
+      onRestart: () => restartGame(),
+      onLang: () => {
+        refreshTexts();
+        updateHUD();
+        if (!started) showStartOverlay();
+      }
+    });
+
+    initAmbient();
+    resize();
+    resetGame();
+    showStartOverlay();
+    requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>

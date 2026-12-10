@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>琥珀合数 · Amber Merge</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 22%, #241b12 0%, #101522 55%, #070b14 100%);
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+    }
+    body {
+      padding-top: 48px;
+      display: flex;
+      flex-direction: column;
+    }
+    .app {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px 10px;
+      gap: 8px;
+      max-width: 600px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .top-bar {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .mode-switch {
+      display: flex;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(245, 158, 11, 0.28);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .mode-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 5px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+    }
+    .mode-btn.active {
+      background: linear-gradient(135deg, #f59e0b, #fbbf24);
+      color: #0f172a;
+      box-shadow: 0 2px 10px rgba(245, 158, 11, 0.35);
+    }
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .undo-btn {
+      appearance: none;
+      border: 1px solid rgba(16, 185, 129, 0.48);
+      background: linear-gradient(135deg, rgba(6, 95, 70, 0.55), rgba(16, 185, 129, 0.24));
+      color: #d1fae5;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 6px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+    }
+    .undo-btn:hover:not(:disabled) {
+      border-color: #34d399;
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.35);
+    }
+    .undo-btn:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+      filter: grayscale(0.4);
+    }
+    .board-stage {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .board-shell {
+      position: relative;
+      border-radius: 18px;
+      background: linear-gradient(160deg, #161d2f 0%, #0e1524 100%);
+      border: 1.5px solid rgba(245, 158, 11, 0.3);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.58), inset 0 0 36px rgba(245, 158, 11, 0.06);
+      touch-action: none;
+      overflow: hidden;
+      transition: box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    .board-shell.combo-flash {
+      border-color: #34d399;
+      box-shadow: 0 0 32px rgba(245, 158, 11, 0.55), 0 0 54px rgba(16, 185, 129, 0.45), inset 0 0 24px rgba(251, 191, 36, 0.25);
+    }
+    .bg-grid, .tile-layer {
+      position: absolute;
+      inset: 0;
+    }
+    .bg-cell {
+      position: absolute;
+      border-radius: 10px;
+      background: rgba(30, 41, 59, 0.52);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+    }
+    .tile {
+      position: absolute;
+      top: 0;
+      left: 0;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+      z-index: 2;
+    }
+    .tile-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.26);
+    }
+    .tile.spawn .tile-inner {
+      animation: tilePop 160ms ease-out;
+    }
+    .tile.merged .tile-inner {
+      animation: tileMerge 220ms cubic-bezier(0.22, 1.35, 0.36, 1);
+    }
+    @keyframes tilePop {
+      0% { transform: scale(0.35); opacity: 0.2; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes tileMerge {
+      0% { transform: scale(0.86); }
+      55% { transform: scale(1.14); filter: brightness(1.22); }
+      100% { transform: scale(1); filter: brightness(1); }
+    }
+
+    /* Rich Amber / Emerald / Gold Luminous Palette */
+    .v-2 .tile-inner { background: linear-gradient(145deg, #2b354b, #1d2638); color: #fde68a; border-color: rgba(251, 191, 36, 0.24); }
+    .v-4 .tile-inner { background: linear-gradient(145deg, #3c3424, #282217); color: #fef08a; border-color: rgba(251, 191, 36, 0.36); }
+    .v-8 .tile-inner { background: linear-gradient(145deg, #78350f, #451a03); color: #fef3c7; border-color: rgba(245, 158, 11, 0.55); }
+    .v-16 .tile-inner { background: linear-gradient(145deg, #b45309, #78350f); color: #fffbeb; border-color: rgba(251, 191, 36, 0.65); }
+    .v-32 .tile-inner { background: linear-gradient(145deg, #d97706, #92400e); color: #fffbeb; border-color: #fcd34d; }
+    .v-64 .tile-inner { background: linear-gradient(145deg, #f59e0b, #b45309); color: #0f172a; border-color: #fef3c7; box-shadow: 0 0 14px rgba(245, 158, 11, 0.45); }
+    .v-128 .tile-inner { background: linear-gradient(145deg, #fbbf24, #d97706); color: #0f172a; border-color: #fffbeb; box-shadow: 0 0 18px rgba(251, 191, 36, 0.55); }
+    .v-256 .tile-inner { background: linear-gradient(145deg, #059669, #065f46); color: #ecfdf5; border-color: #6ee7b7; box-shadow: 0 0 18px rgba(16, 185, 129, 0.5); }
+    .v-512 .tile-inner { background: linear-gradient(145deg, #10b981, #047857); color: #022c22; border-color: #a7f3d0; box-shadow: 0 0 22px rgba(16, 185, 129, 0.62); }
+    .v-1024 .tile-inner { background: linear-gradient(145deg, #34d399, #059669); color: #022c22; border-color: #fef08a; box-shadow: 0 0 26px rgba(52, 211, 153, 0.7); }
+    .v-2048 .tile-inner { background: linear-gradient(135deg, #fef08a 0%, #f59e0b 52%, #10b981 100%); color: #0f172a; border-color: #ffffff; box-shadow: 0 0 30px rgba(251, 191, 36, 0.85); }
+    .v-super .tile-inner { background: linear-gradient(135deg, #fde047 0%, #34d399 50%, #38bdf8 100%); color: #0f172a; border-color: #ffffff; box-shadow: 0 0 34px rgba(56, 189, 248, 0.85); }
+
+    .combo-banner {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%) scale(0.85);
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.96), rgba(16, 185, 129, 0.96));
+      color: #08121f;
+      font-size: 13px;
+      font-weight: 900;
+      padding: 5px 14px;
+      border-radius: 999px;
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55);
+      pointer-events: none;
+      opacity: 0;
+      z-index: 30;
+      transition: opacity 0.16s ease, transform 0.2s cubic-bezier(0.22, 1.4, 0.36, 1);
+      white-space: nowrap;
+    }
+    .combo-banner.show {
+      opacity: 1;
+      transform: translateX(-50%) scale(1);
+    }
+
+    .bottom-bar {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 13px;
+      padding: 7px 11px;
+      font-size: 12px;
+    }
+    .tip-text {
+      color: #cbd5e1;
+      line-height: 1.35;
+    }
+    .tip-text strong { color: #fbbf24; }
+    .max-tile-pill {
+      background: rgba(245, 158, 11, 0.15);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #fde68a;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    @media (max-width: 480px) {
+      .app { padding: 6px 6px 8px; gap: 6px; }
+      .mode-btn { padding: 4px 9px; font-size: 11px; }
+      .undo-btn { padding: 5px 10px; font-size: 11px; }
+      .bottom-bar { font-size: 11px; padding: 6px 9px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="top-bar">
+      <div class="mode-switch" role="tablist">
+        <button type="button" class="mode-btn active" data-size="4" id="btn-4x4"></button>
+        <button type="button" class="mode-btn" data-size="5" id="btn-5x5"></button>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="undo-btn" id="btn-undo"></button>
+      </div>
+    </div>
+
+    <div class="board-stage" id="board-stage">
+      <div class="combo-banner" id="combo-banner"></div>
+      <div class="board-shell" id="board-shell">
+        <div class="bg-grid" id="bg-grid"></div>
+        <div class="tile-layer" id="tile-layer"></div>
+      </div>
+    </div>
+
+    <div class="bottom-bar">
+      <div class="tip-text" id="tip-text"></div>
+      <div class="max-tile-pill" id="max-tile-pill">MAX 2</div>
+    </div>
+  </div>
+
+  <script src="./glint-sdk.js"></script>
+  <script>
+    (function () {
+      const SLUG = 'amber-merge';
+      const MAX_UNDOS = 3;
+
+      const boardStage = document.getElementById('board-stage');
+      const boardShell = document.getElementById('board-shell');
+      const bgGridEl = document.getElementById('bg-grid');
+      const tileLayerEl = document.getElementById('tile-layer');
+      const comboBanner = document.getElementById('combo-banner');
+      const btn4 = document.getElementById('btn-4x4');
+      const btn5 = document.getElementById('btn-5x5');
+      const btnUndo = document.getElementById('btn-undo');
+      const tipText = document.getElementById('tip-text');
+      const maxTilePill = document.getElementById('max-tile-pill');
+
+      let savedRoot = GlintSDK.loadState(SLUG, null);
+      if (!savedRoot || typeof savedRoot !== 'object') {
+        savedRoot = { size: 4, boards: {} };
+      }
+      if (!savedRoot.boards || typeof savedRoot.boards !== 'object') {
+        savedRoot.boards = {};
+      }
+
+      let size = savedRoot.size === 5 ? 5 : 4;
+      let grid = []; // size x size: null or { id, value, r, c, isNew, isMerged }
+      let nextTileId = 1;
+      let score = 0;
+      let undoLeft = MAX_UNDOS;
+      let history = [];
+      let won = false;
+      let keepPlaying = false;
+      let over = false;
+      let lastOverlay = null;
+      let comboTimer = null;
+      let flashTimer = null;
+
+      // Layout metrics
+      let boardPx = 320;
+      let gapPx = 8;
+      let cellPx = 70;
+
+      // DOM cache: tileId -> element
+      const tileEls = new Map();
+
+      function createEmptyGrid(n) {
+        return Array.from({ length: n }, () => new Array(n).fill(null));
+      }
+
+      function serializeGrid(g) {
+        return g.map((row) => row.map((cell) => (cell ? cell.value : 0)));
+      }
+
+      function hydrateGrid(values) {
+        const g = createEmptyGrid(size);
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            const v = values[r] && values[r][c] ? Number(values[r][c]) : 0;
+            if (v > 0) {
+              g[r][c] = { id: nextTileId++, value: v, r, c, isNew: false, isMerged: false };
+            }
+          }
+        }
+        return g;
+      }
+
+      function persistState() {
+        savedRoot.size = size;
+        savedRoot.boards[String(size)] = {
+          values: serializeGrid(grid),
+          score,
+          undoLeft,
+          won,
+          keepPlaying,
+          over,
+          history: history.slice(-MAX_UNDOS),
+        };
+        GlintSDK.saveState(SLUG, savedRoot);
+      }
+
+      function randomEmptyCell() {
+        const empty = [];
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            if (!grid[r][c]) empty.push({ r, c });
+          }
+        }
+        if (!empty.length) return null;
+        return empty[Math.floor(Math.random() * empty.length)];
+      }
+
+      function spawnTile() {
+        const spot = randomEmptyCell();
+        if (!spot) return false;
+        const val = Math.random() < 0.9 ? 2 : 4;
+        grid[spot.r][spot.c] = { id: nextTileId++, value: val, r: spot.r, c: spot.c, isNew: true, isMerged: false };
+        return true;
+      }
+
+      function maxTileValue() {
+        let m = 2;
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            if (grid[r][c] && grid[r][c].value > m) m = grid[r][c].value;
+          }
+        }
+        return m;
+      }
+
+      function hasMovesAvailable() {
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            const cur = grid[r][c];
+            if (!cur) return true;
+            if (r + 1 < size && grid[r + 1][c] && grid[r + 1][c].value === cur.value) return true;
+            if (c + 1 < size && grid[r][c + 1] && grid[r][c + 1].value === cur.value) return true;
+          }
+        }
+        return false;
+      }
+
+      function buildBackground() {
+        bgGridEl.innerHTML = '';
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            const cell = document.createElement('div');
+            cell.className = 'bg-cell';
+            cell.style.width = cellPx + 'px';
+            cell.style.height = cellPx + 'px';
+            cell.style.left = (gapPx + c * (cellPx + gapPx)) + 'px';
+            cell.style.top = (gapPx + r * (cellPx + gapPx)) + 'px';
+            bgGridEl.appendChild(cell);
+          }
+        }
+      }
+
+      function resizeBoard() {
+        const rect = boardStage.getBoundingClientRect();
+        boardPx = Math.floor(Math.min(rect.width - 8, rect.height - 8, 460));
+        boardPx = Math.max(250, boardPx);
+        gapPx = size === 5 ? Math.max(6, Math.round(boardPx * 0.02)) : Math.max(8, Math.round(boardPx * 0.026));
+        cellPx = (boardPx - gapPx * (size + 1)) / size;
+        boardShell.style.width = boardPx + 'px';
+        boardShell.style.height = boardPx + 'px';
+        buildBackground();
+        renderTiles(true);
+      }
+
+      function tileClassForValue(val) {
+        if (val <= 2048) return 'v-' + val;
+        return 'v-super';
+      }
+
+      function fontSizeForTile(val) {
+        const digits = String(val).length;
+        const base = cellPx * (digits <= 2 ? 0.44 : digits === 3 ? 0.37 : digits === 4 ? 0.30 : 0.25);
+        return Math.max(12, Math.round(base));
+      }
+
+      function renderTiles(instant = false) {
+        const activeIds = new Set();
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            const t = grid[r][c];
+            if (!t) continue;
+            activeIds.add(t.id);
+            let el = tileEls.get(t.id);
+            const x = gapPx + c * (cellPx + gapPx);
+            const y = gapPx + r * (cellPx + gapPx);
+            if (!el) {
+              el = document.createElement('div');
+              const inner = document.createElement('div');
+              inner.className = 'tile-inner';
+              el.appendChild(inner);
+              tileLayerEl.appendChild(el);
+              tileEls.set(t.id, el);
+            }
+            el.className = 'tile ' + tileClassForValue(t.value) + (t.isNew ? ' spawn' : '') + (t.isMerged ? ' merged' : '');
+            el.style.width = cellPx + 'px';
+            el.style.height = cellPx + 'px';
+            el.style.fontSize = fontSizeForTile(t.value) + 'px';
+            if (instant) el.style.transition = 'none';
+            el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+            if (instant) {
+              void el.offsetWidth;
+              el.style.transition = '';
+            }
+            el.firstChild.textContent = String(t.value);
+          }
+        }
+        for (const [id, el] of tileEls.entries()) {
+          if (!activeIds.has(id)) {
+            el.remove();
+            tileEls.delete(id);
+          }
+        }
+      }
+
+      function triggerComboFlash(mergeCount, bonus) {
+        boardShell.classList.remove('combo-flash');
+        void boardShell.offsetWidth;
+        boardShell.classList.add('combo-flash');
+        clearTimeout(flashTimer);
+        flashTimer = setTimeout(() => boardShell.classList.remove('combo-flash'), 420);
+
+        comboBanner.textContent = GlintSDK.t(
+          `✨ ${mergeCount}× 连锁合数！奖励 +${bonus}`,
+          `✨ ${mergeCount}× MULTI-MERGE! +${bonus}`
+        );
+        comboBanner.classList.add('show');
+        clearTimeout(comboTimer);
+        comboTimer = setTimeout(() => comboBanner.classList.remove('show'), 1100);
+      }
+
+      // Direction: 0 Up, 1 Right, 2 Down, 3 Left
+      function move(dir) {
+        if (over || (won && !keepPlaying) || GlintSDK.isPaused()) return;
+        const vecs = [
+          { dr: -1, dc: 0 },
+          { dr: 0, dc: 1 },
+          { dr: 1, dc: 0 },
+          { dr: 0, dc: -1 },
+        ];
+        const v = vecs[dir];
+        const rows = [];
+        const cols = [];
+        for (let i = 0; i < size; i++) { rows.push(i); cols.push(i); }
+        if (v.dr === 1) rows.reverse();
+        if (v.dc === 1) cols.reverse();
+
+        // Snapshot before move for Undo
+        const snap = {
+          values: serializeGrid(grid),
+          score,
+          won,
+          keepPlaying,
+        };
+
+        // Reset merge flags
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            if (grid[r][c]) {
+              grid[r][c].isNew = false;
+              grid[r][c].isMerged = false;
+            }
+          }
+        }
+
+        let moved = false;
+        let mergeCount = 0;
+        let rawGain = 0;
+        let reached2048 = false;
+
+        for (const r of rows) {
+          for (const c of cols) {
+            const tile = grid[r][c];
+            if (!tile) continue;
+
+            let cr = r, cc = c;
+            while (true) {
+              const nr = cr + v.dr;
+              const nc = cc + v.dc;
+              if (nr < 0 || nr >= size || nc < 0 || nc >= size) break;
+              if (!grid[nr][nc]) {
+                cr = nr;
+                cc = nc;
+              } else {
+                break;
+              }
+            }
+
+            const tr = cr + v.dr;
+            const tc = cc + v.dc;
+            const target = (tr >= 0 && tr < size && tc >= 0 && tc < size) ? grid[tr][tc] : null;
+
+            if (target && target.value === tile.value && !target.isMerged) {
+              // Merge into target position
+              grid[r][c] = null;
+              const mergedVal = tile.value * 2;
+              grid[tr][tc] = {
+                id: tile.id, // Reuse sliding tile id for smooth slide into merge!
+                value: mergedVal,
+                r: tr,
+                c: tc,
+                isNew: false,
+                isMerged: true,
+              };
+              moved = true;
+              mergeCount++;
+              rawGain += mergedVal;
+              if (mergedVal === 2048 && !won) reached2048 = true;
+            } else if (cr !== r || cc !== c) {
+              grid[r][c] = null;
+              tile.r = cr;
+              tile.c = cc;
+              grid[cr][cc] = tile;
+              moved = true;
+            }
+          }
+        }
+
+        if (!moved) return;
+
+        history.push(snap);
+        if (history.length > 20) history.shift();
+
+        let bonus = 0;
+        if (mergeCount >= 2) {
+          bonus = Math.round(rawGain * 0.15 * (mergeCount - 1));
+          triggerComboFlash(mergeCount, bonus);
+          GlintSDK.sfx.powerup();
+        } else if (mergeCount === 1) {
+          GlintSDK.sfx.merge();
+        } else {
+          GlintSDK.sfx.move();
+        }
+
+        score += rawGain + bonus;
+        GlintSDK.setScore(score);
+
+        spawnTile();
+
+        if (reached2048) {
+          won = true;
+          GlintSDK.sfx.win();
+          GlintSDK.happyTime();
+          persistState();
+          renderTiles(false);
+          updateUI();
+          setTimeout(() => {
+            if (!won || keepPlaying) return;
+            showManagedOverlay({
+              badgeZh: `${size}×${size} · 达成 2048`,
+              badgeEn: `${size}×${size} · 2048 REACHED`,
+              titleZh: '琥珀圣冠铸成！',
+              titleEn: 'You Reached 2048!',
+              descZh: `当前得分 ${score}，你还可以继续合并冲击 4096 甚至更高纪录！`,
+              descEn: `Score: ${score}. Keep merging to push for 4096 and beyond!`,
+              score,
+              best: GlintSDK.getHighScore(SLUG),
+              btnZh: '继续挑战更高分',
+              btnEn: 'Keep Playing',
+              onAction: () => {
+                keepPlaying = true;
+                lastOverlay = null;
+                persistState();
+                updateUI();
+              },
+            });
+          }, 260);
+          return;
+        }
+
+        if (!hasMovesAvailable()) {
+          over = true;
+          GlintSDK.sfx.fail();
+          GlintSDK.gameplayStop();
+          const res = GlintSDK.setScore(score);
+          persistState();
+          renderTiles(false);
+          updateUI();
+          setTimeout(() => {
+            if (!over) return;
+            showManagedOverlay({
+              badgeZh: `${size}×${size} · 棋盘已满`,
+              badgeEn: `${size}×${size} · NO MOVES`,
+              titleZh: '本局合数结束',
+              titleEn: 'Game Over',
+              descZh: undoLeft > 0
+                ? `最高合出 ${maxTileValue()}，得分 ${score}。也可以关闭后使用剩余撤销令牌挽回！`
+                : `最高合出 ${maxTileValue()}，本局得分 ${score}。再来一局刷新纪录！`,
+              descEn: `Highest tile: ${maxTileValue()} · Final score: ${score}. Try again to beat your best!`,
+              score,
+              best: res.best,
+              btnZh: '再来一局',
+              btnEn: 'New Game',
+              onAction: () => startFreshBoard(),
+            });
+          }, 320);
+          return;
+        }
+
+        persistState();
+        renderTiles(false);
+        updateUI();
+      }
+
+      function useUndo() {
+        if (undoLeft <= 0 || history.length === 0 || GlintSDK.isPaused()) return;
+        GlintSDK.sfx.tap();
+        const prev = history.pop();
+        undoLeft--;
+        grid = hydrateGrid(prev.values);
+        score = prev.score;
+        won = prev.won;
+        keepPlaying = prev.keepPlaying;
+        over = false;
+        lastOverlay = null;
+        GlintSDK.hideOverlay();
+        GlintSDK.setScore(score);
+        persistState();
+        renderTiles(true);
+        updateUI();
+      }
+
+      function startFreshBoard() {
+        grid = createEmptyGrid(size);
+        tileEls.forEach((el) => el.remove());
+        tileEls.clear();
+        score = 0;
+        undoLeft = MAX_UNDOS;
+        history = [];
+        won = false;
+        keepPlaying = false;
+        over = false;
+        lastOverlay = null;
+        GlintSDK.hideOverlay();
+        spawnTile();
+        spawnTile();
+        GlintSDK.setScore(0);
+        persistState();
+        resizeBoard();
+        updateUI();
+        GlintSDK.gameplayStart();
+      }
+
+      function loadBoardForSize(newSize) {
+        size = newSize;
+        tileEls.forEach((el) => el.remove());
+        tileEls.clear();
+        lastOverlay = null;
+        GlintSDK.hideOverlay();
+
+        const b = savedRoot.boards[String(size)];
+        if (b && Array.isArray(b.values) && b.values.length === size && !b.over) {
+          grid = hydrateGrid(b.values);
+          score = Number(b.score) || 0;
+          undoLeft = typeof b.undoLeft === 'number' ? Math.max(0, Math.min(MAX_UNDOS, b.undoLeft)) : MAX_UNDOS;
+          won = !!b.won;
+          keepPlaying = !!b.keepPlaying;
+          over = !!b.over;
+          history = Array.isArray(b.history) ? b.history.slice(-MAX_UNDOS) : [];
+          // Guard empty saved board
+          if (!grid.some((row) => row.some(Boolean))) {
+            spawnTile();
+            spawnTile();
+          }
+          GlintSDK.setScore(score);
+          savedRoot.size = size;
+          GlintSDK.saveState(SLUG, savedRoot);
+          resizeBoard();
+          updateUI();
+          GlintSDK.gameplayStart();
+        } else {
+          startFreshBoard();
+        }
+      }
+
+      function showManagedOverlay(cfg) {
+        lastOverlay = cfg;
+        GlintSDK.showOverlay(cfg);
+      }
+
+      function updateUI() {
+        btn4.textContent = GlintSDK.t('4×4 经典', '4×4 Classic');
+        btn5.textContent = GlintSDK.t('5×5 宏大', '5×5 Grand');
+        btn4.classList.toggle('active', size === 4);
+        btn5.classList.toggle('active', size === 5);
+
+        btnUndo.textContent = GlintSDK.t(`↶ 撤销 (${undoLeft})`, `↶ Undo (${undoLeft})`);
+        btnUndo.disabled = undoLeft <= 0 || history.length === 0;
+
+        tipText.innerHTML = GlintSDK.t(
+          '方向键 / WASD 或<strong>滑动棋盘</strong>合并同数，单步多合触发<strong>连击加分</strong>！',
+          'Arrows / WASD or <strong>swipe board</strong> to merge — simultaneous merges trigger <strong>Combo Bonus</strong>!'
+        );
+        maxTilePill.textContent = GlintSDK.t(`最大 ${maxTileValue()}`, `MAX ${maxTileValue()}`);
+      }
+
+      // Keyboard controls
+      window.addEventListener('keydown', (ev) => {
+        if (GlintSDK.isPaused()) return;
+        const k = ev.key;
+        if (k === 'ArrowUp' || k === 'w' || k === 'W') { ev.preventDefault(); move(0); }
+        else if (k === 'ArrowRight' || k === 'd' || k === 'D') { ev.preventDefault(); move(1); }
+        else if (k === 'ArrowDown' || k === 's' || k === 'S') { ev.preventDefault(); move(2); }
+        else if (k === 'ArrowLeft' || k === 'a' || k === 'A') { ev.preventDefault(); move(3); }
+        else if (k === 'z' || k === 'Z' || k === 'u' || k === 'U') { ev.preventDefault(); useUndo(); }
+      });
+
+      // Unified touch + mouse swipe gesture on board-shell
+      let dragStart = null;
+      boardShell.addEventListener('pointerdown', (ev) => {
+        ev.preventDefault();
+        dragStart = { x: ev.clientX, y: ev.clientY };
+      });
+      boardShell.addEventListener('pointerup', (ev) => {
+        if (!dragStart) return;
+        const dx = ev.clientX - dragStart.x;
+        const dy = ev.clientY - dragStart.y;
+        dragStart = null;
+        if (Math.hypot(dx, dy) < 22) return;
+        if (Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 1 : 3);
+        else move(dy > 0 ? 2 : 0);
+      });
+      boardShell.addEventListener('pointercancel', () => { dragStart = null; });
+
+      btn4.addEventListener('click', () => {
+        if (size === 4) return;
+        GlintSDK.sfx.tap();
+        loadBoardForSize(4);
+      });
+      btn5.addEventListener('click', () => {
+        if (size === 5) return;
+        GlintSDK.sfx.tap();
+        loadBoardForSize(5);
+      });
+      btnUndo.addEventListener('click', useUndo);
+
+      window.addEventListener('resize', resizeBoard);
+
+      GlintSDK.mountHUD({
+        slug: SLUG,
+        titleZh: '琥珀合数',
+        titleEn: 'Amber Merge',
+        onPause(paused) {
+          if (paused) GlintSDK.gameplayStop();
+          else if (!over) GlintSDK.gameplayStart();
+        },
+        onRestart() {
+          startFreshBoard();
+        },
+        onLang() {
+          updateUI();
+          if (lastOverlay && document.getElementById('glint-overlay').classList.contains('show') && !GlintSDK.isPaused()) {
+            GlintSDK.showOverlay(lastOverlay);
+          }
+        },
+      });
+
+      loadBoardForSize(size);
+    })();
+  </script>
+</body>
+</html>

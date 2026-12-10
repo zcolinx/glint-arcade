@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://6688.lat/sitemap.xml
+Sitemap: https://6688.lat/sitemap-index.xml

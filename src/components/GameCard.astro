@@ -1,0 +1,47 @@
+---
+import type { GameEntry } from '../data/games';
+import { getCategory } from '../data/categories';
+
+interface Props {
+  game: GameEntry;
+}
+
+const { game } = Astro.props;
+const cat = getCategory(game.category);
+---
+
+<a
+  href={`/play/${game.slug}/`}
+  class="game-card"
+  data-game-card
+  data-search={`${game.titleZh} ${game.titleEn} ${game.taglineZh} ${game.taglineEn} ${cat?.nameZh ?? ''} ${cat?.nameEn ?? ''}`.toLowerCase()}
+>
+  <img
+    src={`/thumbs/${game.slug}.svg`}
+    alt={`${game.titleZh} (${game.titleEn})`}
+    width="400"
+    height="225"
+    loading="lazy"
+    class="game-card-thumb"
+  />
+  <div class="game-card-body">
+    <div class="game-card-meta">
+      <span class="tag">
+        <span class="lang-zh">{cat?.icon} {cat?.nameZh}</span>
+        <span class="lang-en">{cat?.icon} {cat?.nameEn}</span>
+      </span>
+      <span>
+        <span class="lang-zh">{game.difficultyZh}</span>
+        <span class="lang-en">{game.difficultyEn}</span>
+      </span>
+    </div>
+    <h3>
+      <span class="lang-zh">{game.titleZh}</span>
+      <span class="lang-en">{game.titleEn}</span>
+    </h3>
+    <p>
+      <span class="lang-zh">{game.taglineZh}</span>
+      <span class="lang-en">{game.taglineEn}</span>
+    </p>
+  </div>
+</a>

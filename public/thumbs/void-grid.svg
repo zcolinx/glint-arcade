@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 225">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#0b1220"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="42%" r="55%">
+      <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="400" height="225" fill="url(#bg)"/>
+  <rect width="400" height="225" fill="url(#glow)"/>
+  
+      <rect x="115" y="48" width="44" height="44" rx="9" fill="#38bdf8"/>
+      <rect x="169" y="48" width="44" height="44" rx="9" fill="#8b5cf6"/>
+      <rect x="223" y="48" width="44" height="44" rx="9" fill="#1e293b" stroke="#64748b" stroke-width="2"/>
+      <rect x="115" y="102" width="44" height="44" rx="9" fill="#1e293b" stroke="#64748b" stroke-width="2"/>
+      <circle cx="191" cy="124" r="22" fill="#020617" stroke="#c084fc" stroke-width="4"/>
+      <circle cx="191" cy="124" r="10" fill="#a855f7"/>
+      <rect x="223" y="102" width="44" height="44" rx="9" fill="#f59e0b"/>
+    
+  <rect x="0" y="172" width="400" height="53" fill="#070c18" fill-opacity="0.86"/>
+  <text x="20" y="198" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="18" font-weight="800">虚空消方</text>
+  <text x="20" y="216" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="12" font-weight="700" letter-spacing="1.2">VOID GRID</text>
+  <circle cx="372" cy="198" r="14" fill="#8b5cf6"/>
+  <polygon points="368,191 380,198 368,205" fill="#0b1220"/>
+</svg>

@@ -1,0 +1,60 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import GameCard from '../../components/GameCard.astro';
+import { CATEGORIES, getCategory } from '../../data/categories';
+import { getGamesByCategory } from '../../data/games';
+
+export function getStaticPaths() {
+  return CATEGORIES.map((c) => ({
+    params: { category: c.slug },
+  }));
+}
+
+const { category } = Astro.params;
+const cat = getCategory(category!);
+if (!cat) throw new Error(`Unknown category: ${category}`);
+const games = getGamesByCategory(cat.slug);
+---
+
+<BaseLayout
+  title={`${cat.nameZh} (${cat.nameEn}) — Glint Arcade 微光游乐场`}
+  description={`${cat.descZh} 在微光游乐场免费畅玩 ${games.length} 款精选 ${cat.nameZh} HTML5 小游戏。`}
+  canonicalPath={`/category/${cat.slug}/`}
+  activeNav="category"
+>
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <a href="/"><span class="lang-zh">首页</span><span class="lang-en">Home</span></a>
+    <span>/</span>
+    <span><span class="lang-zh">{cat.nameZh}</span><span class="lang-en">{cat.nameEn}</span></span>
+  </nav>
+
+  <section class="hero">
+    <div class="hero-badge">
+      {cat.icon} <span class="lang-zh">游戏分类 · 共 {games.length} 款</span>
+      <span class="lang-en">Category · {games.length} Games</span>
+    </div>
+    <h1>
+      <span class="lang-zh">{cat.nameZh}小游戏</span>
+      <span class="lang-en">{cat.nameEn} Games</span>
+    </h1>
+    <p>
+      <span class="lang-zh">{cat.descZh}</span>
+      <span class="lang-en">{cat.descEn}</span>
+    </p>
+  </section>
+
+  <nav class="cat-pills" aria-label="All Categories">
+    <a href="/" class="cat-pill">
+      🎮 <span class="lang-zh">全部</span><span class="lang-en">All</span>
+    </a>
+    {CATEGORIES.map((c) => (
+      <a href={`/category/${c.slug}/`} class={`cat-pill ${c.slug === cat.slug ? 'active' : ''}`}>
+        {c.icon} <span class="lang-zh">{c.nameZh}</span><span class="lang-en">{c.nameEn}</span>
+      </a>
+    ))}
+  </nav>
+
+  <div class="game-grid">
+    {games.map((game) => <GameCard game={game} />)}
+  </div>
+</BaseLayout>

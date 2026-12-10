@@ -1,0 +1,201 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import GameCard from '../../components/GameCard.astro';
+import { GAMES, getGame } from '../../data/games';
+import { getCategory } from '../../data/categories';
+
+export function getStaticPaths() {
+  return GAMES.map((g) => ({
+    params: { slug: g.slug },
+  }));
+}
+
+const { slug } = Astro.params;
+const game = getGame(slug!);
+if (!game) throw new Error(`Unknown game: ${slug}`);
+
+const cat = getCategory(game.category)!;
+const related = GAMES.filter((g) => g.slug !== game.slug && g.category === game.category)
+  .concat(GAMES.filter((g) => g.slug !== game.slug && g.category !== game.category))
+  .slice(0, 4);
+
+const videoGameSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'VideoGame',
+  name: `${game.titleZh} (${game.titleEn})`,
+  alternateName: game.titleEn,
+  description: game.introZh,
+  genre: [cat.nameZh, cat.nameEn],
+  url: `https://6688.lat/play/${game.slug}/`,
+  image: `https://6688.lat/thumbs/${game.slug}.svg`,
+  applicationCategory: 'Game',
+  operatingSystem: 'Web Browser, iOS, Android, Windows, macOS',
+  playMode: 'SinglePlayer',
+  inLanguage: ['zh-CN', 'en'],
+  author: {
+    '@type': 'Person',
+    name: 'Zhixing Chen (Glint Arcade)',
+  },
+  offers: {
+    '@type': 'Offer',
+    price: '0',
+    priceCurrency: 'USD',
+    availability: 'https://schema.org/InStock',
+  },
+};
+---
+
+<BaseLayout
+  title={`${game.titleZh} (${game.titleEn}) 在线免费玩`}
+  description={`${game.taglineZh} — ${game.introZh.slice(0, 120)}`}
+  canonicalPath={`/play/${game.slug}/`}
+  ogImage={`/thumbs/${game.slug}.svg`}
+  ogType="article"
+  jsonLd={videoGameSchema}
+>
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <a href="/"><span class="lang-zh">首页</span><span class="lang-en">Home</span></a>
+    <span>/</span>
+    <a href={`/category/${cat.slug}/`}>
+      <span class="lang-zh">{cat.nameZh}</span><span class="lang-en">{cat.nameEn}</span>
+    </a>
+    <span>/</span>
+    <span><span class="lang-zh">{game.titleZh}</span><span class="lang-en">{game.titleEn}</span></span>
+  </nav>
+
+  <div class="play-layout">
+    <section class="player-shell" aria-label="Game Viewport">
+      <div class="player-frame-wrap" id="game-wrap">
+        <iframe
+          id="game-iframe"
+          data-glint-game={game.slug}
+          src={`/games/${game.slug}/index.html`}
+          title={`${game.titleZh} - ${game.titleEn}`}
+          allow="fullscreen; autoplay"
+          loading="eager"
+        ></iframe>
+      </div>
+      <div class="player-bar">
+        <div>
+          <strong style="font-size:1.1rem;">
+            <span class="lang-zh">{game.titleZh}</span>
+            <span class="lang-en">{game.titleEn}</span>
+          </strong>
+          <span class="tag" style="margin-left:8px;">
+            <span class="lang-zh">{cat.icon} {cat.nameZh}</span>
+            <span class="lang-en">{cat.icon} {cat.nameEn}</span>
+          </span>
+        </div>
+        <div class="player-actions">
+          <button type="button" id="btn-fullscreen" class="btn-primary">
+            ⛶ <span class="lang-zh">全屏畅玩</span><span class="lang-en">Fullscreen</span>
+          </button>
+          <a href={`/games/${game.slug}/index.html`} target="_blank" rel="noopener" class="btn-secondary">
+            ↗ <span class="lang-zh">新窗口打开</span><span class="lang-en">Open Direct</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Reserved ad layout container (inactive: no ad scripts or ad units loaded) -->
+    <div class="ad-slot-reserve" data-slot="below-player" aria-hidden="true"></div>
+
+    <article class="content-card">
+      <h1>
+        <span class="lang-zh">{game.titleZh} — 游戏介绍与高分攻略</span>
+        <span class="lang-en">{game.titleEn} — Overview, Controls &amp; Strategy Guide</span>
+      </h1>
+
+      <div class="info-grid">
+        <div class="info-box">
+          <strong><span class="lang-zh">游戏类型</span><span class="lang-en">Category</span></strong>
+          <span><span class="lang-zh">{cat.nameZh}</span><span class="lang-en">{cat.nameEn}</span></span>
+        </div>
+        <div class="info-box">
+          <strong><span class="lang-zh">玩法定位</span><span class="lang-en">Style</span></strong>
+          <span><span class="lang-zh">{game.difficultyZh}</span><span class="lang-en">{game.difficultyEn}</span></span>
+        </div>
+        <div class="info-box">
+          <strong><span class="lang-zh">支持设备</span><span class="lang-en">Platforms</span></strong>
+          <span><span class="lang-zh">手机触屏 / 平板 / 桌面浏览器</span><span class="lang-en">Mobile Touch / Tablet / Desktop</span></span>
+        </div>
+        <div class="info-box">
+          <strong><span class="lang-zh">开源许可</span><span class="lang-en">Open Source License</span></strong>
+          <span>{game.upstream.license} · <a href={`/games/${game.slug}/LICENSE-ORIGINAL.txt`} target="_blank" rel="noopener">LICENSE</a></span>
+        </div>
+      </div>
+
+      <h2><span class="lang-zh">一、游戏简介</span><span class="lang-en">1. Overview</span></h2>
+      <p class="lang-zh">{game.introZh}</p>
+      <p class="lang-en">{game.introEn}</p>
+
+      <h2><span class="lang-zh">二、核心玩法与规则</span><span class="lang-en">2. Gameplay &amp; Rules</span></h2>
+      <ul class="lang-zh">
+        {game.gameplayZh.map((item) => <li>{item}</li>)}
+      </ul>
+      <ul class="lang-en">
+        {game.gameplayEn.map((item) => <li>{item}</li>)}
+      </ul>
+
+      <h2><span class="lang-zh">三、电脑与手机操作说明</span><span class="lang-en">3. Desktop &amp; Mobile Controls</span></h2>
+      <p class="lang-zh">{game.controlsZh}</p>
+      <p class="lang-en">{game.controlsEn}</p>
+
+      <h2><span class="lang-zh">四、高分攻略与实战技巧</span><span class="lang-en">4. Pro Tips &amp; Strategy</span></h2>
+      <ol class="lang-zh">
+        {game.tipsZh.map((tip) => <li>{tip}</li>)}
+      </ol>
+      <ol class="lang-en">
+        {game.tipsEn.map((tip) => <li>{tip}</li>)}
+      </ol>
+
+      <h2><span class="lang-zh">五、版本更新与开源致谢</span><span class="lang-en">5. Changelog &amp; Open-Source Credit</span></h2>
+      <ul>
+        {game.changelogZh.map((log) => <li>{log}</li>)}
+      </ul>
+      <p style="font-size:0.92rem;color:var(--text-muted);margin-top:12px;">
+        <span class="lang-zh">
+          本作基于 MIT 开源项目 <a href={game.upstream.repoUrl} target="_blank" rel="noopener noreferrer">{game.upstream.repoName}</a>（原作者：{game.upstream.author}）进行深度二次开发与原创视觉/玩法重塑。主要改动：{game.upstream.changesZh} 查看完整 <a href={`/games/${game.slug}/LICENSE-ORIGINAL.txt`} target="_blank" rel="noopener">原始许可证文件</a> 与 <a href="/credits/">全站开源致谢页</a>。
+        </span>
+        <span class="lang-en">
+          Remastered from MIT open-source project <a href={game.upstream.repoUrl} target="_blank" rel="noopener noreferrer">{game.upstream.repoName}</a> (author: {game.upstream.author}). Key modifications: {game.upstream.changesEn} View the preserved <a href={`/games/${game.slug}/LICENSE-ORIGINAL.txt`} target="_blank" rel="noopener">original LICENSE</a> and our <a href="/credits/">Open Source Credits</a> page.
+        </span>
+      </p>
+    </article>
+
+    <section>
+      <div class="section-head">
+        <h2><span class="lang-zh">更多推荐游戏</span><span class="lang-en">More Games You May Enjoy</span></h2>
+        <a href="/"><span class="lang-zh">返回全部列表 →</span><span class="lang-en">All games →</span></a>
+      </div>
+      <div class="game-grid">
+        {related.map((item) => <GameCard game={item} />)}
+      </div>
+    </section>
+  </div>
+
+  <script is:inline>
+    (function () {
+      const btn = document.getElementById('btn-fullscreen');
+      const wrap = document.getElementById('game-wrap');
+      const frame = document.getElementById('game-iframe');
+      if (btn && wrap) {
+        btn.addEventListener('click', () => {
+          if (document.fullscreenElement) {
+            document.exitFullscreen?.();
+          } else {
+            wrap.requestFullscreen?.();
+          }
+        });
+      }
+      if (frame) {
+        frame.addEventListener('load', () => {
+          const curLang = document.documentElement.dataset.lang || 'zh';
+          try {
+            frame.contentWindow?.postMessage({ type: 'glint-set-lang', lang: curLang }, '*');
+          } catch (_) {}
+        });
+      }
+    })();
+  </script>
+</BaseLayout>

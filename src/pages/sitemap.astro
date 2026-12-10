@@ -1,0 +1,57 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { CATEGORIES } from '../data/categories';
+import { GAMES } from '../data/games';
+import { BLOG_POSTS } from '../data/blog';
+---
+
+<BaseLayout
+  title="站点地图 (Sitemap)"
+  description="微光游乐场（Glint Arcade, 6688.lat）完整网页导航与站点地图，快速直达全部 20 款在线游戏、7 大分类、8 篇原创文章与合规页面。"
+  canonicalPath="/sitemap/"
+>
+  <article class="content-card">
+    <h1>
+      <span class="lang-zh">站点地图</span>
+      <span class="lang-en">HTML Sitemap</span>
+    </h1>
+    <p class="lang-zh">
+      如需搜索引擎标准 XML 地图，请访问 <a href="/sitemap.xml">/sitemap.xml</a> 或 <a href="/sitemap-index.xml">/sitemap-index.xml</a>。
+    </p>
+    <p class="lang-en">
+      For search engines, see <a href="/sitemap.xml">/sitemap.xml</a> and <a href="/sitemap-index.xml">/sitemap-index.xml</a>.
+    </p>
+
+    <h2><span class="lang-zh">主要栏目与合规页面</span><span class="lang-en">Core &amp; Compliance Pages</span></h2>
+    <ul>
+      <li><a href="/">首页 / Home</a></li>
+      <li><a href="/blog/">攻略与开发日志 / Blog</a></li>
+      <li><a href="/credits/">开源致谢与许可证 / Open Source Credits</a></li>
+      <li><a href="/about/">关于我们 / About Us</a></li>
+      <li><a href="/contact/">联系我们 / Contact Us</a></li>
+      <li><a href="/privacy/">隐私政策 / Privacy Policy</a></li>
+      <li><a href="/terms/">服务条款 / Terms of Service</a></li>
+    </ul>
+
+    <h2><span class="lang-zh">7 大游戏分类</span><span class="lang-en">7 Game Categories</span></h2>
+    <ul>
+      {CATEGORIES.map((c) => (
+        <li><a href={`/category/${c.slug}/`}>{c.icon} {c.nameZh} ({c.nameEn})</a></li>
+      ))}
+    </ul>
+
+    <h2><span class="lang-zh">全部 {GAMES.length} 款在线小游戏</span><span class="lang-en">All {GAMES.length} Online Games</span></h2>
+    <ul>
+      {GAMES.map((g) => (
+        <li><a href={`/play/${g.slug}/`}>{g.titleZh} ({g.titleEn})</a> — {g.taglineZh}</li>
+      ))}
+    </ul>
+
+    <h2><span class="lang-zh">全部 {BLOG_POSTS.length} 篇原创攻略与开发日志</span><span class="lang-en">All {BLOG_POSTS.length} Original Articles</span></h2>
+    <ul>
+      {BLOG_POSTS.map((p) => (
+        <li><a href={`/blog/${p.slug}/`}>{p.titleZh}</a> ({p.date})</li>
+      ))}
+    </ul>
+  </article>
+</BaseLayout>

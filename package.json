@@ -1,0 +1,16 @@
+{
+  "name": "glint-arcade",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "node scripts/sync-shared-sdk.mjs && astro build && node scripts/postbuild-sitemap.mjs",
+    "preview": "astro preview",
+    "export:zips": "node scripts/sync-shared-sdk.mjs && node scripts/export-zips.mjs"
+  },
+  "dependencies": {
+    "@astrojs/sitemap": "^3.2.1",
+    "astro": "^5.1.0"
+  }
+}

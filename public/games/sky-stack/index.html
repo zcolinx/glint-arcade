@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>云巅叠塔 · Sky Stack</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%; height: 100dvh; overflow: hidden;
+      background: #070d1c;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      user-select: none; touch-action: none;
+    }
+    #app {
+      position: fixed; inset: 48px 0 0 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 6px 8px 8px; gap: 6px;
+    }
+    .top-bar {
+      width: min(440px, 100%);
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      flex-shrink: 0;
+    }
+    .pill {
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      border-radius: 10px; padding: 4px 10px;
+      font-size: 12px; color: #cbd5e1;
+      display: inline-flex; align-items: center; gap: 5px;
+      white-space: nowrap;
+    }
+    .pill strong { color: #38bdf8; font-variant-numeric: tabular-nums; }
+    .hearts { color: #fb7185; font-size: 14px; letter-spacing: 2px; }
+    .hearts .lost { opacity: 0.25; }
+    .pill.wind { border-color: rgba(56, 189, 248, 0.45); background: rgba(12, 74, 110, 0.42); }
+    .pill.wind strong { color: #7dd3fc; }
+    .pill.combo { border-color: rgba(251, 191, 36, 0.45); }
+    .pill.combo strong { color: #fbbf24; }
+    .stage-wrap {
+      position: relative;
+      flex: 1 1 auto; min-height: 0; width: 100%; max-width: 440px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #gameCanvas {
+      display: block; border-radius: 16px;
+      border: 1.5px solid rgba(148, 163, 184, 0.28);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      background: #0b1630;
+      touch-action: none; cursor: pointer;
+    }
+    .hint-bar {
+      font-size: 11px; color: #94a3b8; text-align: center; flex-shrink: 0;
+    }
+    @media (max-width: 420px) {
+      .pill { padding: 3px 7px; font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="top-bar">
+      <div class="pill"><span id="lblFloor"></span> <strong id="valFloor">0</strong></div>
+      <div class="pill"><span class="hearts" id="valHearts">♥♥♥</span></div>
+      <div class="pill combo" id="comboPill" style="display:none;"><span id="lblCombo"></span> <strong id="valCombo">x1</strong></div>
+      <div class="pill wind" id="windPill" style="display:none;"><span id="lblWind"></span> <strong id="valWind">0</strong></div>
+    </div>
+
+    <div class="stage-wrap" id="stageWrap">
+      <canvas id="gameCanvas"></canvas>
+    </div>
+
+    <div class="hint-bar" id="hintBar"></div>
+  </div>
+
+  <script src="./glint-sdk.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    const SDK = window.GlintSDK;
+    const SLUG = 'sky-stack';
+
+    const W = 400;
+    const H = 620;
+    const BASE_BLOCK_W = 104;
+    const MAX_BLOCK_W = 132;
+    const BLOCK_H = 54;
+    const ROPE_LEN = 112;
+    const GROUND_Y = 568;
+    const PERFECT_TOL = 7.5;
+
+    const BLOCK_PALETTES = [
+      { body: '#1e3a5f', hi: '#38bdf8', win: '#fef08a', glow: '#38bdf8' },
+      { body: '#312e81', hi: '#a78bfa', win: '#fde68a', glow: '#818cf8' },
+      { body: '#134e4a', hi: '#2dd4bf', win: '#fef9c3', glow: '#2dd4bf' },
+      { body: '#4c1d95', hi: '#e879f9', win: '#fde047', glow: '#c084fc' },
+      { body: '#7c2d12', hi: '#fb923c', win: '#fef08a', glow: '#fb923c' }
+    ];
+
+    const SKY_KF = [
+      { f: 0,  top: '#1d4ed8', bot: '#7dd3fc' },
+      { f: 10, top: '#312e81', bot: '#fb923c' },
+      { f: 20, top: '#0f172a', bot: '#0f766e' },
+      { f: 32, top: '#020617', bot: '#1e1b4b' }
+    ];
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const stageWrap = document.getElementById('stageWrap');
+    const lblFloor = document.getElementById('lblFloor');
+    const valFloor = document.getElementById('valFloor');
+    const valHearts = document.getElementById('valHearts');
+    const comboPill = document.getElementById('comboPill');
+    const lblCombo = document.getElementById('lblCombo');
+    const valCombo = document.getElementById('valCombo');
+    const windPill = document.getElementById('windPill');
+    const lblWind = document.getElementById('lblWind');
+    const valWind = document.getElementById('valWind');
+    const hintBar = document.getElementById('hintBar');
+
+    let dpr = 1;
+    let displayScale = 1;
+
+    // Procedural background stars & clouds
+    const stars = Array.from({ length: 80 }, () => ({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      r: 0.6 + Math.random() * 1.5,
+      tw: Math.random() * Math.PI * 2
+    }));
+    const clouds = Array.from({ length: 7 }, (_, i) => ({
+      x: (i * 85) % (W + 80) - 40,
+      y: 90 + i * 68,
+      r: 26 + (i % 3) * 14,
+      spd: 12 + (i % 4) * 5
+    }));
+    const windStreaks = Array.from({ length: 16 }, () => ({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      len: 28 + Math.random() * 44
+    }));
+
+    const state = {
+      started: false,
+      gameOver: false,
+      score: 0,
+      floors: 0,
+      lives: 3,
+      perfectStreak: 0,
+      currentBlockW: BASE_BLOCK_W,
+      cameraY: 0,
+      targetCameraY: 0,
+      tower: [], // { x (center), y (top), w, h, palIdx, perfect, flash }
+      active: null, // { status: 'swing'|'drop'|'tip', x, y, w, h, vx, vy, angle, rot, vrot, pivotX, pivotY, palIdx }
+      fallingDebris: [],
+      particles: [],
+      shockwaves: [],
+      popups: [],
+      swingPhase: 0,
+      wind: 0,
+      targetWind: 0,
+      windTimer: 0,
+      swayTime: 0,
+      shake: 0,
+      time: 0
+    };
+
+    function hexToRgb(hex) {
+      return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+    }
+    function lerpHex(c1, c2, u) {
+      const a = hexToRgb(c1), b = hexToRgb(c2);
+      return `rgb(${Math.round(a[0] + (b[0] - a[0]) * u)},${Math.round(a[1] + (b[1] - a[1]) * u)},${Math.round(a[2] + (b[2] - a[2]) * u)})`;
+    }
+    function sampleSky(floorCount) {
+      for (let i = 0; i < SKY_KF.length - 1; i++) {
+        const a = SKY_KF[i], b = SKY_KF[i + 1];
+        if (floorCount >= a.f && floorCount <= b.f) {
+          const u = (floorCount - a.f) / (b.f - a.f);
+          return { top: lerpHex(a.top, b.top, u), bot: lerpHex(a.bot, b.bot, u) };
+        }
+      }
+      const last = SKY_KF[SKY_KF.length - 1];
+      return { top: last.top, bot: last.bot };
+    }
+
+    function refreshUI() {
+      lblFloor.textContent = SDK.t('楼层', 'Floor');
+      valFloor.textContent = String(state.floors);
+      lblCombo.textContent = SDK.t('完美', 'Perfect');
+      lblWind.textContent = SDK.t('风力', 'Wind');
+
+      let hHtml = '';
+      for (let i = 0; i < 3; i++) {
+        hHtml += i < state.lives ? '♥' : '<span class="lost">♥</span>';
+      }
+      valHearts.innerHTML = hHtml;
+
+      if (state.perfectStreak > 0) {
+        comboPill.style.display = 'inline-flex';
+        valCombo.textContent = 'x' + state.perfectStreak;
+      } else {
+        comboPill.style.display = 'none';
+      }
+
+      if (state.floors >= 10) {
+        windPill.style.display = 'inline-flex';
+        const dir = state.wind > 8 ? '→' : (state.wind < -8 ? '←' : '·');
+        const mag = (Math.abs(state.wind) / 35).toFixed(1);
+        valWind.textContent = `${dir} ${mag}`;
+      } else {
+        windPill.style.display = 'none';
+      }
+
+      hintBar.textContent = SDK.t(
+        '点击屏幕或按空格松钩叠塔 · 连续3次完美落位将加宽建筑!',
+        'Tap anywhere or press Space to drop · 3 Perfect drops in a row widen blocks!'
+      );
+    }
+
+    function addPopup(x, y, text, color) {
+      state.popups.push({
+        x: Math.max(58, Math.min(W - 58, x)),
+        y,
+        text,
+        color,
+        life: 1.0,
+        maxLife: 1.0
+      });
+    }
+
+    function spawnSparks(x, y, color, count) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const v = 50 + Math.random() * 170;
+        state.particles.push({
+          x, y,
+          vx: Math.cos(a) * v,
+          vy: Math.sin(a) * v - 50,
+          r: 2 + Math.random() * 3.2,
+          life: 0.4 + Math.random() * 0.35,
+          maxLife: 0.75,
+          color
+        });
+      }
+    }
+
+    function getTowerSwayOffset() {
+      if (state.floors < 5) return 0;
+      const amp = Math.min(28, (state.floors - 4) * 1.45);
+      return Math.sin(state.swayTime * 1.45) * amp;
+    }
+
+    function spawnNextBlock() {
+      const craneAnchorY = state.targetCameraY + 18;
+      const palIdx = state.floors % BLOCK_PALETTES.length;
+      state.active = {
+        status: 'swing',
+        anchorX: W / 2,
+        anchorY: craneAnchorY,
+        x: W / 2,
+        y: craneAnchorY + ROPE_LEN,
+        w: state.currentBlockW,
+        h: BLOCK_H,
+        vx: 0,
+        vy: 0,
+        angle: 0,
+        rot: 0,
+        vrot: 0,
+        palIdx
+      };
+    }
+
+    function releaseBlock() {
+      if (!state.started || state.gameOver || SDK.isPaused()) return;
+      if (!state.active || state.active.status !== 'swing') return;
+      state.active.status = 'drop';
+      state.active.vy = 70;
+      state.active.vx = 0;
+      SDK.sfx.tap();
+    }
+
+    function loseLife(reasonX, reasonY) {
+      state.lives--;
+      state.perfectStreak = 0;
+      state.shake = 0.28;
+      SDK.sfx.hit();
+      addPopup(reasonX, reasonY - 12, SDK.t('失误 -1 ♥', 'MISS -1 ♥'), '#fb7185');
+      refreshUI();
+      if (state.lives <= 0) {
+        endGame();
+      } else {
+        spawnNextBlock();
+      }
+    }
+
+    function endGame() {
+      if (state.gameOver) return;
+      state.gameOver = true;
+      state.active = null;
+      SDK.gameplayStop();
+      SDK.sfx.fail();
+      const res = SDK.setScore(state.score);
+      SDK.showOverlay({
+        badgeZh: res.isNewBest ? '新纪录!' : '封顶结算',
+        badgeEn: res.isNewBest ? 'NEW RECORD!' : 'TOWER COMPLETE',
+        titleZh: `筑起 ${state.floors} 层摩天塔`,
+        titleEn: `${state.floors}-Floor Skyscraper`,
+        descZh: '高空风切变与塔身微晃带来更大挑战，连续完美落位可加宽建筑并倍增得分！',
+        descEn: 'High-altitude gusts and tower sway raise the stakes—chain 3 Perfect drops to widen blocks!',
+        score: res.score,
+        best: res.best,
+        btnZh: '重新建塔',
+        btnEn: 'Build Again',
+        onAction: () => resetGame(true)
+      });
+    }
+
+    function update(dt) {
+      state.time += dt;
+      state.swayTime += dt;
+      if (state.shake > 0) state.shake = Math.max(0, state.shake - dt);
+
+      // Smooth camera climb
+      state.cameraY += (state.targetCameraY - state.cameraY) * Math.min(1, dt * 6.5);
+
+      // Dynamic Wind Gusts starting at floor 10
+      if (state.floors >= 10) {
+        state.windTimer -= dt;
+        if (state.windTimer <= 0) {
+          state.windTimer = 4.2 + Math.random() * 2.5;
+          const intensity = Math.min(130, 48 + (state.floors - 10) * 3.8);
+          state.targetWind = (Math.random() < 0.5 ? -1 : 1) * (0.55 + Math.random() * 0.45) * intensity;
+        }
+        state.wind += (state.targetWind - state.wind) * Math.min(1, dt * 1.8);
+      } else {
+        state.wind = 0;
+        state.targetWind = 0;
+      }
+
+      // Clouds drift
+      for (const c of clouds) {
+        c.x += (c.spd + state.wind * 0.35) * dt;
+        if (c.x > W + 90) c.x = -90;
+        if (c.x < -90) c.x = W + 90;
+      }
+      // Wind streaks
+      if (Math.abs(state.wind) > 6) {
+        for (const ws of windStreaks) {
+          ws.x += state.wind * 4.5 * dt;
+          if (ws.x > W + 60) { ws.x = -60; ws.y = Math.random() * H; }
+          if (ws.x < -60) { ws.x = W + 60; ws.y = Math.random() * H; }
+        }
+      }
+
+      // Tower flash decay
+      for (const b of state.tower) {
+        if (b.flash > 0) b.flash = Math.max(0, b.flash - dt * 2.5);
+      }
+
+      // Active block update
+      const act = state.active;
+      if (act) {
+        if (act.status === 'swing') {
+          const swingSpd = Math.min(3.3, 1.85 + state.floors * 0.045);
+          const maxAng = Math.min(0.86, 0.48 + state.floors * 0.014);
+          state.swingPhase += dt * swingSpd;
+          act.angle = Math.sin(state.swingPhase) * maxAng;
+          act.anchorY = state.cameraY + 18;
+          act.x = act.anchorX + Math.sin(act.angle) * ROPE_LEN;
+          act.y = act.anchorY + Math.cos(act.angle) * ROPE_LEN;
+        } else if (act.status === 'drop') {
+          act.vy += 1250 * dt;
+          act.vx += state.wind * 1.45 * dt;
+          act.x += act.vx * dt;
+          act.y += act.vy * dt;
+
+          const topBlock = state.tower[state.tower.length - 1];
+          const swayX = getTowerSwayOffset();
+          const targetY = topBlock ? topBlock.y - act.h : GROUND_Y - act.h;
+          const targetCenterX = topBlock ? (topBlock.x + swayX) : W / 2;
+          const supportW = topBlock ? topBlock.w : 180;
+
+          if (act.y >= targetY) {
+            const dx = act.x - targetCenterX;
+            const absDx = Math.abs(dx);
+            const maxSafe = topBlock ? (supportW * 0.52) : 115;
+            const maxTip = topBlock ? (supportW * 0.88) : 145;
+
+            if (absDx <= maxSafe) {
+              // Landed cleanly!
+              const isPerfect = topBlock ? (absDx <= PERFECT_TOL) : (absDx <= 16);
+              const snappedX = isPerfect ? targetCenterX : act.x;
+              const storedX = snappedX - swayX;
+
+              state.tower.push({
+                x: storedX,
+                y: targetY,
+                w: act.w,
+                h: act.h,
+                palIdx: act.palIdx,
+                perfect: isPerfect,
+                flash: isPerfect ? 1.0 : 0.4
+              });
+              state.floors++;
+
+              if (isPerfect) {
+                state.perfectStreak++;
+                const bonus = 50 + state.perfectStreak * 25;
+                state.score += bonus;
+                SDK.sfx.powerup();
+                state.shockwaves.push({ x: snappedX, y: targetY + act.h, r: 16, maxR: act.w * 1.35, life: 0.45, color: '#fbbf24' });
+                spawnSparks(snappedX, targetY + act.h, '#fde047', 18);
+
+                if (state.perfectStreak % 3 === 0 && state.currentBlockW < MAX_BLOCK_W) {
+                  state.currentBlockW = Math.min(MAX_BLOCK_W, state.currentBlockW + 10);
+                  addPopup(snappedX, targetY - 26, SDK.t(`✦ 完美加宽! +${bonus}`, `✦ WIDENED! +${bonus}`), '#fde047');
+                  SDK.happyTime();
+                } else {
+                  addPopup(snappedX, targetY - 14, SDK.t(`完美 x${state.perfectStreak} +${bonus}`, `PERFECT x${state.perfectStreak} +${bonus}`), '#fbbf24');
+                }
+              } else {
+                state.perfectStreak = 0;
+                const pts = 25;
+                state.score += pts;
+                SDK.sfx.score();
+                spawnSparks(snappedX, targetY + act.h, BLOCK_PALETTES[act.palIdx].hi, 9);
+                addPopup(snappedX, targetY - 10, `+${pts}`, '#e2e8f0');
+              }
+
+              SDK.setScore(state.score);
+
+              // Scroll camera upward once tower rises above middle-lower zone
+              const desiredTopScreenY = H * 0.62;
+              if (targetY - state.targetCameraY < desiredTopScreenY) {
+                state.targetCameraY = targetY - desiredTopScreenY;
+              }
+
+              if (state.floors === 10) {
+                addPopup(W / 2, targetY - 56, SDK.t('⚠ 高空阵风来袭!', '⚠ WIND GUSTS ACTIVE!'), '#7dd3fc');
+              }
+
+              refreshUI();
+              spawnNextBlock();
+            } else if (absDx <= maxTip && topBlock) {
+              // Edge tip-over physics (faithful to upstream rotateLeft/rotateRight!)
+              const dir = dx > 0 ? 1 : -1;
+              state.fallingDebris.push({
+                x: act.x, y: targetY, w: act.w, h: act.h,
+                vx: dir * (70 + absDx * 1.4),
+                vy: -40,
+                rot: 0,
+                vrot: dir * 4.5,
+                palIdx: act.palIdx
+              });
+              loseLife(act.x, targetY);
+            } else if (act.y > state.cameraY + H + 80) {
+              // Missed completely
+              loseLife(Math.max(60, Math.min(W - 60, act.x)), state.cameraY + H - 60);
+            }
+          }
+        }
+      }
+
+      // Tipped debris
+      for (let i = state.fallingDebris.length - 1; i >= 0; i--) {
+        const d = state.fallingDebris[i];
+        d.vy += 1100 * dt;
+        d.x += d.vx * dt;
+        d.y += d.vy * dt;
+        d.rot += d.vrot * dt;
+        if (d.y > state.cameraY + H + 140) state.fallingDebris.splice(i, 1);
+      }
+
+      // VFX
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 380 * dt;
+        p.life -= dt;
+        if (p.life <= 0) state.particles.splice(i, 1);
+      }
+      for (let i = state.shockwaves.length - 1; i >= 0; i--) {
+        const sw = state.shockwaves[i];
+        sw.life -= dt;
+        sw.r += (sw.maxR - sw.r) * Math.min(1, dt * 11);
+        if (sw.life <= 0) state.shockwaves.splice(i, 1);
+      }
+      for (let i = state.popups.length - 1; i >= 0; i--) {
+        const pp = state.popups[i];
+        pp.y -= 42 * dt;
+        pp.life -= dt;
+        if (pp.life <= 0) state.popups.splice(i, 1);
+      }
+
+      if (state.floors >= 10) refreshUI();
+    }
+
+    function drawSkyscraperBlock(cx, topY, w, h, palIdx, isPerfect, flash, rot) {
+      const pal = BLOCK_PALETTES[palIdx % BLOCK_PALETTES.length];
+      ctx.save();
+      ctx.translate(cx, topY + h * 0.5);
+      if (rot) ctx.rotate(rot);
+
+      const hw = w * 0.5;
+      const hh = h * 0.5;
+
+      // Subtle architectural outer glow
+      if (isPerfect || flash > 0) {
+        ctx.shadowColor = isPerfect ? '#fbbf24' : pal.glow;
+        ctx.shadowBlur = isPerfect ? 16 : 10 * flash;
+      }
+
+      // Main glass facade
+      const g = ctx.createLinearGradient(-hw, -hh, hw, hh);
+      g.addColorStop(0, pal.body);
+      g.addColorStop(0.5, '#0f172a');
+      g.addColorStop(1, pal.body);
+      ctx.fillStyle = g;
+      ctx.strokeStyle = isPerfect ? '#fde047' : pal.hi;
+      ctx.lineWidth = isPerfect ? 2.4 : 1.8;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(-hw, -hh, w, h, 5);
+      else ctx.rect(-hw, -hh, w, h);
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Top roof neon cornice
+      ctx.fillStyle = isPerfect ? '#fde047' : pal.hi;
+      ctx.fillRect(-hw + 3, -hh + 2, w - 6, 4);
+
+      // Lit architectural window grid
+      const cols = Math.max(3, Math.floor((w - 16) / 18));
+      const winW = 9;
+      const winH = 11;
+      const gapX = (w - 18 - cols * winW) / Math.max(1, cols - 1);
+      for (let row = 0; row < 2; row++) {
+        for (let col = 0; col < cols; col++) {
+          const wx = -hw + 9 + col * (winW + gapX);
+          const wy = -hh + 12 + row * 18;
+          const lit = ((palIdx + row * 3 + col * 5) % 4) !== 0 || isPerfect;
+          ctx.fillStyle = lit ? (isPerfect ? '#fef08a' : pal.win) : 'rgba(148, 163, 184, 0.2)';
+          ctx.fillRect(wx, wy, winW, winH);
+        }
+      }
+
+      // Diagonal glass reflection sheen
+      ctx.fillStyle = 'rgba(255,255,255,0.09)';
+      ctx.beginPath();
+      ctx.moveTo(-hw + 4, -hh + 4);
+      ctx.lineTo(-hw + w * 0.42, -hh + 4);
+      ctx.lineTo(-hw + w * 0.2, hh - 4);
+      ctx.lineTo(-hw + 4, hh - 4);
+      ctx.closePath();
+      ctx.fill();
+
+      // Landing white flash
+      if (flash > 0) {
+        ctx.fillStyle = `rgba(255,255,255,${(flash * 0.45).toFixed(2)})`;
+        ctx.fillRect(-hw, -hh, w, h);
+      }
+
+      ctx.restore();
+    }
+
+    function draw() {
+      ctx.save();
+      ctx.scale(dpr * displayScale, dpr * displayScale);
+
+      if (state.shake > 0) {
+        const m = state.shake * 14;
+        ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m);
+      }
+
+      // Sky-to-space background gradient
+      const sky = sampleSky(state.floors);
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, sky.top);
+      bg.addColorStop(1, sky.bot);
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Stars fade in above floor 10
+      const starAlpha = Math.max(0, Math.min(1, (state.floors - 8) / 14));
+      if (starAlpha > 0) {
+        for (const s of stars) {
+          const sy = ((s.y - state.cameraY * 0.08) % H + H) % H;
+          const tw = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(state.time * 2 + s.tw));
+          ctx.fillStyle = `rgba(248, 250, 252, ${(starAlpha * tw).toFixed(2)})`;
+          ctx.beginPath(); ctx.arc(s.x, sy, s.r, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      // Aurora ribbon at floors 18-32
+      if (state.floors >= 16) {
+        const aurAlpha = Math.min(0.28, (state.floors - 16) * 0.025);
+        const ag = ctx.createLinearGradient(0, 80, W, 240);
+        ag.addColorStop(0, `rgba(45, 212, 191, ${aurAlpha.toFixed(2)})`);
+        ag.addColorStop(0.5, `rgba(167, 139, 250, ${aurAlpha.toFixed(2)})`);
+        ag.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = ag;
+        ctx.beginPath();
+        ctx.moveTo(0, 140 + Math.sin(state.time) * 20);
+        ctx.quadraticCurveTo(W * 0.5, 90 + Math.cos(state.time * 0.8) * 30, W, 170);
+        ctx.lineTo(W, 240);
+        ctx.lineTo(0, 220);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Fluffy clouds fade out as you leave atmosphere (> floor 26)
+      const cloudAlpha = Math.max(0, Math.min(0.62, 1 - (state.floors - 14) / 16));
+      if (cloudAlpha > 0.02) {
+        ctx.fillStyle = `rgba(241, 245, 249, ${(cloudAlpha * 0.55).toFixed(2)})`;
+        for (const c of clouds) {
+          const cy = ((c.y - state.cameraY * 0.25) % (H + 120) + (H + 120)) % (H + 120) - 60;
+          ctx.beginPath();
+          ctx.arc(c.x, cy, c.r * 0.55, 0, Math.PI * 2);
+          ctx.arc(c.x + c.r * 0.45, cy - c.r * 0.18, c.r * 0.45, 0, Math.PI * 2);
+          ctx.arc(c.x + c.r * 0.9, cy, c.r * 0.38, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Wind streaks when floor >= 10
+      if (Math.abs(state.wind) > 8) {
+        const wa = Math.min(0.45, Math.abs(state.wind) / 220);
+        ctx.strokeStyle = `rgba(186, 230, 253, ${wa.toFixed(2)})`;
+        ctx.lineWidth = 1.6;
+        for (const ws of windStreaks) {
+          ctx.beginPath();
+          ctx.moveTo(ws.x, ws.y);
+          ctx.lineTo(ws.x + ws.len * Math.sign(state.wind), ws.y);
+          ctx.stroke();
+        }
+      }
+
+      // World space
+      ctx.save();
+      ctx.translate(0, -state.cameraY);
+
+      // Ground city plaza foundation
+      if (GROUND_Y - state.cameraY < H + 80) {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, GROUND_Y, W, 120);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(W / 2 - 90, GROUND_Y - 4, 180, 6);
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(W / 2 - 80, GROUND_Y + 2, 160, 18);
+      }
+
+      // Stacked Tower Blocks (with gentle altitude sway)
+      const swayX = getTowerSwayOffset();
+      for (const b of state.tower) {
+        if (b.y - state.cameraY > H + 80 || b.y + b.h - state.cameraY < -80) continue;
+        drawSkyscraperBlock(b.x + swayX, b.y, b.w, b.h, b.palIdx, b.perfect, b.flash, 0);
+      }
+
+      // Tipped falling debris
+      for (const d of state.fallingDebris) {
+        drawSkyscraperBlock(d.x, d.y, d.w, d.h, d.palIdx, false, 0, d.rot);
+      }
+
+      // Crane beam, pendulum rope & active block
+      const act = state.active;
+      if (act) {
+        const railY = state.cameraY + 14;
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(20, railY - 10, W - 40, 10);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(W / 2 - 22, railY - 6, 44, 10);
+
+        if (act.status === 'swing') {
+          // Steel cable
+          ctx.strokeStyle = '#cbd5e1';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(act.anchorX, act.anchorY);
+          ctx.lineTo(act.x, act.y);
+          ctx.stroke();
+
+          // Glowing crane clamp
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(act.x - 16, act.y + 4);
+          ctx.lineTo(act.x, act.y - 6);
+          ctx.lineTo(act.x + 16, act.y + 4);
+          ctx.stroke();
+
+          // Subtle drop plumb indicator
+          ctx.save();
+          ctx.setLineDash([4, 6]);
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.25)';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(act.x, act.y + act.h);
+          ctx.lineTo(act.x, act.y + act.h + 150);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        drawSkyscraperBlock(act.x, act.y, act.w, act.h, act.palIdx, false, 0, act.status === 'swing' ? act.angle * 0.25 : 0);
+      }
+
+      // Shockwaves
+      for (const sw of state.shockwaves) {
+        const a = Math.max(0, sw.life / 0.45);
+        ctx.strokeStyle = sw.color;
+        ctx.globalAlpha = a * 0.85;
+        ctx.lineWidth = 3 * a + 1;
+        ctx.beginPath();
+        ctx.ellipse(sw.x, sw.y, sw.r, sw.r * 0.26, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
+      // Particles
+      for (const p of state.particles) {
+        const a = Math.max(0, p.life / p.maxLife);
+        ctx.globalAlpha = a;
+        ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r * a, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Popups
+      ctx.textAlign = 'center';
+      for (const pp of state.popups) {
+        const a = Math.min(1, pp.life / 0.35);
+        ctx.globalAlpha = a;
+        ctx.font = '800 16px system-ui, sans-serif';
+        ctx.strokeStyle = 'rgba(2, 6, 23, 0.85)';
+        ctx.lineWidth = 4;
+        ctx.strokeText(pp.text, pp.x, pp.y);
+        ctx.fillStyle = pp.color;
+        ctx.fillText(pp.text, pp.x, pp.y);
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
+      ctx.restore();
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      releaseBlock();
+    });
+    window.addEventListener('keydown', (e) => {
+      if ((e.code === 'Space' || e.code === 'ArrowDown' || e.code === 'Enter') && !e.repeat) {
+        if (state.started && !state.gameOver && !SDK.isPaused()) {
+          e.preventDefault();
+          releaseBlock();
+        }
+      }
+    });
+
+    function resize() {
+      const rect = stageWrap.getBoundingClientRect();
+      const availW = Math.max(240, rect.width);
+      const availH = Math.max(340, rect.height);
+      displayScale = Math.min(availW / W, availH / H);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.style.width = Math.floor(W * displayScale) + 'px';
+      canvas.style.height = Math.floor(H * displayScale) + 'px';
+      canvas.width = Math.floor(W * displayScale * dpr);
+      canvas.height = Math.floor(H * displayScale * dpr);
+    }
+
+    function resetGame(autoStart) {
+      state.started = !!autoStart;
+      state.gameOver = false;
+      state.score = 0;
+      state.floors = 0;
+      state.lives = 3;
+      state.perfectStreak = 0;
+      state.currentBlockW = BASE_BLOCK_W;
+      state.cameraY = 0;
+      state.targetCameraY = 0;
+      state.tower = [];
+      state.fallingDebris = [];
+      state.particles = [];
+      state.shockwaves = [];
+      state.popups = [];
+      state.swingPhase = 0;
+      state.wind = 0;
+      state.targetWind = 0;
+      state.windTimer = 2.0;
+      state.swayTime = 0;
+      state.shake = 0;
+      spawnNextBlock();
+      SDK.setScore(0);
+      if (autoStart) SDK.gameplayStart();
+      refreshUI();
+    }
+
+    window.addEventListener('resize', resize);
+
+    let lastTs = performance.now();
+    function loop(ts) {
+      const dt = Math.min(0.033, Math.max(0, (ts - lastTs) / 1000));
+      lastTs = ts;
+      if (state.started && !state.gameOver && !SDK.isPaused()) {
+        update(dt);
+      }
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    SDK.mountHUD({
+      slug: SLUG,
+      titleZh: '云巅叠塔',
+      titleEn: 'Sky Stack',
+      onPause: () => { lastTs = performance.now(); },
+      onRestart: () => resetGame(true),
+      onLang: () => refreshUI()
+    });
+
+    resize();
+    resetGame(false);
+    SDK.showOverlay({
+      badgeZh: '精准叠塔',
+      badgeEn: 'PRECISION STACKER',
+      titleZh: '云巅叠塔',
+      titleEn: 'Sky Stack',
+      descZh: '找准吊臂摆动时机轻触放钩，逐层筑起直入星海的摩天塔！3颗生命、10层起开启高空阵风，连续3次完美落位可加宽建筑。',
+      descEn: 'Time the swinging crane and tap to stack neon skyscrapers into deep space! 3 lives, dynamic wind gusts from Floor 10, and 3 Perfect drops widen your block.',
+      btnZh: '开始筑塔',
+      btnEn: 'Start Stacking',
+      onAction: () => resetGame(true)
+    });
+
+    requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>

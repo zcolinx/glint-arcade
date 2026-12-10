@@ -1,0 +1,52 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { BLOG_POSTS } from '../../data/blog';
+---
+
+<BaseLayout
+  title="游戏攻略与开发日志"
+  description="微光游乐场原创专栏：精选 HTML5 小游戏高分攻略、手机触控优化笔记、WebAudio 合成音效实践与开源合规魔改开发日志。"
+  canonicalPath="/blog/"
+  activeNav="blog"
+>
+  <section class="hero">
+    <div class="hero-badge">
+      📝 <span class="lang-zh">原创专栏 · 共 {BLOG_POSTS.length} 篇</span>
+      <span class="lang-en">Original Articles · {BLOG_POSTS.length} Posts</span>
+    </div>
+    <h1>
+      <span class="lang-zh">攻略技巧与开发日志</span>
+      <span class="lang-en">Strategy Guides &amp; Developer Logs</span>
+    </h1>
+    <p>
+      <span class="lang-zh">
+        记录微光游乐场 20 款 H5 游戏的实战进阶攻略、触控体验打磨过程、程序化音效技术与独立小游戏架构笔记。
+      </span>
+      <span class="lang-en">
+        Original strategy manuals, mobile touch engineering notes, WebAudio sound synthesis guides, and open-source remastering devlogs.
+      </span>
+    </p>
+  </section>
+
+  <div class="blog-grid">
+    {BLOG_POSTS.map((post) => (
+      <a href={`/blog/${post.slug}/`} class="blog-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <span class="tag">
+            <span class="lang-zh">{post.tagZh}</span>
+            <span class="lang-en">{post.tagEn}</span>
+          </span>
+          <span class="blog-date">{post.date}</span>
+        </div>
+        <h3>
+          <span class="lang-zh">{post.titleZh}</span>
+          <span class="lang-en">{post.titleEn}</span>
+        </h3>
+        <p>
+          <span class="lang-zh">{post.summaryZh}</span>
+          <span class="lang-en">{post.summaryEn}</span>
+        </p>
+      </a>
+    ))}
+  </div>
+</BaseLayout>

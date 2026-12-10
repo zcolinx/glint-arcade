@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>星体合落 · Orbit Drop</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%; height: 100dvh; overflow: hidden;
+      background: radial-gradient(circle at 50% 20%, #16223d 0%, #090f1e 65%, #050812 100%);
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      user-select: none; touch-action: none;
+    }
+    #app {
+      position: fixed; inset: 48px 0 0 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 8px 10px 10px; gap: 8px;
+    }
+    .top-strip {
+      width: min(440px, 100%);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      flex-shrink: 0;
+    }
+    .info-card {
+      background: rgba(19, 30, 51, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 12px; padding: 5px 10px;
+      display: flex; align-items: center; gap: 8px;
+      font-size: 12px; color: #cbd5e1;
+      backdrop-filter: blur(6px);
+    }
+    .info-card strong { color: #fbbf24; font-variant-numeric: tabular-nums; }
+    #nextCanvas { width: 32px; height: 32px; display: block; }
+    .shake-btn {
+      appearance: none;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: linear-gradient(135deg, rgba(14, 116, 144, 0.45), rgba(30, 58, 138, 0.55));
+      color: #e0f2fe; border-radius: 12px; padding: 6px 12px;
+      font-size: 12px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px;
+      transition: transform 0.1s ease, filter 0.15s ease, opacity 0.15s ease;
+      white-space: nowrap;
+    }
+    .shake-btn:hover:not(:disabled) { filter: brightness(1.15); border-color: #38bdf8; }
+    .shake-btn:active:not(:disabled) { transform: scale(0.95); }
+    .shake-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .shake-badge {
+      background: rgba(56, 189, 248, 0.25); color: #7dd3fc;
+      border-radius: 999px; padding: 1px 6px; font-size: 11px; font-weight: 800;
+    }
+    .stage-wrap {
+      position: relative;
+      flex: 1 1 auto; min-height: 0;
+      width: 100%; max-width: 440px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #gameCanvas {
+      display: block; border-radius: 16px;
+      border: 1.5px solid rgba(148, 163, 184, 0.28);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.58), inset 0 0 36px rgba(56, 189, 248, 0.08);
+      background: #080e1d;
+      touch-action: none; cursor: crosshair;
+    }
+    .chain-strip {
+      width: min(440px, 100%);
+      display: flex; align-items: center; justify-content: space-between;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 10px; padding: 4px 8px; gap: 4px;
+      flex-shrink: 0;
+    }
+    .chain-dot {
+      border-radius: 50%; flex-shrink: 0;
+      transition: transform 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
+    }
+    .chain-dot.locked { opacity: 0.3; filter: grayscale(0.5); }
+    .chain-dot.unlocked { opacity: 1; }
+    .chain-dot.latest { transform: scale(1.2); box-shadow: 0 0 10px rgba(251, 191, 36, 0.8); }
+    .hint-bar {
+      font-size: 11px; color: #94a3b8; text-align: center;
+      flex-shrink: 0; line-height: 1.2;
+    }
+    @media (max-width: 420px) {
+      #app { padding: 6px 8px 8px; gap: 6px; }
+      .info-card { padding: 4px 8px; font-size: 11px; gap: 6px; }
+      .shake-btn { padding: 5px 9px; font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="top-strip">
+      <div class="info-card">
+        <span id="lblNext"></span>
+        <canvas id="nextCanvas" width="64" height="64"></canvas>
+        <span id="nextName" style="font-weight:700;color:#e2e8f0;max-width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+      </div>
+      <div class="info-card" id="comboCard" style="display:none;">
+        <span id="lblCombo"></span>
+        <strong id="valCombo">x1</strong>
+      </div>
+      <button type="button" class="shake-btn" id="shakeBtn">
+        <span>⚡</span>
+        <span id="lblShake"></span>
+        <span class="shake-badge" id="shakeCount">2</span>
+      </button>
+    </div>
+
+    <div class="stage-wrap" id="stageWrap">
+      <canvas id="gameCanvas"></canvas>
+    </div>
+
+    <div class="chain-strip" id="chainStrip" aria-label="Evolution Chain"></div>
+    <div class="hint-bar" id="hintBar"></div>
+  </div>
+
+  <script src="./glint-sdk.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    const SDK = window.GlintSDK;
+    const SLUG = 'orbit-drop';
+
+    // Logical simulation coordinate space
+    const W = 400;
+    const H = 580;
+    const WALL_PAD = 10;
+    const FLOOR_Y = H - 10;
+    const DANGER_Y = 98;
+    const DROP_Y = 50;
+    const GRAVITY = 1080;
+    const SUBSTEPS = 8;
+    const RESTITUTION = 0.26;
+    const FRICTION = 0.992;
+
+    // 11-tier Cosmic Evolution Chain (pure procedural rendering)
+    const TIERS = [
+      { id: 0,  r: 14, pts: 2,   zh: '微月尘',   en: 'Moonlet',      c1: '#e2e8f0', c2: '#94a3b8', glow: '#cbd5e1', kind: 'crater' },
+      { id: 1,  r: 19, pts: 5,   zh: '陨星石',   en: 'Asteroid',     c1: '#d6a47c', c2: '#7c5338', glow: '#f59e0b', kind: 'crater' },
+      { id: 2,  r: 25, pts: 10,  zh: '冰矮星',   en: 'Ice Dwarf',    c1: '#a5f3fc', c2: '#0284c7', glow: '#38bdf8', kind: 'bands'  },
+      { id: 3,  r: 32, pts: 18,  zh: '赤焰火星', en: 'Crimson Mars', c1: '#fb7185', c2: '#9f1239', glow: '#f43f5e', kind: 'crater' },
+      { id: 4,  r: 40, pts: 30,  zh: '碧海行星', en: 'Ocean World',  c1: '#34d399', c2: '#0369a1', glow: '#10b981', kind: 'ocean'  },
+      { id: 5,  r: 49, pts: 48,  zh: '琥珀金星', en: 'Amber Venus',  c1: '#fde047', c2: '#d97706', glow: '#f59e0b', kind: 'bands'  },
+      { id: 6,  r: 58, pts: 75,  zh: '星环土星', en: 'Ringed Saturn',c1: '#fcd34d', c2: '#b45309', glow: '#fbbf24', kind: 'ring'   },
+      { id: 7,  r: 68, pts: 110, zh: '冰蓝巨星', en: 'Blue Giant',   c1: '#60a5fa', c2: '#1e3a8a', glow: '#3b82f6', kind: 'ring2'  },
+      { id: 8,  r: 79, pts: 160, zh: '烈焰恒星', en: 'Solar Star',   c1: '#fef08a', c2: '#ea580c', glow: '#fb923c', kind: 'star'   },
+      { id: 9,  r: 91, pts: 240, zh: '蓝超巨星', en: 'Hypergiant',   c1: '#e0f2fe', c2: '#2563eb', glow: '#38bdf8', kind: 'star'   },
+      { id: 10, r: 104,pts: 400, zh: '超新星核', en: 'Supernova',    c1: '#fdf4ff', c2: '#9333ea', glow: '#e879f9', kind: 'nova'   }
+    ];
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const nextCanvas = document.getElementById('nextCanvas');
+    const nctx = nextCanvas.getContext('2d');
+    const stageWrap = document.getElementById('stageWrap');
+    const shakeBtn = document.getElementById('shakeBtn');
+    const shakeCountEl = document.getElementById('shakeCount');
+    const nextNameEl = document.getElementById('nextName');
+    const comboCard = document.getElementById('comboCard');
+    const valComboEl = document.getElementById('valCombo');
+    const chainStrip = document.getElementById('chainStrip');
+
+    // Background stars
+    const bgStars = Array.from({ length: 70 }, () => ({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      r: Math.random() * 1.4 + 0.4,
+      tw: Math.random() * Math.PI * 2,
+      sp: 0.8 + Math.random() * 1.8
+    }));
+
+    let dpr = 1;
+    let displayScale = 1;
+    let nextBodyId = 1;
+
+    const state = {
+      started: false,
+      gameOver: false,
+      score: 0,
+      bodies: [],
+      particles: [],
+      popups: [],
+      shockwaves: [],
+      aimX: W / 2,
+      currentTier: 0,
+      nextTier: 1,
+      canDrop: true,
+      dropCooldown: 0,
+      shakesLeft: 2,
+      shakeVisual: 0,
+      combo: 0,
+      comboTimer: 0,
+      dangerTimer: 0,
+      inDanger: false,
+      maxTierReached: 0,
+      dragging: false,
+      keys: { left: false, right: false },
+      time: 0
+    };
+
+    function pickSpawnTier() {
+      const cap = Math.min(4, Math.max(2, state.maxTierReached >= 5 ? 4 : 3));
+      const weights = [34, 30, 20, 11, 5];
+      let sum = 0;
+      for (let i = 0; i <= cap; i++) sum += weights[i];
+      let r = Math.random() * sum;
+      for (let i = 0; i <= cap; i++) {
+        r -= weights[i];
+        if (r <= 0) return i;
+      }
+      return 0;
+    }
+
+    function refreshUI() {
+      document.getElementById('lblNext').textContent = SDK.t('下个', 'Next');
+      document.getElementById('lblCombo').textContent = SDK.t('连击', 'Combo');
+      document.getElementById('lblShake').textContent = SDK.t('引力震荡', 'Gravity Shake');
+      document.getElementById('hintBar').textContent = SDK.t(
+        '拖动/移动瞄准，松手或点击投放星体 · 相同星体碰撞融合进化',
+        'Drag or move to aim, release or click to drop · Merge identical bodies'
+      );
+      nextNameEl.textContent = SDK.t(TIERS[state.nextTier].zh, TIERS[state.nextTier].en);
+      shakeCountEl.textContent = String(state.shakesLeft);
+      shakeBtn.disabled = state.shakesLeft <= 0 || state.gameOver || !state.started || state.bodies.length === 0;
+      drawNextPreview();
+      renderChainStrip();
+    }
+
+    function renderChainStrip() {
+      chainStrip.innerHTML = '';
+      TIERS.forEach((t, idx) => {
+        const dot = document.createElement('div');
+        const sz = Math.round(10 + idx * 1.35);
+        dot.className = 'chain-dot ' + (idx <= state.maxTierReached ? 'unlocked' : 'locked') + (idx === state.maxTierReached ? ' latest' : '');
+        dot.style.width = sz + 'px';
+        dot.style.height = sz + 'px';
+        dot.style.background = `radial-gradient(circle at 32% 32%, ${t.c1}, ${t.c2})`;
+        dot.title = SDK.t(t.zh, t.en);
+        chainStrip.appendChild(dot);
+      });
+    }
+
+    function drawPlanet(targetCtx, x, y, r, tierIdx, angle, scaleX, scaleY) {
+      const t = TIERS[tierIdx];
+      targetCtx.save();
+      targetCtx.translate(x, y);
+      if (scaleX !== undefined) targetCtx.scale(scaleX, scaleY);
+
+      // Outer atmospheric glow
+      const halo = targetCtx.createRadialGradient(0, 0, r * 0.72, 0, 0, r * 1.24);
+      halo.addColorStop(0, t.glow + '44');
+      halo.addColorStop(1, 'rgba(0,0,0,0)');
+      targetCtx.fillStyle = halo;
+      targetCtx.beginPath();
+      targetCtx.arc(0, 0, r * 1.24, 0, Math.PI * 2);
+      targetCtx.fill();
+
+      // Back ring for Saturn / Blue Giant
+      if (t.kind === 'ring' || t.kind === 'ring2') {
+        targetCtx.save();
+        targetCtx.rotate(angle * 0.3 - 0.35);
+        targetCtx.strokeStyle = t.kind === 'ring' ? 'rgba(253, 224, 71, 0.55)' : 'rgba(147, 197, 253, 0.45)';
+        targetCtx.lineWidth = Math.max(3, r * 0.12);
+        targetCtx.beginPath();
+        targetCtx.ellipse(0, 0, r * 1.38, r * 0.34, 0, Math.PI, Math.PI * 2);
+        targetCtx.stroke();
+        targetCtx.restore();
+      }
+
+      // Main sphere gradient
+      const g = targetCtx.createRadialGradient(-r * 0.34, -r * 0.34, r * 0.1, 0, 0, r);
+      g.addColorStop(0, t.c1);
+      g.addColorStop(0.72, t.c2);
+      g.addColorStop(1, '#090d1b');
+      targetCtx.fillStyle = g;
+      targetCtx.beginPath();
+      targetCtx.arc(0, 0, r, 0, Math.PI * 2);
+      targetCtx.fill();
+
+      // Surface procedural details clipped to circle
+      targetCtx.save();
+      targetCtx.beginPath();
+      targetCtx.arc(0, 0, r - 0.5, 0, Math.PI * 2);
+      targetCtx.clip();
+      targetCtx.rotate(angle);
+
+      if (t.kind === 'crater') {
+        targetCtx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+        targetCtx.beginPath(); targetCtx.arc(-r * 0.25, r * 0.2, r * 0.22, 0, Math.PI * 2); targetCtx.fill();
+        targetCtx.beginPath(); targetCtx.arc(r * 0.3, -r * 0.15, r * 0.15, 0, Math.PI * 2); targetCtx.fill();
+        targetCtx.beginPath(); targetCtx.arc(r * 0.08, r * 0.42, r * 0.12, 0, Math.PI * 2); targetCtx.fill();
+      } else if (t.kind === 'bands' || t.kind === 'ring' || t.kind === 'ring2') {
+        targetCtx.fillStyle = 'rgba(255,255,255,0.16)';
+        targetCtx.fillRect(-r, -r * 0.42, r * 2, r * 0.16);
+        targetCtx.fillRect(-r, r * 0.08, r * 2, r * 0.18);
+        targetCtx.fillStyle = 'rgba(15,23,42,0.16)';
+        targetCtx.fillRect(-r, -r * 0.15, r * 2, r * 0.14);
+      } else if (t.kind === 'ocean') {
+        targetCtx.fillStyle = 'rgba(167, 243, 208, 0.42)';
+        targetCtx.beginPath(); targetCtx.ellipse(-r * 0.22, -r * 0.12, r * 0.42, r * 0.24, 0.4, 0, Math.PI * 2); targetCtx.fill();
+        targetCtx.beginPath(); targetCtx.ellipse(r * 0.28, r * 0.26, r * 0.34, r * 0.2, -0.3, 0, Math.PI * 2); targetCtx.fill();
+      } else if (t.kind === 'star' || t.kind === 'nova') {
+        targetCtx.fillStyle = 'rgba(255,255,255,0.45)';
+        targetCtx.beginPath(); targetCtx.arc(0, 0, r * 0.46, 0, Math.PI * 2); targetCtx.fill();
+        targetCtx.strokeStyle = 'rgba(255,255,255,0.35)';
+        targetCtx.lineWidth = Math.max(2, r * 0.05);
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * Math.PI * 2;
+          targetCtx.beginPath();
+          targetCtx.moveTo(Math.cos(a) * r * 0.35, Math.sin(a) * r * 0.35);
+          targetCtx.lineTo(Math.cos(a) * r * 0.9, Math.sin(a) * r * 0.9);
+          targetCtx.stroke();
+        }
+      }
+      targetCtx.restore();
+
+      // Specular crescent highlight
+      targetCtx.fillStyle = 'rgba(255,255,255,0.34)';
+      targetCtx.beginPath();
+      targetCtx.ellipse(-r * 0.33, -r * 0.33, r * 0.26, r * 0.15, -0.7, 0, Math.PI * 2);
+      targetCtx.fill();
+
+      // Rim outline
+      targetCtx.strokeStyle = 'rgba(255,255,255,0.22)';
+      targetCtx.lineWidth = 1.2;
+      targetCtx.beginPath();
+      targetCtx.arc(0, 0, r - 0.6, 0, Math.PI * 2);
+      targetCtx.stroke();
+
+      // Front ring arc
+      if (t.kind === 'ring' || t.kind === 'ring2') {
+        targetCtx.save();
+        targetCtx.rotate(angle * 0.3 - 0.35);
+        targetCtx.strokeStyle = t.kind === 'ring' ? 'rgba(254, 240, 138, 0.85)' : 'rgba(186, 230, 253, 0.72)';
+        targetCtx.lineWidth = Math.max(3, r * 0.12);
+        targetCtx.beginPath();
+        targetCtx.ellipse(0, 0, r * 1.38, r * 0.34, 0, 0, Math.PI);
+        targetCtx.stroke();
+        targetCtx.restore();
+      }
+
+      // Supernova sparkling core rays
+      if (t.kind === 'nova') {
+        targetCtx.save();
+        targetCtx.rotate(state.time * 0.9);
+        targetCtx.strokeStyle = 'rgba(240, 171, 252, 0.7)';
+        targetCtx.lineWidth = 2;
+        for (let k = 0; k < 4; k++) {
+          const a = (k * Math.PI) / 4;
+          targetCtx.beginPath();
+          targetCtx.moveTo(Math.cos(a) * -r * 0.65, Math.sin(a) * -r * 0.65);
+          targetCtx.lineTo(Math.cos(a) * r * 0.65, Math.sin(a) * r * 0.65);
+          targetCtx.stroke();
+        }
+        targetCtx.restore();
+      }
+
+      targetCtx.restore();
+    }
+
+    function drawNextPreview() {
+      nctx.clearRect(0, 0, 64, 64);
+      const t = TIERS[state.nextTier];
+      const previewR = Math.min(20, Math.max(10, t.r * 0.55));
+      drawPlanet(nctx, 32, 32, previewR, state.nextTier, 0.2);
+    }
+
+    function spawnBurst(x, y, color, count, speed) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const v = (0.35 + Math.random() * 0.85) * speed;
+        state.particles.push({
+          x, y,
+          vx: Math.cos(a) * v,
+          vy: Math.sin(a) * v,
+          r: 2 + Math.random() * 3.5,
+          life: 0.45 + Math.random() * 0.35,
+          maxLife: 0.8,
+          color
+        });
+      }
+    }
+
+    function addPopup(x, y, text, color) {
+      state.popups.push({
+        x: Math.max(40, Math.min(W - 40, x)),
+        y,
+        text,
+        color,
+        life: 0.95,
+        maxLife: 0.95
+      });
+    }
+
+    function clampAimX(rawX) {
+      const r = TIERS[state.currentTier].r;
+      return Math.max(WALL_PAD + r + 2, Math.min(W - WALL_PAD - r - 2, rawX));
+    }
+
+    function dropCurrent() {
+      if (!state.started || state.gameOver || SDK.isPaused() || !state.canDrop) return;
+      const tier = state.currentTier;
+      const r = TIERS[tier].r;
+      const x = clampAimX(state.aimX);
+      state.bodies.push({
+        id: nextBodyId++,
+        tier,
+        x,
+        y: DROP_Y,
+        vx: (Math.random() - 0.5) * 6,
+        vy: 60,
+        r,
+        mass: r * r,
+        angle: Math.random() * Math.PI * 2,
+        angVel: (Math.random() - 0.5) * 1.2,
+        age: 0,
+        squash: 0.14,
+        merged: false
+      });
+      SDK.sfx.tap();
+      state.canDrop = false;
+      state.dropCooldown = 0.42;
+      state.currentTier = state.nextTier;
+      state.nextTier = pickSpawnTier();
+      state.aimX = clampAimX(state.aimX);
+      refreshUI();
+    }
+
+    function triggerGravityShake() {
+      if (!state.started || state.gameOver || SDK.isPaused()) return;
+      if (state.shakesLeft <= 0 || state.bodies.length === 0) return;
+      state.shakesLeft--;
+      state.shakeVisual = 0.45;
+      for (const b of state.bodies) {
+        b.vy -= 260 + Math.random() * 190;
+        b.vx += (Math.random() - 0.5) * 320;
+        b.angVel += (Math.random() - 0.5) * 6;
+      }
+      state.shockwaves.push({ x: W / 2, y: FLOOR_Y - 40, r: 20, maxR: 280, life: 0.45, color: '#38bdf8' });
+      SDK.sfx.powerup();
+      addPopup(W / 2, H * 0.42, SDK.t('引力震荡!', 'GRAVITY SHAKE!'), '#38bdf8');
+      refreshUI();
+    }
+
+    function stepPhysics(dt) {
+      const subDt = dt / SUBSTEPS;
+      const bodies = state.bodies;
+
+      for (let s = 0; s < SUBSTEPS; s++) {
+        for (let i = 0; i < bodies.length; i++) {
+          const b = bodies[i];
+          if (b.merged) continue;
+          b.vy += GRAVITY * subDt;
+          b.x += b.vx * subDt;
+          b.y += b.vy * subDt;
+          b.angle += b.angVel * subDt;
+          b.vx *= Math.pow(FRICTION, subDt * 60);
+          b.vy *= Math.pow(0.996, subDt * 60);
+          b.angVel *= Math.pow(0.96, subDt * 60);
+
+          // Walls & floor
+          if (b.x - b.r < WALL_PAD) {
+            b.x = WALL_PAD + b.r;
+            if (b.vx < 0) b.vx = -b.vx * RESTITUTION;
+            b.angVel = b.vy / Math.max(12, b.r) * 0.4;
+          } else if (b.x + b.r > W - WALL_PAD) {
+            b.x = W - WALL_PAD - b.r;
+            if (b.vx > 0) b.vx = -b.vx * RESTITUTION;
+            b.angVel = -b.vy / Math.max(12, b.r) * 0.4;
+          }
+          if (b.y + b.r > FLOOR_Y) {
+            b.y = FLOOR_Y - b.r;
+            if (b.vy > 0) {
+              if (b.vy > 140) b.squash = Math.min(0.18, b.vy / 1600);
+              b.vy = -b.vy * RESTITUTION;
+              if (Math.abs(b.vy) < 18) b.vy = 0;
+            }
+            b.vx *= 0.96;
+            b.angVel = b.vx / Math.max(14, b.r);
+          }
+        }
+
+        // Pairwise circle collision & merge detection
+        const mergesToProcess = [];
+        for (let i = 0; i < bodies.length; i++) {
+          const a = bodies[i];
+          if (a.merged) continue;
+          for (let j = i + 1; j < bodies.length; j++) {
+            const b = bodies[j];
+            if (b.merged) continue;
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const minDist = a.r + b.r;
+            const distSq = dx * dx + dy * dy;
+            if (distSq < minDist * minDist) {
+              if (a.tier === b.tier) {
+                a.merged = true;
+                b.merged = true;
+                mergesToProcess.push([a, b]);
+                continue;
+              }
+              const dist = Math.sqrt(distSq) || 0.001;
+              const nx = dx / dist;
+              const ny = dy / dist;
+              const overlap = minDist - dist;
+              const totalMass = a.mass + b.mass;
+              const ratioA = b.mass / totalMass;
+              const ratioB = a.mass / totalMass;
+
+              // Positional correction
+              a.x -= nx * overlap * ratioA;
+              a.y -= ny * overlap * ratioA;
+              b.x += nx * overlap * ratioB;
+              b.y += ny * overlap * ratioB;
+
+              // Impulse along normal
+              const rvx = b.vx - a.vx;
+              const rvy = b.vy - a.vy;
+              const velAlongNormal = rvx * nx + rvy * ny;
+              if (velAlongNormal < 0) {
+                const imp = -(1 + RESTITUTION) * velAlongNormal / (1 / a.mass + 1 / b.mass);
+                const ix = imp * nx;
+                const iy = imp * ny;
+                a.vx -= ix / a.mass;
+                a.vy -= iy / a.mass;
+                b.vx += ix / b.mass;
+                b.vy += iy / b.mass;
+
+                // Tangential friction & spin
+                const tx = -ny;
+                const ty = nx;
+                const vt = rvx * tx + rvy * ty;
+                const frictionImp = -vt * 0.14 / (1 / a.mass + 1 / b.mass);
+                a.vx -= (frictionImp * tx) / a.mass;
+                a.vy -= (frictionImp * ty) / a.mass;
+                b.vx += (frictionImp * tx) / b.mass;
+                b.vy += (frictionImp * ty) / b.mass;
+                a.angVel -= vt * 0.003;
+                b.angVel += vt * 0.003;
+              }
+            }
+          }
+        }
+
+        if (mergesToProcess.length > 0) {
+          for (const [a, b] of mergesToProcess) {
+            const mx = (a.x + b.x) * 0.5;
+            const my = (a.y + b.y) * 0.5;
+            state.combo = state.comboTimer > 0 ? state.combo + 1 : 1;
+            state.comboTimer = 1.85;
+            const mult = 1 + (state.combo - 1) * 0.5;
+
+            if (a.tier === TIERS.length - 1) {
+              // Dual Supernova Cosmic Annihilation!
+              const pts = Math.round(1000 * mult);
+              state.score += pts;
+              SDK.setScore(state.score);
+              SDK.sfx.win();
+              SDK.happyTime();
+              state.shakeVisual = 0.5;
+              spawnBurst(mx, my, '#f0abfc', 42, 260);
+              state.shockwaves.push({ x: mx, y: my, r: 20, maxR: 260, life: 0.6, color: '#e879f9' });
+              addPopup(mx, my - 12, `✦ NOVA +${pts}`, '#f0abfc');
+            } else {
+              const nextTier = a.tier + 1;
+              const nr = TIERS[nextTier].r;
+              const clampedX = Math.max(WALL_PAD + nr, Math.min(W - WALL_PAD - nr, mx));
+              const clampedY = Math.min(FLOOR_Y - nr, my);
+              bodies.push({
+                id: nextBodyId++,
+                tier: nextTier,
+                x: clampedX,
+                y: clampedY,
+                vx: (a.vx + b.vx) * 0.35,
+                vy: Math.min(-45, (a.vy + b.vy) * 0.35 - 40),
+                r: nr,
+                mass: nr * nr,
+                angle: 0,
+                angVel: (Math.random() - 0.5) * 2,
+                age: 0,
+                squash: 0.22,
+                merged: false
+              });
+              if (nextTier > state.maxTierReached) {
+                state.maxTierReached = nextTier;
+                if (nextTier >= 6) SDK.happyTime();
+                renderChainStrip();
+              }
+              const pts = Math.round(TIERS[nextTier].pts * mult);
+              state.score += pts;
+              SDK.setScore(state.score);
+              if (state.combo >= 3) {
+                SDK.sfx.powerup();
+              } else {
+                SDK.sfx.merge();
+              }
+              if (nextTier >= 7) state.shakeVisual = Math.max(state.shakeVisual, 0.22);
+              spawnBurst(clampedX, clampedY, TIERS[nextTier].glow, 12 + nextTier * 2, 110 + nextTier * 14);
+              state.shockwaves.push({ x: clampedX, y: clampedY, r: nr * 0.5, maxR: nr * 1.9, life: 0.34, color: TIERS[nextTier].glow });
+              const label = state.combo > 1 ? `+${pts} (x${mult.toFixed(1)})` : `+${pts}`;
+              addPopup(clampedX, clampedY - nr * 0.5, label, TIERS[nextTier].c1);
+            }
+          }
+          // Compact merged bodies
+          for (let k = bodies.length - 1; k >= 0; k--) {
+            if (bodies[k].merged) bodies.splice(k, 1);
+          }
+        }
+      }
+    }
+
+    function update(dt) {
+      state.time += dt;
+
+      // Keyboard horizontal aim
+      const moveSpd = 270;
+      if (state.keys.left) state.aimX = clampAimX(state.aimX - moveSpd * dt);
+      if (state.keys.right) state.aimX = clampAimX(state.aimX + moveSpd * dt);
+
+      if (!state.canDrop) {
+        state.dropCooldown -= dt;
+        if (state.dropCooldown <= 0) {
+          state.canDrop = true;
+          state.dropCooldown = 0;
+        }
+      }
+
+      if (state.comboTimer > 0) {
+        state.comboTimer -= dt;
+        if (state.comboTimer <= 0) {
+          state.combo = 0;
+        }
+      }
+      if (state.combo > 1) {
+        comboCard.style.display = 'flex';
+        valComboEl.textContent = 'x' + (1 + (state.combo - 1) * 0.5).toFixed(1);
+      } else {
+        comboCard.style.display = 'none';
+      }
+
+      if (state.shakeVisual > 0) state.shakeVisual = Math.max(0, state.shakeVisual - dt);
+
+      stepPhysics(dt);
+
+      // Update body age & squash + Danger Line check
+      let anyAboveDanger = false;
+      for (const b of state.bodies) {
+        b.age += dt;
+        if (b.squash > 0) b.squash = Math.max(0, b.squash - dt * 1.4);
+        if (b.age > 0.75 && b.y - b.r < DANGER_Y) {
+          anyAboveDanger = true;
+        }
+      }
+      state.inDanger = anyAboveDanger;
+      if (anyAboveDanger) {
+        state.dangerTimer += dt;
+        if (state.dangerTimer >= 3.0) {
+          endGame();
+        }
+      } else {
+        state.dangerTimer = Math.max(0, state.dangerTimer - dt * 2.2);
+      }
+
+      // Particles, shockwaves & popups
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 220 * dt;
+        p.life -= dt;
+        if (p.life <= 0) state.particles.splice(i, 1);
+      }
+      for (let i = state.shockwaves.length - 1; i >= 0; i--) {
+        const sw = state.shockwaves[i];
+        sw.life -= dt;
+        sw.r += (sw.maxR - sw.r) * Math.min(1, dt * 10);
+        if (sw.life <= 0) state.shockwaves.splice(i, 1);
+      }
+      for (let i = state.popups.length - 1; i >= 0; i--) {
+        const pp = state.popups[i];
+        pp.y -= 42 * dt;
+        pp.life -= dt;
+        if (pp.life <= 0) state.popups.splice(i, 1);
+      }
+
+      shakeBtn.disabled = state.shakesLeft <= 0 || state.gameOver || !state.started || state.bodies.length === 0;
+    }
+
+    function computeGuideEndY(aimX, curR) {
+      let endY = FLOOR_Y - curR;
+      for (const b of state.bodies) {
+        const dx = Math.abs(b.x - aimX);
+        const sumR = b.r + curR;
+        if (dx < sumR) {
+          const hitY = b.y - Math.sqrt(sumR * sumR - dx * dx);
+          if (hitY > DROP_Y && hitY < endY) endY = hitY;
+        }
+      }
+      return endY;
+    }
+
+    function draw() {
+      ctx.save();
+      ctx.scale(dpr * displayScale, dpr * displayScale);
+
+      // Screen shake offset
+      if (state.shakeVisual > 0) {
+        const mag = state.shakeVisual * 14;
+        ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+      }
+
+      // Deep space background gradient
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#0b132b');
+      bg.addColorStop(0.55, '#091024');
+      bg.addColorStop(1, '#050914');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Nebula ambient glows
+      const neb = ctx.createRadialGradient(W * 0.25, H * 0.35, 10, W * 0.25, H * 0.35, 220);
+      neb.addColorStop(0, 'rgba(56, 189, 248, 0.08)');
+      neb.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = neb;
+      ctx.fillRect(0, 0, W, H);
+
+      const neb2 = ctx.createRadialGradient(W * 0.78, H * 0.7, 10, W * 0.78, H * 0.7, 200);
+      neb2.addColorStop(0, 'rgba(168, 85, 247, 0.08)');
+      neb2.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = neb2;
+      ctx.fillRect(0, 0, W, H);
+
+      // Twinkling stars
+      for (const st of bgStars) {
+        const a = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(state.time * st.sp + st.tw));
+        ctx.fillStyle = `rgba(226, 232, 240, ${a.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Glass container walls
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(WALL_PAD, DANGER_Y);
+      ctx.lineTo(WALL_PAD, FLOOR_Y);
+      ctx.lineTo(W - WALL_PAD, FLOOR_Y);
+      ctx.lineTo(W - WALL_PAD, DANGER_Y);
+      ctx.stroke();
+
+      // Danger line & countdown bar
+      const dangerPulse = state.inDanger ? (0.55 + 0.45 * Math.sin(state.time * 12)) : 0.26;
+      ctx.save();
+      ctx.setLineDash([7, 6]);
+      ctx.strokeStyle = state.inDanger ? `rgba(244, 63, 94, ${dangerPulse.toFixed(2)})` : 'rgba(248, 113, 113, 0.28)';
+      ctx.lineWidth = state.inDanger ? 2.4 : 1.4;
+      ctx.beginPath();
+      ctx.moveTo(WALL_PAD, DANGER_Y);
+      ctx.lineTo(W - WALL_PAD, DANGER_Y);
+      ctx.stroke();
+      ctx.restore();
+
+      if (state.dangerTimer > 0.05) {
+        const ratio = Math.min(1, state.dangerTimer / 3.0);
+        const rem = Math.max(0, 3.0 - state.dangerTimer).toFixed(1);
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.22)';
+        ctx.fillRect(WALL_PAD, DANGER_Y - 16, (W - WALL_PAD * 2) * ratio, 14);
+        ctx.fillStyle = '#fda4af';
+        ctx.font = '700 11px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(SDK.t(`⚠ 越界警告 ${rem}s`, `⚠ OVERFLOW ${rem}s`), W / 2, DANGER_Y - 5);
+      }
+
+      // Aim laser guide & held cosmic body
+      if (state.started && !state.gameOver && state.canDrop) {
+        const r = TIERS[state.currentTier].r;
+        const ax = clampAimX(state.aimX);
+        const endY = computeGuideEndY(ax, r);
+
+        ctx.save();
+        const laserGrad = ctx.createLinearGradient(ax, DROP_Y + r, ax, endY);
+        laserGrad.addColorStop(0, TIERS[state.currentTier].glow + '99');
+        laserGrad.addColorStop(1, TIERS[state.currentTier].glow + '18');
+        ctx.strokeStyle = laserGrad;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 6]);
+        ctx.beginPath();
+        ctx.moveTo(ax, DROP_Y + r);
+        ctx.lineTo(ax, endY);
+        ctx.stroke();
+
+        // Target landing ghost ring
+        ctx.setLineDash([]);
+        ctx.strokeStyle = TIERS[state.currentTier].glow + '40';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(ax, endY, r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        drawPlanet(ctx, ax, DROP_Y, r, state.currentTier, Math.sin(state.time * 1.5) * 0.15);
+      }
+
+      // Shockwaves
+      for (const sw of state.shockwaves) {
+        const a = Math.max(0, sw.life / 0.45);
+        ctx.strokeStyle = sw.color;
+        ctx.globalAlpha = a * 0.7;
+        ctx.lineWidth = 3 * a + 1;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
+      // Bodies
+      for (const b of state.bodies) {
+        const sx = 1 + b.squash;
+        const sy = 1 - b.squash * 0.8;
+        drawPlanet(ctx, b.x, b.y, b.r, b.tier, b.angle, sx, sy);
+      }
+
+      // Particles
+      for (const p of state.particles) {
+        const a = Math.max(0, p.life / p.maxLife);
+        ctx.globalAlpha = a;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r * a, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Floating score popups
+      ctx.textAlign = 'center';
+      for (const pp of state.popups) {
+        const a = Math.min(1, pp.life / 0.35);
+        ctx.globalAlpha = a;
+        ctx.font = '800 16px system-ui, sans-serif';
+        ctx.strokeStyle = 'rgba(2, 6, 23, 0.85)';
+        ctx.lineWidth = 4;
+        ctx.strokeText(pp.text, pp.x, pp.y);
+        ctx.fillStyle = pp.color;
+        ctx.fillText(pp.text, pp.x, pp.y);
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
+    }
+
+    function resize() {
+      const rect = stageWrap.getBoundingClientRect();
+      const availW = Math.max(240, rect.width);
+      const availH = Math.max(300, rect.height);
+      displayScale = Math.min(availW / W, availH / H);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.style.width = Math.floor(W * displayScale) + 'px';
+      canvas.style.height = Math.floor(H * displayScale) + 'px';
+      canvas.width = Math.floor(W * displayScale * dpr);
+      canvas.height = Math.floor(H * displayScale * dpr);
+    }
+
+    function clientToLogicalX(clientX) {
+      const rect = canvas.getBoundingClientRect();
+      return ((clientX - rect.left) / rect.width) * W;
+    }
+
+    function resetGame(autoStart) {
+      state.started = !!autoStart;
+      state.gameOver = false;
+      state.score = 0;
+      state.bodies = [];
+      state.particles = [];
+      state.popups = [];
+      state.shockwaves = [];
+      state.aimX = W / 2;
+      state.currentTier = 0;
+      state.nextTier = 1;
+      state.canDrop = true;
+      state.dropCooldown = 0;
+      state.shakesLeft = 2;
+      state.shakeVisual = 0;
+      state.combo = 0;
+      state.comboTimer = 0;
+      state.dangerTimer = 0;
+      state.inDanger = false;
+      state.maxTierReached = 0;
+      state.dragging = false;
+      SDK.setScore(0);
+      if (autoStart) SDK.gameplayStart();
+      refreshUI();
+    }
+
+    function endGame() {
+      if (state.gameOver) return;
+      state.gameOver = true;
+      SDK.gameplayStop();
+      SDK.sfx.fail();
+      const res = SDK.setScore(state.score);
+      const topTier = TIERS[state.maxTierReached];
+      SDK.showOverlay({
+        badgeZh: res.isNewBest ? '新纪录!' : '星轨过载',
+        badgeEn: res.isNewBest ? 'NEW RECORD!' : 'ORBIT OVERFLOW',
+        titleZh: '本局结束',
+        titleEn: 'Game Over',
+        descZh: `最高合成：${topTier.zh} · 善用「引力震荡」化解卡位危机！`,
+        descEn: `Highest Body: ${topTier.en} · Use Gravity Shake to clear tight jams!`,
+        score: res.score,
+        best: res.best,
+        btnZh: '再来一局',
+        btnEn: 'Play Again',
+        onAction: () => resetGame(true)
+      });
+      refreshUI();
+    }
+
+    // Input handlers
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!state.started || state.gameOver || SDK.isPaused()) return;
+      e.preventDefault();
+      state.dragging = true;
+      state.aimX = clampAimX(clientToLogicalX(e.clientX));
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!state.started || state.gameOver || SDK.isPaused()) return;
+      if (state.dragging || e.pointerType === 'mouse') {
+        state.aimX = clampAimX(clientToLogicalX(e.clientX));
+      }
+    });
+    canvas.addEventListener('pointerup', (e) => {
+      if (!state.dragging) return;
+      state.dragging = false;
+      if (!state.started || state.gameOver || SDK.isPaused()) return;
+      state.aimX = clampAimX(clientToLogicalX(e.clientX));
+      dropCurrent();
+    });
+    canvas.addEventListener('pointercancel', () => { state.dragging = false; });
+
+    shakeBtn.addEventListener('click', triggerGravityShake);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') state.keys.left = true;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') state.keys.right = true;
+      if (e.code === 'Space' || e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+        if (state.started && !state.gameOver && !SDK.isPaused()) {
+          e.preventDefault();
+          dropCurrent();
+        }
+      }
+      if (e.key === 'q' || e.key === 'Q' || e.key === 'Shift') {
+        triggerGravityShake();
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') state.keys.left = false;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') state.keys.right = false;
+    });
+
+    window.addEventListener('resize', resize);
+
+    let lastTs = performance.now();
+    function loop(ts) {
+      const dt = Math.min(0.033, Math.max(0, (ts - lastTs) / 1000));
+      lastTs = ts;
+      if (state.started && !state.gameOver && !SDK.isPaused()) {
+        update(dt);
+      }
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    SDK.mountHUD({
+      slug: SLUG,
+      titleZh: '星体合落',
+      titleEn: 'Orbit Drop',
+      onPause: () => { lastTs = performance.now(); },
+      onRestart: () => resetGame(true),
+      onLang: () => refreshUI()
+    });
+
+    resize();
+    resetGame(false);
+    SDK.showOverlay({
+      badgeZh: '物理合成',
+      badgeEn: 'COSMIC PHYSICS',
+      titleZh: '星体合落',
+      titleEn: 'Orbit Drop',
+      descZh: '瞄准并投放星体，相同星体碰撞将进化为更璀璨的11阶天体。每局可使用 2 次「引力震荡」打破僵局！',
+      descEn: 'Aim and drop cosmic bodies to merge through an 11-tier evolution chain up to Supernova. Use 2 Gravity Shakes per run to settle jams!',
+      btnZh: '开始合落',
+      btnEn: 'Launch Orbit',
+      onAction: () => resetGame(true)
+    });
+
+    requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>

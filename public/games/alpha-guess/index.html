@@ -1,0 +1,1765 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>序词破译 · Alpha Guess | Glint Arcade</title>
+  <!--
+    Alpha Guess (序词破译) — Remastered for Glint Arcade
+    Adapted from hryanjones/guess-my-word (MIT License, Copyright (c) 2020 H. Ryan Jones).
+    See LICENSE-ORIGINAL.txt in this directory for the full original MIT License.
+  -->
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100dvh; overflow: hidden;
+      background: radial-gradient(circle at 20% 15%, rgba(56,189,248,0.14), transparent 45%),
+                  radial-gradient(circle at 80% 85%, rgba(16,185,129,0.14), transparent 45%),
+                  #0b1220;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, "PingFang SC", "Segoe UI", Roboto, sans-serif;
+    }
+    .app {
+      padding: 58px 14px 14px;
+      height: 100dvh;
+      max-width: 680px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .top-controls {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+    .mode-group {
+      display: inline-flex; background: #131e33; border: 1px solid rgba(148,163,184,0.22);
+      border-radius: 10px; padding: 3px; gap: 4px;
+    }
+    .mode-btn {
+      border: none; background: transparent; color: #94a3b8; font-weight: 800; font-size: 13px;
+      padding: 6px 12px; border-radius: 7px; cursor: pointer; min-height: 34px;
+    }
+    .mode-btn.active { background: #f59e0b; color: #0b1220; }
+    .hint-btn {
+      border: 1px solid rgba(56,189,248,0.45); background: rgba(56,189,248,0.12);
+      color: #7dd3fc; font-weight: 700; font-size: 13px; padding: 6px 12px;
+      border-radius: 9px; cursor: pointer; min-height: 36px;
+    }
+    .hint-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .bracket-card {
+      background: #131e33; border: 1px solid rgba(148,163,184,0.22); border-radius: 14px;
+      padding: 12px 14px;
+    }
+    .bracket-labels {
+      display: flex; justify-content: space-between; align-items: center; font-size: 13px;
+      font-weight: 800; margin-bottom: 8px;
+    }
+    .b-before { color: #38bdf8; }
+    .b-mid { color: #fbbf24; font-size: 12px; }
+    .b-after { color: #10b981; }
+    .bar-track {
+      position: relative; height: 14px; border-radius: 999px; background: #0b1220;
+      border: 1px solid rgba(148,163,184,0.2); overflow: hidden;
+    }
+    .bar-fill {
+      position: absolute; top: 0; bottom: 0;
+      background: linear-gradient(90deg, #38bdf8, #10b981);
+      border-radius: 999px; transition: left 0.25s ease, width 0.25s ease;
+    }
+    .clue-banner {
+      display: none; margin-top: 8px; padding: 7px 10px; border-radius: 9px;
+      background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.35);
+      color: #fde68a; font-size: 13px; font-weight: 700; text-align: center;
+    }
+    .clue-banner.show { display: block; }
+    .input-form {
+      display: flex; gap: 8px;
+    }
+    .word-input {
+      flex: 1; min-height: 48px; padding: 0 14px; border-radius: 12px;
+      border: 2px solid rgba(148,163,184,0.28); background: #0f172a; color: #f8fafc;
+      font-size: 17px; font-weight: 700; letter-spacing: 0.04em; text-transform: lowercase;
+    }
+    .word-input:focus { outline: none; border-color: #f59e0b; }
+    .submit-btn {
+      min-height: 48px; padding: 0 20px; border: none; border-radius: 12px;
+      background: linear-gradient(135deg, #f59e0b, #fbbf24); color: #0b1220;
+      font-size: 15px; font-weight: 900; cursor: pointer; white-space: nowrap;
+    }
+    .feedback {
+      min-height: 22px; font-size: 13px; font-weight: 700; text-align: center; color: #cbd5e1;
+    }
+    .feedback.err { color: #fb7185; }
+    .feedback.ok { color: #34d399; }
+    .columns {
+      flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    }
+    .col {
+      background: #131e33; border: 1px solid rgba(148,163,184,0.2); border-radius: 14px;
+      padding: 10px 12px; display: flex; flex-direction: column; min-height: 0;
+    }
+    .col h3 {
+      margin: 0 0 8px; font-size: 13px; display: flex; justify-content: space-between;
+      align-items: center; padding-bottom: 6px; border-bottom: 1px solid rgba(148,163,184,0.16);
+    }
+    .col.before h3 { color: #38bdf8; }
+    .col.after h3 { color: #10b981; }
+    .guess-list {
+      flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;
+      padding-right: 2px;
+    }
+    .g-item {
+      display: flex; justify-content: space-between; align-items: center;
+      background: #0b1220; border: 1px solid rgba(148,163,184,0.15); border-radius: 8px;
+      padding: 6px 10px; font-size: 14px; font-weight: 700;
+    }
+    .g-item.closest { border-color: #f59e0b; background: rgba(245,158,11,0.12); color: #fef3c7; }
+    .g-step { font-size: 11px; color: #64748b; }
+    .alpha-quick {
+      display: flex; gap: 4px; flex-wrap: wrap; justify-content: center;
+    }
+    .q-chip {
+      border: 1px solid rgba(148,163,184,0.22); background: #131e33; color: #cbd5e1;
+      border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .q-chip:hover { border-color: #f59e0b; color: #fbbf24; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="top-controls">
+      <div class="mode-group">
+        <button type="button" class="mode-btn active" id="btn-daily"></button>
+        <button type="button" class="mode-btn" id="btn-endless"></button>
+      </div>
+      <button type="button" class="hint-btn" id="btn-hint" disabled></button>
+    </div>
+
+    <div class="bracket-card">
+      <div class="bracket-labels">
+        <span class="b-before" id="lbl-low">A</span>
+        <span class="b-mid" id="lbl-mid"></span>
+        <span class="b-after" id="lbl-high">Z</span>
+      </div>
+      <div class="bar-track">
+        <div class="bar-fill" id="bar-fill" style="left:0%;width:100%;"></div>
+      </div>
+      <div class="clue-banner" id="clue-banner"></div>
+    </div>
+
+    <form class="input-form" id="guess-form" autocomplete="off">
+      <input type="text" id="word-input" class="word-input" inputmode="text" spellcheck="false" autocapitalize="none" maxlength="20" />
+      <button type="submit" class="submit-btn" id="btn-submit"></button>
+    </form>
+
+    <div class="alpha-quick" id="quick-picks"></div>
+    <div class="feedback" id="feedback"></div>
+
+    <div class="columns">
+      <div class="col before">
+        <h3><span id="h-before"></span><span id="c-before">0</span></h3>
+        <div class="guess-list" id="list-before"></div>
+      </div>
+      <div class="col after">
+        <h3><span id="h-after"></span><span id="c-after">0</span></h3>
+        <div class="guess-list" id="list-after"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./glint-sdk.js"></script>
+  <script>
+    (function () {
+      const SDK = window.GlintSDK;
+
+      // Curated common English words with concise Chinese meaning clues (alphabetically sorted)
+      const RAW_WORDS = [
+        'ability|能力','about|关于','above|在上方','academy|学院','accent|口音','accept|接受','access|通道','account|账户','achieve|达成','acid|酸的',
+        'acorn|橡果','across|穿过','action|行动','active|活跃','actor|演员','actual|实际','adapt|适应','address|地址','admire|钦佩','admit|承认',
+        'adopt|采纳','adult|成年人','advance|前进','advice|建议','affair|事务','afford|负担得起','afraid|害怕','after|之后','again|再次','agency|机构',
+        'agenda|议程','agent|代理','agree|同意','ahead|在前方','airport|机场','alarm|警报','album|相册','alert|警觉','alien|外星人','align|对齐',
+        'alive|活着','allow|允许','almost|几乎','alone|独自','along|沿着','alpha|阿尔法','already|已经','alter|改变','always|总是','amaze|惊奇',
+        'amber|琥珀','ambition|雄心','among|在其中','amount|数量','amuse|逗乐','anchor|船锚','ancient|古老','angel|天使','anger|愤怒','angle|角度',
+        'animal|动物','ankle|脚踝','annual|每年的','answer|答案','antenna|天线','anthem|圣歌','antique|古董','anvil|铁砧','anxiety|焦虑','apart|分开',
+        'apology|道歉','appeal|呼吁','appear|出现','apple|苹果','apply|申请','approve|批准','apricot|杏子','april|四月','arcade|街机厅','arch|拱门',
+        'arctic|北极','arena|竞技场','argue|争论','arise|升起','armor|护甲','aroma|香气','around|周围','arrange|安排','array|阵列','arrive|到达',
+        'arrow|箭矢','artist|艺术家','ascend|攀升','aspect|方面','assign|分配','assist|协助','assume|假设','atlas|地图册','atom|原子','attach|附加',
+        'attack|攻击','attempt|尝试','attend|出席','attic|阁楼','audio|音频','august|八月','aurora|极光','author|作者','autumn|秋天','avenue|大道',
+        'average|平均','avoid|避免','awake|清醒','award|奖励','aware|察觉','awesome|极佳','axis|轴线','azure|蔚蓝','badge|徽章','bagel|贝果',
+        'bakery|面包房','balance|平衡','balcony|阳台','ballad|民谣','balloon|气球','bamboo|竹子','banana|香蕉','bandit|强盗','banner|旗帜','banquet|宴会',
+        'harbor|港湾','barrel|木桶','barrier|屏障','basalt|玄武岩','basket|篮子','beacon|灯塔','beagle|比格犬','beauty|美丽','beaver|河狸','become|成为',
+        'before|之前','begin|开始','behave|表现','behind|后面','belief|信念','belong|属于','below|下方','bench|长椅','benefit|益处','berry|浆果',
+        'beside|旁边','beyond|超越','bicycle|自行车','billow|翻涌','binary|二进制','biology|生物学','birch|桦树','bison|野牛','bitter|苦的','blade|刀刃',
+        'blanket|毯子','blaze|烈焰','blend|混合','bless|祝福','blizzard|暴风雪','block|方块','blossom|花朵','board|木板','boiler|锅炉','bold|大胆',
+        'bonfire|篝火','bonus|奖励','border|边界','borrow|借入','botany|植物学','bottle|瓶子','bottom|底部','boulder|巨石','bounce|弹跳','bounty|赏金',
+        'bouquet|花束','branch|树枝','brass|黄铜','brave|勇敢','bread|面包','breeze|微风','bridge|桥梁','bright|明亮','bronze|青铜','brook|小溪',
+        'brother|兄弟','browser|浏览器','brush|画笔','bubble|泡泡','bucket|水桶','buckle|扣环','budget|预算','buffer|缓冲','builder|建造者','bullet|子弹',
+        'bundle|捆绑','bunker|掩体','burden|负担','burger|汉堡','burner|燃烧器','butter|黄油','button|按钮','cabin|木屋','cabinet|橱柜','cable|电缆',
+        'cactus|仙人掌','caffeine|咖啡因','calendar|日历','camera|相机','campus|校园','canal|运河','canary|金丝雀','cancel|取消','candle|蜡烛','candy|糖果',
+        'cannon|加农炮','canopy|树冠','canvas|画布','canyon|峡谷','capable|有能力','capital|首都','capsule|胶囊','captain|船长','capture|捕获','caramel|焦糖',
+        'carbon|碳元素','career|职业','cargo|货物','carpet|地毯','carrot|胡萝卜','cartoon|卡通','carve|雕刻','cascade|瀑布','castle|城堡','catalog|目录',
+        'cater|迎合','cavern|洞穴','cedar|雪松','ceiling|天花板','celery|芹菜','cellar|地窖','cement|水泥','center|中心','century|世纪','ceramic|陶瓷',
+        'cereal|谷物','certain|确定','chalice|圣杯','chalk|粉笔','chamber|密室','chance|机会','change|改变','channel|频道','chapter|章节','charge|充能',
+        'chariot|战车','charm|魅力','charter|宪章','chaser|追逐者','check|检查','cheese|奶酪','cherry|樱桃','chess|国际象棋','chest|宝箱','chicken|鸡肉',
+        'chief|首领','chimney|烟囱','choice|选择','chorus|合唱','chrome|铬色','cider|苹果酒','cinder|余烬','cinema|电影院','cipher|密码','circle|圆形',
+        'circuit|电路','citadel|堡垒','citizen|公民','citrus|柑橘','civic|城市的','civil|文明的','claim|声明','clarity|清晰','classic|经典','clause|条款',
+        'clean|干净','clear|清澈','clever|聪明','client|客户','cliff|悬崖','climate|气候','climb|攀登','clinic|诊所','clock|时钟','closet|衣柜',
+        'cloud|云朵','clover|三叶草','cluster|簇群','coach|教练','coast|海岸','cobalt|钴蓝','cobra|眼镜蛇','cocoa|可可','coconut|椰子','coffee|咖啡',
+        'collar|衣领','collect|收集','college|大学','colony|殖民地','color|颜色','column|列柱','combat|战斗','combine|结合','comedy|喜剧','comet|彗星',
+        'comfort|舒适','comic|漫画','command|指令','comment|评论','common|常见','compact|紧凑','company|公司','compare|比较','compass|指南针','compete|竞争',
+        'compile|编译','complex|复杂','compose|作曲','concept|概念','concert|音乐会','concord|和谐','condor|秃鹰','confirm|确认','connect|连接','conquer|征服',
+        'consent|同意','console|控制台','contact|联系','contain|包含','content|内容','contest|竞赛','context|语境','control|控制','convert|转换','cookie|曲奇',
+        'copper|红铜','coral|珊瑚','corner|角落','corridor|走廊','cosmic|宇宙的','cosmos|宇宙','cottage|农舍','cotton|棉花','council|议会','counter|计数器',
+        'country|国家','couple|一对','courage|勇气','course|课程','court|庭院','cousin|表亲','cover|覆盖','cradle|摇篮','craft|工艺','crane|起重机',
+        'crater|陨石坑','crayon|蜡笔','cream|奶油','create|创造','credit|信用','creek|小溪','crescent|新月','crest|顶峰','cricket|板球','crimson|绯红',
+        'crisp|清脆','critic|评论家','crown|王冠','cruise|巡航','crunch|嘎吱声','crystal|水晶','culture|文化','cupboard|碗柜','curious|好奇','current|水流',
+        'curtain|窗帘','curve|曲线','cushion|坐垫','custom|定制','cycle|循环','cyclone|气旋','cymbal|铜钹','cypress|柏树','dagger|匕首','daily|每日',
+        'dairy|乳制品','daisy|雏菊','damage|伤害','dancer|舞者','danger|危险','daring|勇敢','darken|变暗','data|数据','dawn|黎明','daylight|日光',
+        'dazzle|耀眼','beacon|信标','debate|辩论','decade|十年','decent|体面','decide|决定','decimal|小数','declare|宣布','decode|解码','decor|装饰',
+        'deep|深邃','defend|防守','define|定义','degree|度数','delay|延迟','delight|愉悦','deliver|投递','delta|三角洲','demand|需求','density|密度',
+        'depart|出发','depend|依赖','deposit|存款','depth|深度','deputy|副手','derive|推导','desert|沙漠','design|设计','desire|渴望','desktop|桌面',
+        'dessert|甜点','destiny|命运','detail|细节','detect|侦测','device|设备','devote|奉献','diagram|图表','dial|表盘','diamond|钻石','diary|日记',
+        'diesel|柴油','differ|不同','digest|消化','digital|数字的','dignity|尊严','dilemma|困境','diner|餐馆','dinner|晚餐','dinosaur|恐龙','diploma|文凭',
+        'direct|直接','discover|发现','discuss|讨论','display|显示','dispute|争议','distant|遥远','district|区域','diver|潜水员','divide|分割','divine|神圣',
+        'doctor|医生','dolphin|海豚','domain|域名','domino|多米诺','donate|捐赠','donkey|驴子','donut|甜甜圈','doorway|门口','dorm|宿舍','double|双倍',
+        'doubt|怀疑','dough|面团','dragon|巨龙','drama|戏剧','drawer|抽屉','dream|梦想','drift|漂移','drill|钻头','drink|饮品','driver|司机',
+        'drizzle|毛毛雨','drone|无人机','droplet|水滴','drum|鼓','dryad|树精','duel|决斗','dune|沙丘','dungeon|地牢','duplex|复式','durable|耐用',
+        'dusk|黄昏','dynamo|发电机','eagle|雄鹰','early|早起','earth|地球','easel|画架','eastern|东方的','echo|回声','eclipse|日食','ecology|生态',
+        'economy|经济','editor|编辑','educate|教育','effect|效果','effort|努力','eight|八','either|任一','elastic|弹性','elbow|手肘','elder|长者',
+        'elect|选举','element|元素','elevate|提升','eleven|十一','elite|精英','elixir|灵药','elm|榆树','embark|启程','ember|余烬','emblem|徽章',
+        'embrace|拥抱','emerald|翡翠','emerge|浮现','emotion|情绪','emperor|皇帝','empire|帝国','employ|雇佣','empty|空置','enable|启用','enact|颁布',
+        'enamel|珐琅','enchant|施魔','encode|编码','encore|安可','endless|无尽','endorse|背书','endure|忍耐','energy|能量','engine|引擎','enhance|增强',
+        'enjoy|享受','enlist|招募','enough|足够','enrich|丰富','enroll|注册','ensign|旗帜','ensure|确保','enter|进入','entire|完整','entity|实体',
+        'entry|入口','envelope|信封','envy|羡慕','enzyme|酶','epic|史诗','episode|剧集','epoch|纪元','equal|平等','equator|赤道','equip|装备',
+        'equity|公平','era|时代','eraser|橡皮','erect|竖立','erode|侵蚀','errand|差事','error|错误','escape|逃脱','escort|护送','essay|短文',
+        'essence|本质','estate|庄园','esteem|尊重','etch|蚀刻','eternal|永恒','ether|以太','ethics|伦理','ethnic|民族','eulogy|颂词','eureka|发现了',
+        'evade|规避','evening|傍晚','event|事件','ever|曾经','evident|明显','evolve|进化','exact|精确','exalt|赞扬','exam|考试','example|例子',
+        'exceed|超越','excel|擅长','except|除了','excess|过量','excite|激动','excuse|借口','execute|执行','exempt|豁免','exert|施加','exhale|呼气',
+        'exhibit|展览','exile|流放','exist|存在','exit|出口','exodus|出走','exotic|异域','expand|扩张','expect|期待','expedite|加速','expel|驱逐',
+        'expend|消耗','expert|专家','expire|过期','explain|解释','explode|爆炸','explore|探索','export|导出','expose|暴露','express|表达','extend|延伸',
+        'extent|程度','extra|额外','extract|提取','extreme|极限','eyebrow|眉毛','fabric|织物','facade|立面','facet|切面','factor|因素','factory|工厂',
+        'faculty|才能','faded|褪色','failure|失败','faint|微弱','fair|公平','fairy|仙女','faith|信念','falcon|猎鹰','fallout|余波','false|虚假',
+        'family|家庭','famine|饥荒','famous|著名','fanatic|狂热','fancy|精致','fang|獠牙','fantasy|幻想','farce|闹剧','fare|车费','farmer|农夫',
+        'fashion|时尚','fasten|系紧','fatal|致命','father|父亲','fathom|领会','fatigue|疲劳','faucet|水龙头','fault|故障','fauna|动物群','favor|偏好',
+        'fawn|小鹿','feast|盛宴','feather|羽毛','feature|特性','february|二月','federal|联邦','feeble|微弱','feedback|反馈','feeling|感受','feline|猫科',
+        'fellow|同伴','felony|重罪','female|女性','fence|栅栏','fender|护板','fennel|茴香','ferment|发酵','fern|蕨类','ferret|雪貂','ferry|渡轮',
+        'fertile|肥沃','fervor|热情','festive|节日','fetch|取回','feudal|封建','fever|发烧','fiber|纤维','fiction|小说','fiddle|小提琴','field|田野',
+        'fiery|炽热','fifteen|十五','fifth|第五','fifty|五十','fig|无花果','fighter|战士','figure|图形','filet|鱼片','filter|过滤','final|最终',
+        'finance|金融','finch|雀鸟','finder|发现者','finest|最好','finger|手指','finish|完成','finite|有限','firefly|萤火虫','firm|坚定','first|第一',
+        'fiscal|财政','fisher|渔夫','fitness|健身','five|五','fixture|装置','fizz|气泡声','flag|旗帜','flagon|大酒壶','flair|天资','flake|薄片',
+        'flame|火焰','flank|侧面','flannel|法兰绒','flare|耀斑','flash|闪光','flask|烧瓶','flat|平坦','flavor|风味','flaw|瑕疵','flax|亚麻',
+        'fleet|舰队','flesh|果肉','flex|弯曲','flicker|闪烁','flight|飞行','flint|燧石','flip|翻转','flirt|调情','float|漂浮','flock|鸟群',
+        'flood|洪水','floor|楼层','flora|植物群','floral|花卉','florist|花商','floss|牙线','flour|面粉','flower|花朵','fluent|流利','fluffy|蓬松',
+        'fluid|流体','fluke|侥幸','flume|水槽','flurry|一阵','flush|齐平','flute|长笛','flutter|振翅','flux|通量','flyer|传单','foam|泡沫',
+        'focal|焦点','focus|专注','fodder|饲料','foggy|多雾','foil|箔片','folder|文件夹','foliage|枝叶','folk|民间','follow|跟随','fond|喜爱',
+        'fondue|奶酪锅','font|字体','food|食物','footage|镜头','footer|页脚','forage|觅食','forbid|禁止','force|力量','ford|浅滩','forearm|前臂',
+        'foreign|外国','forest|森林','forever|永远','forge|锻造','forget|忘记','forgive|原谅','fork|叉子','formal|正式','format|格式','former|前者',
+        'formula|公式','fort|堡垒','forth|向前','fortify|加固','fortune|运气','forum|论坛','forward|向前','fossil|化石','foster|培养','found|建立',
+        'fountain|喷泉','four|四','fox|狐狸','foyer|门厅','fraction|分数','fragile|脆弱','frame|画框','frank|坦率','frantic|狂乱','fraud|欺诈',
+        'fray|磨损','freak|奇人','freckle|雀斑','freedom|自由','freeze|冰冻','freight|货运','french|法式','frenzy|狂热','fresh|新鲜','fret|品丝',
+        'friar|修士','friday|星期五','fridge|冰箱','friend|朋友','frigate|护卫舰','fright|惊吓','fringe|边缘','frisk|轻跃','fritter|油炸饼','frog|青蛙',
+        'frolic|嬉戏','front|前方','frost|寒霜','froth|泡沫','frown|皱眉','frozen|冰封','frugal|节俭','fruit|水果','fryer|炸锅','fudge|软糖',
+        'fuel|燃料','fulfill|履行','full|满的','fumble|摸索','fume|烟雾','function|函数','fund|基金','fungus|真菌','funnel|漏斗','funny|有趣',
+        'fur|毛皮','furnace|熔炉','furnish|布置','furrow|犁沟','further|更远','fury|狂怒','fuse|熔合','fusion|聚变','fuss|大惊小怪','future|未来',
+        'gadget|小工具','galaxy|星系','gale|狂风','gallery|画廊','galley|船厨','gallon|加仑','gallop|疾驰','game|游戏','gamma|伽马','gander|公鹅',
+        'garage|车库','garden|花园','garlic|大蒜','garment|服装','garnet|石榴石','garnish|点缀','garrison|驻军','garter|吊袜带','gasket|垫圈','gasoline|汽油',
+        'gate|大门','gather|收集','gauge|仪表','gaunt|消瘦','gauze|纱布','gavel|法槌','gaze|凝视','gazelle|羚羊','gear|齿轮','gecko|壁虎',
+        'gelatin|明胶','gem|宝石','gemini|双子座','gender|性别','general|通用','generic|泛用','genesis|起源','genie|精灵','genius|天才','genre|类型',
+        'gentle|温和','genuine|真实','geology|地质学','geometry|几何','gerbil|沙鼠','germ|胚芽','gesture|手势','geyser|间歇泉','ghost|幽灵','giant|巨人',
+        'gibbon|长臂猿','gift|礼物','giggle|咯咯笑','gild|镀金','gill|鱼鳃','gimbal|云台','ginger|生姜','giraffe|长颈鹿','girder|大梁','girdle|腰带',
+        'girl|女孩','gist|要点','give|给予','glacier|冰川','glad|高兴','glade|林间空地','glamor|魅力','glance|一瞥','gland|腺体','glare|强光',
+        'glass|玻璃','glaze|釉面','gleam|微光','glean|收集','glee|欢欣','glen|峡谷','glide|滑翔','glimmer|微光','glimpse|瞥见','glint|闪光',
+        'glisten|闪耀','glitch|故障','glitter|闪粉','global|全球','globe|地球仪','gloom|幽暗','glory|荣耀','gloss|光泽','glove|手套','glow|发光',
+        'glucose|葡萄糖','glue|胶水','glum|闷闷不乐','gluten|麸质','glyph|符文','gnarled|多节','gnome|地精','goal|目标','goat|山羊','goblet|高脚杯',
+        'goblin|哥布林','goggles|护目镜','gold|黄金','golden|金色','golf|高尔夫','gondola|贡多拉','gong|铜锣','good|良好','goose|大鹅','gopher|地鼠',
+        'gorge|峡谷','gorilla|大猩猩','gospel|福音','gossip|八卦','gothic|哥特式','gouache|水粉','gourd|葫芦','gourmet|美食家','govern|治理','gown|礼服',
+        'grab|抓取','grace|优雅','grade|等级','gradient|渐变','graft|嫁接','grain|谷粒','grammar|语法','grand|宏大','granite|花岗岩','grant|授予',
+        'grape|葡萄','graph|图表','graphic|图形','grapple|抓钩','grasp|掌握','grass|青草','grate|炉排','gravel|砾石','gravity|重力','gravy|肉汁',
+        'gray|灰色','graze|放牧','grease|油脂','great|伟大','greed|贪婪','green|绿色','greet|问候','grenade|手雷','grey|灰色','grid|网格',
+        'grief|悲伤','griffin|狮鹫','grill|烤架','grim|严峻','grime|污垢','grin|咧嘴笑','grind|研磨','grip|握力','grit|砂砾','grizzly|灰熊',
+        'groan|呻吟','grocer|杂货商','groin|拱肋','groom|梳理','groove|凹槽','grope|摸索','gross|总计','grotto|岩洞','ground|地面','group|小组',
+        'grouse|松鸡','grove|树林','grow|成长','growl|低吼','growth|增长','grub|幼虫','grudge|怨恨','gruel|麦片粥','grumble|抱怨','grumpy|暴躁',
+        'grunt|呼噜','guard|守卫','guava|番石榴','guess|猜测','guest|客人','guide|向导','guild|公会','guilt|内疚','guinea|几内亚','guitar|吉他',
+        'gulch|深谷','gulf|海湾','gull|海鸥','gulp|大口吞','gum|口香糖','gummy|软糖','gumption|胆识','gun|枪械','guppy|孔雀鱼','gurgle|汩汩声',
+        'guru|大师','gush|涌出','gust|阵风','gusto|热情','gutter|水槽','gym|健身房','gymnast|体操员','gypsum|石膏','gyro|陀螺仪','habit|习惯',
+        'habitat|栖息地','hack|技巧','haddock|黑线鳕','hail|冰雹','hair|头发','halcyon|宁静','hale|健壮','half|一半','halibut|比目鱼','hall|大厅',
+        'halo|光环','halt|停止','halve|减半','hamlet|小村庄','hammer|锤子','hammock|吊床','hamper|阻碍','hamster|仓鼠','hand|手掌','handful|一把',
+        'handle|手柄','handy|顺手','hangar|机库','hanger|衣架','happen|发生','happy|快乐','harbor|港口','hard|坚硬','hardy|耐寒','hare|野兔',
+        'harm|伤害','harmony|和谐','harness|挽具','harp|竖琴','harpoon|鱼叉','harrow|耙','harsh|严酷','harvest|收获','hash|哈希','hassle|麻烦',
+        'haste|匆忙','hatch|舱口','hatchet|短斧','hate|厌恶','haul|拖运','haunt|萦绕','haven|避风港','havoc|浩劫','hawk|老鹰','hazard|危险',
+        'hazel|榛子','hazy|朦胧','head|头部','header|页眉','heal|治疗','health|健康','heap|堆叠','hear|听见','heart|心脏','hearth|炉膛',
+        'heat|热量','heather|石楠','heave|举起','heaven|天堂','heavy|沉重','heckle|起哄','hectare|公顷','hedge|树篱','heed|留心','heel|脚跟',
+        'heft|重量','heifer|小母牛','height|高度','heir|继承人','helium|氦气','helix|螺旋','hello|你好','helm|船舵','helmet|头盔','help|帮助',
+        'hem|折边','hemlock|铁杉','hemp|大麻纤维','hen|母鸡','hence|因此','henna|指甲花','herald|使者','herb|草药','herbal|草本','herd|兽群',
+        'here|这里','hermit|隐士','hero|英雄','heroic|英勇','heron|苍鹭','herring|鲱鱼','hertz|赫兹','hesitate|犹豫','hexagon|六边形','heyday|鼎盛期',
+        'hiatus|间歇','hibachi|火盆','hickory|山核桃','hidden|隐藏','hide|躲藏','high|高处','highway|公路','hike|徒步','hiker|徒步者','hill|山丘',
+        'hilt|剑柄','hind|后方','hinder|阻碍','hinge|铰链','hint|提示','hippo|河马','hire|雇佣','hiss|嘶嘶声','history|历史','hitch|搭便车',
+        'hive|蜂巢','hoard|囤积','hoarse|沙哑','hoax|恶作剧','hobby|爱好','hobble|蹒跚','hockey|冰球','hoist|吊起','hold|握住','holder|支架',
+        'hole|洞口','holiday|假日','hollow|中空','holly|冬青','hologram|全息图','holster|枪套','holy|神圣','homage|致敬','home|家园','homely|朴素',
+        'homey|温馨','honest|诚实','honey|蜂蜜','honk|鸣笛','honor|荣誉','hood|兜帽','hoof|蹄子','hook|挂钩','hoop|圆环','hoot|猫头鹰叫',
+        'hop|单脚跳','hope|希望','hopper|料斗','horde|部落','horizon|地平线','hormone|激素','horn|号角','hornet|大黄蜂','horror|惊悚','horse|骏马',
+        'hose|软管','host|主人','hostage|人质','hostel|青旅','hostile|敌对','hot|炎热','hotel|酒店','hound|猎犬','hour|小时','house|房屋',
+        'hover|悬停','howl|嚎叫','hub|枢纽','hubbub|喧嚣','hubcap|轮毂盖','huddle|挤在一起','hue|色调','huff|怒气','hug|拥抱','huge|巨大',
+        'hulk|庞然大物','hull|船体','hum|哼唱','human|人类','humane|人道','humble|谦逊','humid|潮湿','humor|幽默','hump|驼峰','humus|腐殖质',
+        'hunch|直觉','hundred|一百','hunger|饥饿','hungry|饥饿的','hunk|大块','hunt|狩猎','hunter|猎人','hurdle|跨栏','hurl|猛投','hurry|赶快',
+        'hurt|受伤','husband|丈夫','hush|安静','husk|外壳','husky|哈士奇','hustle|忙碌','hut|小屋','hutch|兔笼','hybrid|混合','hydra|九头蛇',
+        'hydrant|消防栓','hydrate|补水','hydro|水力','hyena|鬣狗','hygiene|卫生','hymn|赞美诗','hype|热潮','hyper|超级','hyphen|连字符','hypnosis|催眠',
+        'ice|寒冰','iceberg|冰山','icicle|冰柱','icing|糖霜','icon|图标','iconic|标志性','icy|冰冷','idea|想法','ideal|理想','idiom|成语',
+        'idiot|傻瓜','idle|闲置','idol|偶像','idyll|田园诗','igloo|冰屋','ignite|点燃','ignore|忽略','iguana|鬣蜥','illicit|非法','illness|疾病',
+        'image|图像','imagine|想象','imbibe|吸收','imbue|灌输','imitate|模仿','immense|巨大','immerse|沉浸','immune|免疫','impact|冲击','impair|削弱',
+        'impala|黑斑羚','impart|传授','impede|阻碍','impel|驱使','imperil|危及','impetus|动力','implant|植入','imply|暗示','import|导入','impose|强加',
+        'impress|打动','imprint|印记','improve|改进','impulse|脉冲','inane|空洞','inborn|天生','incense|熏香','inch|英寸','incise|切开','incite|煽动',
+        'incline|斜坡','include|包含','income|收入','incur|招致','index|索引','indian|印度','indict|起诉','indigo|靛蓝','indoor|室内','induce|诱导',
+        'induct|引入','indulge|放纵','inert|惰性','infant|婴儿','infantry|步兵','infect|感染','infer|推断','inferno|炼狱','infest|肆虐','infield|内场',
+        'infix|中缀','inflate|充气','inflect|变调','inflict|施加','inflow|流入','influx|涌入','info|信息','inform|通知','infra|底层','infuse|注入',
+        'ingest|摄取','ingot|金属锭','inhabit|栖息','inhale|吸入','inherit|继承','inhibit|抑制','initial|初始','inject|注射','injure|伤害','injury|伤痛',
+        'ink|墨水','inkling|端倪','inland|内陆','inlay|镶嵌','inlet|小湾','inmate|囚犯','inn|客栈','innate|固有','inner|内部','inning|局',
+        'input|输入','inquest|审讯','inquire|询问','inquiry|调查','inroad|进展','insane|疯狂','inscribe|铭刻','insect|昆虫','insert|插入','inset|插图',
+        'inside|里面','insight|洞察','insist|坚持','inspect|检查','inspire|启发','install|安装','instant|瞬间','instead|代替','instep|脚背','instill|灌输',
+        'instinct|本能','insult|侮辱','insure|投保','intact|完好','intake|摄入','integer|整数','intend|打算','intense|强烈','intent|意图','inter|埋葬',
+        'interim|临时','interior|内部','intern|实习生','into|进入','intone|吟诵','intro|简介','intrude|闯入','intuit|直觉','inundate|淹没','invade|入侵',
+        'invalid|无效','invent|发明','inverse|反向','invert|倒置','invest|投资','invite|邀请','invoice|发票','invoke|调用','involve|涉及','inward|向内',
+        'iodine|碘','ion|离子','ionic|离子的','iota|极少量','irate|愤怒','iris|虹膜','iron|铁','ironic|讽刺','irony|反讽','island|岛屿',
+        'isle|小岛','islet|小礁岛','isolate|隔离','isotope|同位素','issue|议题','isthmus|地峡','italic|斜体','itch|发痒','item|物品','iterate|迭代',
+        'ivory|象牙','ivy|常春藤','jabber|喋喋不休','jackal|胡狼','jacket|夹克','jackpot|头奖','jade|翡翠','jagged|锯齿状','jaguar|美洲虎','jail|监狱',
+        'jalapeno|墨西哥椒','jam|果酱','jamb|门框','jangle|叮当响','janitor|管理员','january|一月','jar|广口瓶','jargon|术语','jasmine|茉莉花','jasper|碧玉',
+        'jaunt|短途旅行','javelin|标枪','jaw|下巴','jawbone|颌骨','jay|松鸦','jazz|爵士乐','jazzy|华丽','jealous|嫉妒','jeans|牛仔裤','jeep|吉普车',
+        'jeer|嘲笑','jell|凝结','jelly|果冻','jenga|积木','jenny|珍妮','jeopardy|危险','jerky|肉干','jersey|球衣','jest|玩笑','jester|小丑',
+        'jet|喷气机','jetty|防波堤','jewel|珠宝','jewelry|首饰','jib|三角帆','jibe|一致','jiffy|片刻','jig|吉格舞','jiggle|轻晃','jigsaw|拼图',
+        'jilt|抛弃','jingle|叮铃声','jinx|厄运','jitney|小巴','jitter|抖动','jive|摇摆舞','job|工作','jockey|骑师','jocular|诙谐','jog|慢跑',
+        'jogger|慢跑者','join|加入','joiner|细木工','joint|关节','joist|托梁','joke|笑话','joker|小丑牌','jolly|愉快','jolt|震动','jonquil|黄水仙',
+        'jostle|推挤','jot|速记','joule|焦耳','journal|日志','journey|旅程','joust|马上比武','jovial|快活','jowl|下颌','joy|喜悦','joyful|快乐',
+        'joyous|欣喜','joystick|摇杆','jubilant|欢腾','jubilee|周年庆','judge|裁判','judicial|司法','judo|柔道','jug|水壶','juggle|杂耍','jugular|颈部的',
+        'juice|果汁','juicy|多汁','jukebox|点唱机','julep|薄荷酒','july|七月','jumble|混杂','jumbo|特大号','jump|跳跃','jumper|套头衫','junction|交叉口',
+        'juncture|关键时刻','june|六月','jungle|丛林','junior|初级','juniper|杜松','junk|杂物','junket|宴会','junta|执政团','jurist|法学家','juror|陪审员',
+        'jury|陪审团','just|公正','justice|正义','justify|证明','jut|突出','jute|黄麻','juvenile|少年','kabob|烤肉串','kale|羽衣甘蓝','kaleidoscope|万花筒',
+        'kangaroo|袋鼠','kaolin|高岭土','kapok|木棉','karat|克拉','karate|空手道','karma|因果','katana|武士刀','kayak|皮划艇','kazoo|卡祖笛','kebab|烤串',
+        'keel|龙骨','keen|敏锐','keep|保持','keeper|守护者','keg|小桶','kelp|海带','kelvin|开尔文','kennel|狗窝','kerchief|方巾','kernel|内核',
+        'kerosene|煤油','kestrel|红隼','ketchup|番茄酱','kettle|水壶','key|钥匙','keyboard|键盘','keyhole|钥匙孔','keynote|主旨','keypad|小键盘','keystone|基石',
+        'keyword|关键词','khaki|卡其色','khan|可汗','kick|踢腿','kickoff|开球','kid|孩子','kiddo|小家伙','kidnap|绑架','kidney|肾脏','killjoy|扫兴人',
+        'kiln|窑炉','kilo|千克','kilogram|公斤','kilowatt|千瓦','kilt|苏格兰裙','kimono|和服','kin|亲属','kind|善良','kindle|点燃','kindly|和蔼',
+        'kindred|同源','kinetic|动能的','kinfolk|亲戚','king|国王','kingdom|王国','kingpin|核心人物','kink|扭结','kinky|卷曲','kinship|亲情','kiosk|亭子',
+        'kipper|熏鲱鱼','kirk|教堂','kismet|命运','kiss|亲吻','kit|工具包','kitchen|厨房','kite|风筝','kith|熟人','kitten|小猫','kitty|猫咪',
+        'kiwi|猕猴桃','klutz|笨手笨脚','knack|诀窍','knapsack|背包','knave|无赖','knead|揉捏','knee|膝盖','kneecap|膝盖骨','kneel|跪下','knell|丧钟',
+        'knickers|灯笼裤','knife|小刀','knight|骑士','knit|编织','knitter|编织者','knob|旋钮','knobby|多瘤','knock|敲击','knocker|门环','knoll|小圆丘',
+        'knot|绳结','knotty|棘手','know|知道','knowing|会意','known|已知','knuckle|指节','koala|考拉','kobold|狗头人','koi|锦鲤','kola|可乐果',
+        'komodo|科莫多龙','kooky|古怪','kopeck|戈比','kosher|洁食','kowtow|叩头','kraal|牲口栏','kraken|海怪','krill|磷虾','krona|克朗','krypton|氪气',
+        'kudos|赞誉','kudzu|葛藤','kumquat|金橘','kungfu|功夫','label|标签','labial|唇音','labor|劳动','labrador|拉布拉多','labyrinth|迷宫','lace|蕾丝',
+        'lack|缺乏','laconic|简洁','lacquer|漆器','ladder|梯子','laden|满载','ladle|长柄勺','lady|女士','ladybug|瓢虫','lag|延迟','lager|拉格啤酒',
+        'lagoon|泻湖','lair|巢穴','lake|湖泊','lamb|羔羊','lame|跛脚','lament|哀叹','laminate|层压','lamp|台灯','lampoon|讽刺','lance|长矛',
+        'lancer|骑枪兵','lancet|柳叶刀','land|陆地','lander|着陆器','landing|着陆','landlord|房东','landmark|地标','lane|车道','language|语言','languid|倦怠',
+        'lanky|瘦长','lanolin|羊毛脂','lantern|灯笼','lanyard|挂绳','lap|一圈','lapel|翻领','lapidary|宝石匠','lapis|青金石','lapse|间隔','laptop|笔记本',
+        'larch|落叶松','lard|猪油','larder|食品室','large|宽大','largely|主要','largo|广板','lark|云雀','larva|幼虫','larynx|喉部','laser|激光',
+        'lash|鞭打','lass|少女','lasso|套索','last|最后','lasting|持久','latch|门闩','late|迟到','lately|最近','latent|潜在','later|稍后',
+        'lateral|侧面的','latex|乳胶','lath|板条','lathe|车床','lather|泡沫','latin|拉丁','latitude|纬度','latte|拿铁','latter|后者','lattice|晶格',
+        'laud|赞美','laugh|大笑','laughter|笑声','launch|发射','launder|洗涤','laundry|洗衣房','laurel|月桂','lava|熔岩','lavatory|盥洗室','lavender|薰衣草',
+        'lavish|奢华','law|法律','lawful|合法','lawn|草坪','lawsuit|诉讼','lawyer|律师','lax|松懈','laxity|松弛','layer|图层','layman|外行',
+        'layoff|裁员','layout|布局','laze|偷懒','lazy|懒惰','leach|渗滤','lead|引领','leaden|铅灰色','leader|领袖','leaf|树叶','leaflet|小册子',
+        'leafy|枝繁叶茂','league|联盟','leak|泄漏','leaky|漏水','lean|倾斜','leap|飞跃','learn|学习','learner|学习者','lease|租赁','leash|牵引绳',
+        'least|最少','leather|皮革','leave|离开','leaven|酵母','lectern|讲台','lecture|讲座','ledge|岩架','ledger|账本','leech|水蛭','leek|韭葱',
+        'leer|斜睨','leery|警惕','leeward|下风处','left|左侧','leftover|剩余物','leg|腿部','legacy|遗产','legal|合法','legate|使节','legend|传奇',
+        'legging|打底裤','legible|清晰','legion|军团','legume|豆类','leisure|休闲','lemon|柠檬','lemonade|柠檬水','lemur|狐猴','lend|借出','lender|出借人',
+        'length|长度','lengthy|冗长','lenient|宽大','lens|镜片','lentil|扁豆','leo|狮子座','leopard|花豹','leotard|紧身衣','leprechaun|矮妖','less|更少',
+        'lessen|减少','lesser|次要','lesson|课程','lessor|出租人','lest|以免','let|允许','lethal|致命','lethargy|昏睡','letter|字母','lettuce|生菜',
+        'levee|堤坝','level|关卡','lever|杠杆','leverage|杠杆率','levitate|悬浮','levity|轻浮','levy|征收','lexical|词汇的','lexicon|词典','liable|有责任',
+        'liaison|联络','liar|说谎者','libel|诽谤','liberal|自由派','liberate|解放','liberty|自由','libido|本能','libra|天秤座','library|图书馆','libretto|歌剧脚本',
+        'license|许可证','lichen|地衣','lick|舔','licorice|甘草','lid|盖子','lie|躺卧','lief|乐意','liege|领主','lien|留置权','lieu|代替',
+        'life|生命','lifelong|终生','liftoff|升空','lift|抬起','ligament|韧带','light|光芒','lighten|照亮','lighter|打火机','lightly|轻轻地','lignin|木质素',
+        'like|喜欢','likely|可能','liken|比作','likeness|相似','lilac|丁香花','lilt|轻快语调','lily|百合花','limb|肢体','limber|柔软','limbo|悬而未决',
+        'lime|青柠','limerick|打油诗','limit|限制','limp|无力','limpet|帽贝','limpid|清澈','linden|椴树','line|线条','lineage|血统','lineal|直系的',
+        'linear|线性','linen|亚麻布','liner|游轮','lineup|阵容','linger|徘徊','lingo|行话','linguist|语言学家','lining|衬里','link|链接','linkage|联动',
+        'linnet|红雀','linoleum|油毡','linseed|亚麻籽','lint|绒毛','lintel|门楣','lion|狮子','lioness|母狮','lip|嘴唇','lipid|脂质','lipstick|口红',
+        'liquefy|液化','liqueur|利口酒','liquid|液体','liquor|烈酒','lira|里拉','lisp|大舌头','list|列表','listen|倾听','listener|听众','listing|清单',
+        'listless|无精打采','lit|点亮','litany|连篇','litchi|荔枝','lite|轻量版','liter|公升','literal|字面的','literary|文学的','literate|有文化的','lithe|柔韧',
+        'lithium|锂','litigate|诉讼','litmus|试纸','litter|杂物','little|小小','liturgy|礼仪','live|现场','livelihood|生计','lively|活泼','liven|活跃',
+        'liver|肝脏','livery|制服','livestock|牲畜','livid|铁青','living|生活','lizard|蜥蜴','llama|羊驼','load|加载','loader|装载机','loaf|一条面包',
+        'loafer|乐福鞋','loam|壤土','loan|贷款','loaner|出借物','loath|不情愿','loathe|厌恶','lob|高抛球','lobby|大堂','lobe|叶瓣','lobster|龙虾',
+        'local|本地','locale|场所','locality|地区','localize|本地化','locate|定位','location|位置','loch|湖湾','lock|锁具','locker|储物柜','locket|吊坠盒',
+        'lockjaw|牙关紧闭','lockout|停工','locksmith|锁匠','loco|疯狂','locust|蝗虫','lode|矿脉','lodge|旅舍','lodger|房客','lodging|住宿','loft|阁楼',
+        'lofty|崇高','log|日志','logan|洛根莓','logbook|航海日志','logger|伐木工','logic|逻辑','logical|合逻辑','login|登录','logo|标志','logotype|标识字',
+        'loin|腰部','loiter|闲逛','loll|懒洋洋','lollipop|棒棒糖','lone|孤独','lonely|寂寞','loner|独行侠','lonesome|孤单','long|漫长','longing|渴望',
+        'longitude|经度','look|注视','lookout|瞭望台','loom|织布机','loon|潜鸟','loony|疯癫','loop|循环','loophole|漏洞','loose|松散','loosen|松开',
+        'loot|战利品','looter|掠夺者','lop|修剪','lope|大步跑','lopsided|歪斜','lord|领主','lordly|高贵','lore|传说','lorgnette|长柄眼镜','loris|懒猴',
+        'lorn|凄凉','lorry|卡车','lose|失败','loser|败者','loss|损失','lost|迷失','lot|许多','lotion|乳液','lottery|彩票','lotto|乐透',
+        'lotus|莲花','loud|响亮','loudly|大声','lounge|休息室','lour|皱眉','louse|虱子','lousy|糟糕','lout|粗人','louver|百叶窗','lovable|可爱',
+        'love|热爱','lovely|美好','lover|爱人','low|低处','lowborn|寒微','lowbrow|通俗','lower|降低','lowland|低地','lowly|谦卑','loyal|忠诚',
+        'loyalty|忠心','lozenge|菱形','luau|夏威夷宴','lubber|笨汉','lubricate|润滑','lucid|清晰','luck|好运','luckily|幸好','lucky|幸运','lucrative|有利可图',
+        'lucre|钱财','ludicrous|荒谬','lug|拖拉','luggage|行李','lugger|小帆船','lugsail|斜帆','lugubrious|悲哀','lukewarm|微温','lull|平静','lullaby|摇篮曲',
+        'lumbago|腰痛','lumbar|腰部的','lumber|木材','lumen|流明','luminary|名流','luminous|发光的','lump|块状','lumpy|凹凸不平','lunacy|疯狂','lunar|月球的',
+        'lunatic|疯子','lunch|午餐','luncheon|午宴','lung|肺部','lunge|突刺','lupine|羽扇豆','lupus|狼疮','lurch|蹒跚','lure|诱饵','lurid|耸人听闻',
+        'lurk|潜伏','lurker|潜伏者','luscious|甘美','lush|茂盛','lust|渴望','luster|光泽','lusty|健壮','lute|鲁特琴','lutist|鲁特琴手','lux|勒克斯',
+        'luxury|奢华','lyceum|学园','lychee|荔枝','lye|碱液','lying|说谎','lymph|淋巴','lynx|猞猁','lyre|里拉琴','lyric|歌词','lyrical|抒情的',
+        'macabre|阴森','macadam|碎石路','macaroni|通心粉','macaroon|马卡龙','macaw|金刚鹦鹉','mace|权杖','macerate|浸软','machete|砍刀','machine|机器','machinery|机械',
+        'machinist|机工','macho|硬汉','mackerel|鲭鱼','macro|宏观','mad|疯狂','madam|夫人','madcap|鲁莽','madden|激怒','madder|茜草','made|制成',
+        'madhouse|疯人院','madly|疯狂地','madman|狂人','madness|疯狂','madonna|圣母像','madrigal|牧歌','maelstrom|大漩涡','maestro|大师','magazine|杂志','magenta|品红',
+        'maggot|蛆虫','magic|魔法','magical|神奇','magician|魔术师','magma|岩浆','magnate|巨头','magnesia|氧化镁','magnesium|镁','magnet|磁铁','magnetic|磁性的',
+        'magnify|放大','magnitude|星等','magnolia|木兰花','magnum|大瓶','magpie|喜鹊','maharaja|大君','mahatma|圣雄','mahjong|麻将','mahogany|红木','maid|女仆',
+        'maiden|少女','mail|邮件','mailbox|邮箱','mailer|邮寄者','maim|致残','main|主要','mainland|大陆','mainly|主要地','mainsail|主帆','mainspring|主发条',
+        'mainstay|支柱','maintain|维护','maize|玉米','majestic|雄伟','majesty|威严','major|主要','majority|多数','make|制作','maker|制造者','makeup|组成',
+        'malady|疾病','malaise|不适','malaria|疟疾','male|男性','malice|恶意','malign|中伤','mall|商场','mallard|绿头鸭','malleable|可塑','mallet|木槌',
+        'mallow|锦葵','malt|麦芽','mama|妈妈','mamba|曼巴蛇','mambo|曼波舞','mammal|哺乳动物','mammoth|猛犸象','man|人类','manacle|手铐','manage|管理',
+        'manager|经理','manatee|海牛','mandarin|柑橘','mandate|授权','mandible|下颌','mandolin|曼陀林','mane|鬃毛','mange|疥癣','manger|马槽','mangle|绞碎',
+        'mango|芒果','mangrove|红树林','mangy|破旧','manhole|窨井','manhood|成年','mania|狂热','maniac|狂人','manic|躁狂','manicure|美甲','manifest|清单',
+        'manifold|多种','manikin|人体模型','manila|马尼拉','manioc|木薯','manipulate|操控','mankind|人类','manly|阳刚','manna|天赐食粮','manned|载人的','manner|方式',
+        'mannikin|侏儒','manor|庄园','manse|牧师宅','mansion|豪宅','mantel|壁炉架','mantilla|头纱','mantis|螳螂','mantle|披风','mantra|真言','manual|手册',
+        'manure|肥料','manuscript|手稿','many|许多','map|地图','maple|枫树','mar|损毁','maraca|沙锤','marathon|马拉松','maraud|掠夺','marble|大理石',
+        'march|三月','mare|母马','margarine|人造黄油','margin|边距','marginal|边缘','marigold|万寿菊','marina|游艇码头','marinade|腌料','marinate|腌制','marine|海洋的',
+        'mariner|水手','marionette|提线木偶','marital|婚姻的','maritime|海事的','marjoram|马郁兰','mark|标记','markdown|标记语言','marked|显著','marker|记号笔','market|市场',
+        'marking|斑纹','marksman|神枪手','marl|泥灰岩','marlin|马林鱼','marmalade|柑橘酱','marmoset|狨猴','marmot|土拨鼠','maroon|褐红','marquee|大帐篷','marquis|侯爵',
+        'marriage|婚姻','married|已婚','marrow|骨髓','marry|结婚','mars|火星','marsh|沼泽','marshal|元帅','marsupial|有袋类','mart|集市','marten|貂',
+        'martial|尚武','martin|紫崖燕','martini|马提尼','martyr|烈士','marvel|奇迹','marzipan|杏仁膏','mascara|睫毛膏','mascot|吉祥物','masculine|男性化的','mash|捣碎',
+        'masher|捣泥器','mask|面具','masked|蒙面','mason|石匠','masonry|石工','masque|假面剧','mass|质量','massacre|屠杀','massage|按摩','massive|庞大',
+        'mast|桅杆','master|大师','mastery|精通','mastic|乳香','mastiff|獒犬','mastodon|乳齿象','mat|垫子','matador|斗牛士','match|匹配','matchbox|火柴盒',
+        'mate|伙伴','material|材料','maternal|母爱的','math|数学','matinee|日场演出','matins|晨祷','matriarch|女族长','matrix|矩阵','matron|女舍监','matte|哑光',
+        'matter|物质','mattock|鹤嘴锄','mattress|床垫','mature|成熟','matzo|无酵饼','maudlin|多愁善感','maul|重锤','maunder|漫无目的','mausoleum|陵墓','mauve|淡紫',
+        'maverick|特立独行','maw|大口','mawkish|肉麻','max|最大','maxim|格言','maximal|最大的','maximize|最大化','maximum|最大值','may|五月','maybe|也许',
+        'mayday|求救信号','mayfly|蜉蝣','mayhem|混乱','mayo|蛋黄酱','mayor|市长','maypole|五朔节花柱','maze|迷宫','mazurka|玛祖卡舞','meadow|草地','meager|微薄',
+        'meal|餐食','mealtime|用餐时间','mealy|粉状','mean|含义','meander|蜿蜒','meaning|意义','meantime|同时','meanwhile|其间','measles|麻疹','measure|测量',
+        'meat|肉类','meatball|肉丸','meaty|多肉','mecca|圣地','mechanic|技工','medal|奖牌','medalist|奖牌得主','medallion|大勋章','meddle|干涉','media|媒体',
+        'medial|中间的','median|中位数','mediate|调解','medic|医务兵','medical|医疗','medicine|医学','medieval|中世纪','mediocre|平庸','meditate|冥想','medium|中等',
+        'medley|混成曲','meek|温顺','meerkat|猫鼬','meet|遇见','meeting|会议','mega|百万','megabyte|兆字节','megalith|巨石','megaphone|扩音器','megaton|百万吨',
+        'melancholy|忧郁','melange|混合物','melanin|黑色素','meld|融合','melee|混战','mellow|醇厚','melodic|悦耳','melody|旋律','melon|甜瓜','melt|融化',
+        'meltdown|熔毁','member|成员','membrane|薄膜','memento|纪念品','memo|备忘录','memoir|回忆录','memorable|难忘','memorial|纪念碑','memory|记忆','menace|威胁',
+        'menagerie|动物园','mend|修补','mendicant|行乞者','menial|卑微','meniscus|弯月面','menorah|七枝烛台','mental|心理的','menthol|薄荷醇','mention|提及','mentor|导师',
+        'menu|菜单','meow|喵叫','mercantile|商业的','mercenary|雇佣兵','mercer|布商','merch|周边','merchant|商人','merciful|仁慈','mercury|水银','mercy|怜悯',
+        'mere|仅仅','merely|只是','merge|合并','merger|并购','meridian|子午线','meringue|蛋白霜','merino|美利奴羊','merit|优点','merlin|灰背隼','mermaid|美人鱼',
+        'merman|人鱼男','merrily|欢快地','merry|愉快','mesa|平顶山','mesh|网格','mesmerize|迷住','mesquite|牧豆树','mess|杂乱','message|消息','messenger|信使',
+        'messiah|救世主','messy|凌乱','metal|金属','metallic|金属的','metaphor|隐喻','mete|分配','meteor|流星','meteoric|流星般','meteorite|陨石','meter|米尺',
+        'methane|甲烷','methanol|甲醇','method|方法','metric|公制','metro|地铁','mettle|毅力','mew|轻喵','mewl|呜咽','mezzanine|夹层','mica|云母',
+        'micro|微小的','microbe|微生物','microchip|微芯片','micron|微米','mid|中间','midair|半空','midday|正午','middle|中间','midge|蠓虫','midget|袖珍',
+        'midi|中长','midland|内陆','midnight|午夜','midriff|上腹','midst|当中','midterm|期中','midway|半途','midweek|周中','midwife|助产士','midwinter|隆冬',
+        'mien|风度','miff|生气','might|力量','mighty|强大','mignon|精致','migraine|偏头痛','migrant|候鸟','migrate|迁徙','mikado|天皇','mike|麦克风',
+        'milch|产奶的','mild|温和','mildew|霉菌','mile|英里','mileage|里程','milestone|里程碑','milieu|环境','militant|激进','military|军事','militia|民兵',
+        'milk|牛奶','milkmaid|挤奶女工','milkman|送奶工','milkshake|奶昔','milkweed|马利筋','milky|乳白色','mill|磨坊','miller|磨坊主','millet|小米','milligram|毫克',
+        'milliner|女帽商','million|百万','millipede|千足虫','millstone|磨石','mime|哑剧','mimic|模仿','mimicry|拟态','mimosa|含羞草','minaret|尖塔','mince|切碎',
+        'mind|思想','minded|有心的','mindful|留心','mindless|无心的','mine|矿井','miner|矿工','mineral|矿物','mingle|交融','mini|迷你','miniature|微缩',
+        'minibus|小巴','minim|极小值','minimal|极简','minimize|最小化','minimum|最小值','mining|采矿','minion|随从','minister|部长','ministry|部门','minivan|面包车',
+        'mink|水貂','minnow|鲦鱼','minor|次要','minority|少数','minotaur|牛头怪','minster|大教堂','minstrel|吟游诗人','mint|薄荷','minty|薄荷味','minuet|小步舞曲',
+        'minus|减去','minute|分钟','minutia|细节','minx|顽皮女孩','miracle|奇迹','mirage|海市蜃楼','mire|泥潭','mirror|镜子','mirth|欢笑','misadventure|不幸',
+        'miscast|选角不当','mischief|顽皮','miscue|失误','misdeed|恶行','miser|守财奴','miserly|吝啬','misery|痛苦','misfire|哑火','misfit|格格不入','misfortune|厄运',
+        'misgiving|疑虑','mishap|小事故','misjudge|误判','mislay|放错地方','mislead|误导','mismatch|不匹配','misnomer|误称','misplace|放错','misprint|印错','misquote|误引',
+        'misread|误读','miss|错过','missal|弥撒书','missile|导弹','missing|缺失','mission|任务','missive|公函','misspell|拼错','misspend|挥霍','misstate|误述',
+        'misstep|失足','mist|薄雾','mistake|错误','mister|先生','mistletoe|槲寄生','mistreat|虐待','mistress|女主人','mistrust|不信任','misty|雾蒙蒙','misuse|误用',
+        'mite|微粒','miter|斜接','mitigate|缓解','mitt|连指手套','mitten|手套','mix|混合','mixed|混合的','mixer|搅拌机','mixture|混合物','mizzen|后桅',
+        'moan|呻吟','moat|护城河','mob|人群','mobile|移动的','mobility|流动性','mobilize|动员','mobster|匪徒','moccasin|软皮鞋','mocha|摩卡','mock|模拟',
+        'mockery|嘲弄','mockup|模型','modal|模态','mode|模式','model|模型','modem|调制解调器','moderate|适度','modern|现代','modest|谦虚','modesty|谦逊',
+        'modicum|少量','modify|修改','modish|时髦','modular|模块化','modulate|调制','module|模块','modulo|取模','modus|方式','mogul|大亨','mohair|马海毛',
+        'moiety|一半','moil|苦干','moire|波纹绸','moist|湿润','moisten|润湿','moisture|水分','molar|臼齿','molasses|糖蜜','mold|模具','molder|腐朽',
+        'molding|饰条','moldy|发霉','mole|鼹鼠','molecule|分子','molehill|鼹鼠丘','molest|骚扰','mollify|安抚','mollusk|软体动物','molly|茉莉鱼','molt|蜕皮',
+        'molten|熔融的','mom|妈妈','moment|瞬间','momently|片刻','momentum|动量','mommy|妈咪','monad|单子','monarch|君主','monarchy|君主制','monastic|修道院的',
+        'monday|星期一','monetary|货币的','money|金钱','monger|商贩','mongoose|猫鼬','mongrel|混血','moniker|绰号','monitor|显示器','monk|僧侣','monkey|猴子',
+        'monkfish|安康鱼','mono|单声道','monochrome|单色','monocle|单片眼镜','monogram|字母组合','monolith|巨石柱','monolog|独白','monopoly|垄断','monorail|单轨','monotone|单调',
+        'monsoon|季风','monster|怪物','monstrous|巨大','montage|蒙太奇','month|月份','monthly|每月的','monument|纪念碑','moo|牛叫','mooch|白蹭','mood|心情',
+        'moody|喜怒无常','moon|月亮','moonbeam|月光','moonlight|月色','moonlit|月光照耀','moonrise|月出','moonset|月落','moonwalk|太空步','moor|沼泽地','mooring|系泊',
+        'moose|驼鹿','moot|待议','mop|拖把','mope|闷闷不乐','moped|助力车','moppet|小宝贝','moraine|冰碛','moral|道德','morale|士气','morality|品德',
+        'morass|泥沼','moray|海鳗','morbid|病态','mordant|尖锐','more|更多','morel|羊肚菌','moreover|此外','mores|习俗','morgue|停尸房','morn|清晨',
+        'morning|早晨','morocco|摩洛哥','moron|笨蛋','morose|郁郁寡欢','morph|变形','morphine|吗啡','morris|莫里斯舞','morrow|次日','morsel|一小口','mortal|凡人',
+        'mortar|迫击炮','mortgage|抵押','mortify|使羞愧','mortise|榫眼','mosaic|马赛克','mosque|清真寺','mosquito|蚊子','moss|青苔','mossy|长满苔藓','most|最多',
+        'mostly|主要','mote|微尘','motel|汽车旅馆','motet|经文歌','moth|飞蛾','mothball|樟脑丸','mother|母亲','motif|主题','motion|运动','motive|动机',
+        'motley|混杂','motor|马达','motorway|高速公路','mottle|斑驳','motto|座右铭','mound|土丘','mount|山峰','mountain|高山','mounted|骑乘的','mourn|哀悼',
+        'mourner|哀悼者','mournful|悲伤','mouse|老鼠','mouser|捕鼠猫','mousse|慕斯','mouth|嘴巴','mouthful|满口','movable|可移动','move|移动','movement|动作',
+        'mover|搬运工','movie|电影','mow|割草','mower|割草机','moxa|艾绒','moxie|胆略','much|许多','muck|污泥','muckrake|揭黑','mucus|黏液',
+        'mud|泥土','muddle|混乱','muddy|泥泞','mudflat|泥滩','mudguard|挡泥板','mudslide|泥石流','muesli|麦片','muezzin|宣礼员','muff|暖手筒','muffin|松饼',
+        'muffle|消音','muffler|消声器','mufti|便服','mug|马克杯','mugger|抢劫犯','muggy|闷热','mukluk|软靴','mulatto|混血','mulberry|桑葚','mulch|覆盖物',
+        'mulct|罚款','mule|骡子','mull|沉思','mullah|毛拉','mullein|毛蕊花','mullet|鲻鱼','mulligan|重打','mullion|窗框','multi|多重','multiple|倍数',
+        'multiply|相乘','mumble|咕哝','mumbo|胡言','mummer|默剧演员','mummify|制成木乃伊','mummy|木乃伊','mump|发脾气','mumps|腮腺炎','munch|大嚼','mundane|平凡',
+        'municipal|市政的','munition|军需品','mural|壁画','murder|谋杀','murk|昏暗','murky|浑浊','murmur|低语','murrain|瘟疫','muscat|麝香葡萄','muscle|肌肉',
+        'muscular|强壮','muse|沉思','museum|博物馆','mush|糊状','mushroom|蘑菇','mushy|软糊','music|音乐','musical|音乐的','musician|音乐家','musk|麝香',
+        'musket|火枪','muskox|麝牛','muskrat|麝鼠','musky|麝香味','muslin|平纹细布','muss|弄乱','mussel|贻贝','must|必须','mustache|小胡子','mustang|野马',
+        'mustard|芥末','muster|集合','musty|发霉','mutable|易变','mutant|变种','mutate|变异','mutation|突变','mute|静音','mutilate|损毁','mutineer|叛变者',
+        'mutiny|哗变','mutt|杂种狗','mutter|嘟囔','mutton|羊肉','mutual|相互','muumuu|宽松长裙','muzzle|枪口','mycelium|菌丝体','mycology|真菌学','myelin|髓鞘',
+        'mynah|八哥','myopia|近视','myopic|近视的','myriad|无数','myrrh|没药','myrtle|桃金娘','myself|我自己','mystery|神秘','mystic|神秘的','mystify|使困惑',
+        'mystique|神秘感','myth|神话','mythic|神话的','mythical|虚构的','nab|抓住','nabob|大富翁','nacho|玉米片','nadir|最低点','nag|唠叨','naiad|水仙女',
+        'nail|钉子','naive|天真','naivete|纯真','naked|裸露','name|名字','nameless|无名','namely|即','namesake|同名者','nanny|保姆','nano|纳米',
+        'nanosecond|纳秒','nap|小睡','napalm|凝固汽油','nape|后颈','naphtha|石脑油','napkin|餐巾','nappy|绒毛的','narc|缉毒警','narcissus|水仙','narcosis|麻醉',
+        'narcotic|麻醉品','nard|甘松','nark|告密者','narrate|叙述','narrator|旁白','narrow|狭窄','narwhal|独角鲸','nary|绝无','nasal|鼻音','nascent|初生',
+        'nasturtium|旱金莲','nasty|糟糕','natal|出生的','nation|国家','national|国民的','native|本土','nativity|诞生','natter|闲聊','natty|整洁','natural|自然',
+        'nature|大自然','naught|零','naughty|调皮','nausea|恶心','nautical|航海的','nautilus|鹦鹉螺','naval|海军的','nave|教堂中殿','navel|肚脐','navigate|导航',
+        'navy|海军','nay|反对','near|附近','nearby|邻近','nearly|几乎','neat|整洁','nebula|星云','nebular|星云的','neck|脖子','necklace|项链',
+        'neckline|领口','necktie|领带','nectar|花蜜','need|需要','needle|缝针','needless|不必要','needy|贫困','negate|否定','negative|负面的','neglect|忽视',
+        'negligee|晨衣','negotiate|谈判','neigh|马嘶','neighbor|邻居','neither|两者都不','nemesis|宿敌','neo|新型','neon|霓虹','neophyte|新手','nephew|侄子',
+        'nephrite|软玉','nepotism|裙带关系','neptune|海王星','nerd|极客','nerdy|书呆子气','nerve|神经','nervous|紧张','nervy|大胆','nest|鸟巢','nestle|依偎',
+        'nestling|雏鸟','net|网络','nether|下界','netting|网状物','nettle|荨麻','network|网络','neural|神经的','neuron|神经元','neurosis|神经症','neuter|中性',
+        'neutral|中立','neutrino|中微子','neutron|中子','never|从不','new|崭新','newborn|新生儿','newcomer|新人','newly|最近','news|新闻','newt|蝾螈',
+        'newton|牛顿','next|下一个','nexus|核心枢纽','nib|笔尖','nibble|轻咬','nice|美好','nicely|很好地','nicety|细节','niche|壁龛','nick|刻痕',
+        'nickel|镍币','nickname|昵称','nicotine|尼古丁','niece|侄女','nifty|巧妙','niggard|吝啬鬼','niggle|挑剔','nigh|接近','night|夜晚','nightcap|睡帽',
+        'nightfall|夜幕','nightly|每夜','nightmare|噩梦','nihilism|虚无主义','nil|零','nimble|敏捷','nimbus|光晕','nincompoop|傻瓜','nine|九','nineteen|十九',
+        'ninety|九十','ninja|忍者','ninny|笨蛋','ninth|第九','nip|轻咬','nipper|钳子','nippy|刺骨','nirvana|涅槃','nisei|二代日裔','nit|细小瑕疵',
+        'niter|硝石','nitpick|吹毛求疵','nitrate|硝酸盐','nitric|硝酸的','nitrite|亚硝酸盐','nitro|硝基','nitrogen|氮气','nitrous|一氧化二氮','nitwit|傻瓜','nix|否决',
+        'noble|高贵','nobleman|贵族','nobody|无人','nocturnal|夜行的','nocturne|夜曲','nod|点头','nodal|节点的','node|节点','nodule|小结节','noel|圣诞颂歌',
+        'noggin|脑袋','noise|噪音','noisy|嘈杂','nomad|游牧民','nomadic|游牧的','nomen|名称','nominal|名义的','nominate|提名','nominee|候选人','nonagon|九边形',
+        'nonce|当前','nonchalant|淡定','none|没有','nonentity|无名小卒','nonesuch|无与伦比','nonfat|脱脂','nonpareil|无比','nonplus|使困惑','nonsense|胡说','nonstop|直达',
+        'noodle|面条','nook|角落','noon|正午','noonday|中午','noose|套索','nor|也不','nordic|北欧的','norm|规范','normal|正常','normative|规范的',
+        'north|北方','northern|北方的','nose|鼻子','nosebleed|鼻血','nosedive|俯冲','nosegay|小花束','nosh|小吃','nostalgia|怀旧','nostril|鼻孔','nostrum|万灵药',
+        'nosy|爱打听','not|不是','notable|显著','notably|尤其','notary|公证员','notation|符号','notch|缺口','note|音符','notebook|笔记本','noted|著名',
+        'noteworthy|值得注意','nothing|无物','notice|通知','notify|告知','notion|观念','notional|概念的','notorious|著名','nougat|牛轧糖','nought|零','noun|名词',
+        'nourish|滋养','nova|新星','novel|小说','novelist|小说家','novelty|新奇','november|十一月','novena|九日敬礼','novice|新手','now|现在','nowadays|如今',
+        'nowhere|无处','noxious|有害','nozzle|喷嘴','nuance|细微差别','nub|核心','nubbin|小块','nubile|适婚','nuclear|核能的','nuclei|原子核','nucleus|核心',
+        'nude|裸色','nudge|轻推','nudity|裸体','nugget|金块','nuisance|麻烦','nuke|核弹','null|空值','nullify|作废','numb|麻木','number|数字',
+        'numeral|数码','numeric|数值的','numerous|众多','numinous|神圣','numskull|笨蛋','nun|修女','nuncio|教廷使节','nunnery|修道院','nuptial|婚礼的','nurse|护士',
+        'nursery|育儿室','nursing|护理','nurture|培育','nut|坚果','nutcase|疯子','nuthatch|鳾鸟','nutmeg|肉豆蔻','nutrient|营养素','nutshell|果壳','nutty|坚果味',
+        'nuzzle|用鼻轻触','nylon|尼龙','nymph|若虫','oaf|蠢汉','oak|橡树','oaken|橡木的','oakum|麻絮','oar|船桨','oarlock|桨架','oarsman|划手',
+        'oasis|绿洲','oat|燕麦','oath|誓言','oatmeal|燕麦粥','obdurate|顽固','obedient|顺从','obeisance|敬礼','obelisk|方尖碑','obese|肥胖','obey|服从',
+        'obfuscate|混淆','obituary|讣告','object|物体','objector|反对者','oblate|扁球体','oblige|迫使','oblique|斜的','oblivion|遗忘','oblong|长方形','obloquy|辱骂',
+        'obnoxious|讨厌','oboe|双簧管','oboist|双簧管手','obscene|粗俗','obscure|模糊','obsequy|葬礼','observe|观察','observer|观察者','obsess|痴迷','obsidian|黑曜石',
+        'obsolete|过时','obstacle|障碍','obstinate|固执','obstruct|阻塞','obtain|获取','obtrude|强加','obtuse|钝角','obverse|正面','obviate|消除','obvious|明显',
+        'ocarina|陶笛','occasion|场合','occident|西方','occlude|闭塞','occult|神秘','occupant|居住者','occupy|占据','occur|发生','ocean|海洋','oceanic|海洋的',
+        'ocelot|虎猫','ocher|赭石','ochre|赭色','octagon|八边形','octane|辛烷','octave|八度音','octavo|八开本','october|十月','octopus|章鱼','ocular|眼部的',
+        'oculist|眼科医生','odd|奇特','oddball|怪人','oddity|奇事','oddly|奇怪地','odds|几率','ode|颂歌','odious|可憎','odium|憎恨','odometer|里程表',
+        'odor|气味','odorless|无味','odorous|有气味的','odyssey|漫长旅程','off|关闭','offal|内脏','offbeat|另类','offend|冒犯','offender|冒犯者','offense|进攻',
+        'offer|提供','offering|献礼','offhand|即兴','office|办公室','officer|官员','official|官方','officiate|主持','offline|离线','offset|偏移','offshoot|分支',
+        'offshore|近海','offside|越位','offspring|后代','offstage|后台','oft|常常','often|经常','ogle|眉目传情','ogre|食人魔','ohm|欧姆','oil|石油',
+        'oilcloth|油布','oiler|加油工','oilfield|油田','oilskin|油布衣','oily|油腻','oink|猪叫','ointment|药膏','ok|好的','okay|可以','okra|秋葵',
+        'old|古老','olden|昔日','older|较老','oldest|最老','oldie|老歌','oleander|夹竹桃','oleo|人造奶油','olfactory|嗅觉的','oligarch|寡头','olive|橄榄',
+        'olympic|奥林匹克','omega|欧米茄','omelet|煎蛋卷','omen|预兆','ominous|不祥','omission|遗漏','omit|省略','omnibus|合集','omnivore|杂食动物','on|开启',
+        'once|一次','oncoming|迎面而来','one|一','oneness|统一','onerous|繁重','oneself|自己','onetime|曾经','ongoing|进行中','onion|洋葱','online|在线',
+        'onlooker|旁观者','only|唯一','onrush|奔涌','onset|开端','onshore|向岸','onslaught|猛攻','onto|到上面','ontology|本体论','onus|责任','onward|向前',
+        'onyx|玛瑙','oodles|大量','ooze|渗出','oozy|泥泞','opacity|不透明度','opal|蛋白石','opaque|不透明','open|打开','opener|开瓶器','opening|开局',
+        'openly|公开地','openness|开放','opera|歌剧','operable|可操作','operand|操作数','operate|操作','operator|操作员','operetta|轻歌剧','opiate|鸦片剂','opine|认为',
+        'opinion|观点','opium|鸦片','opossum|负鼠','opponent|对手','oppose|反对','opposite|相反','oppress|压迫','opt|选择','optic|光学的','optical|视觉的',
+        'optician|验光师','optics|光学','optimal|最优','optimism|乐观','optimist|乐观者','optimize|优化','optimum|最佳','option|选项','optional|可选','opulence|富裕',
+        'opulent|豪华','opus|音乐作品','oracle|神谕','oral|口头的','orange|橙子','orangutan|红毛猩猩','oration|演说','orator|演说家','oratorio|清唱剧','oratory|雄辩术',
+        'orb|宝珠','orbit|轨道','orbital|轨道的','orchard|果园','orchestra|管弦乐队','orchid|兰花','ordain|任命','ordeal|严峻考验','order|顺序','orderly|井然有序',
+        'ordinal|序数','ordinance|法令','ordinary|普通','ordnance|军械','ore|矿石','oregano|牛至','organ|器官','organic|有机的','organism|生物','organist|风琴手',
+        'organize|组织','organdy|蝉翼纱','orgy|狂欢','oriel|凸窗','orient|东方','oriental|东方的','orifice|孔口','origami|折纸','origin|起源','original|原创',
+        'oriole|黄鹂','orion|猎户座','orison|祈祷','ormolu|鎏金青铜','ornament|装饰品','ornate|华丽','ornery|倔强','orotund|洪亮','orphan|孤儿','orrery|太阳系仪',
+        'orthodox|正统','orthoepy|正音法','ortolan|圃鹀','oryx|剑羚','oscar|奥斯卡','oscillate|振荡','osier|柳条','osmium|锇','osmosis|渗透','osprey|鱼鹰',
+        'osseous|骨质的','ossify|骨化','ostensible|表面的','ostler|马夫','ostracize|排斥','ostrich|鸵鸟','other|其他','otherwise|否则','otiose|多余','otter|水獭',
+        'ottoman|脚凳','ouch|哎哟','ought|应当','ounce|盎司','our|我们的','ours|我们的','oust|驱逐','ouster|罢免','out|外面','outage|停电',
+        'outback|内陆','outbid|出价更高','outbound|出站','outbreak|爆发','outburst|突发','outcast|被放逐者','outclass|远胜','outcome|结果','outcrop|露头','outcry|抗议',
+        'outdated|过时','outdo|胜过','outdoor|户外','outer|外部','outface|直视','outfall|排水口','outfield|外场','outfit|装备','outflank|包抄','outflow|流出',
+        'outfox|智胜','outgo|支出','outgoing|外向','outgrow|长出','outgrowth|副产物','outhouse|外屋','outing|郊游','outlast|比...持久','outlaw|法外之徒','outlay|开支',
+        'outlet|出口','outline|轮廓','outlive|活得更久','outlook|展望','outlying|偏远','outmatch|胜过','outmoded|过时','outmost|最外','outpace|超越','outpost|前哨',
+        'output|输出','outrage|愤怒','outrank|级别更高','outreach|延伸','outride|跑得更快','outright|彻底','outrun|跑赢','outset|开端','outshine|胜过','outside|外部',
+        'outsider|局外人','outsize|特大','outskirt|郊区','outsmart|智胜','outspoken|直言不讳','outspread|展开','outstand|突出','outstay|久留','outstrip|超过','outvote|票数胜过',
+        'outward|向外','outwear|穿破','outweigh|重于','outwit|智取','outwork|工作胜过','ouzel|河乌','ouzo|茴香酒','oval|椭圆','ovary|子房','ovation|热烈鼓掌',
+        'oven|烤箱','over|上方','overact|表演过火','overall|整体','overarch|拱卫','overawe|威慑','overbear|压倒','overbite|深覆合','overblow|吹过','overboard|落水',
+        'overbook|超额预订','overcast|阴天','overcoat|大衣','overcome|克服','overcook|煮过头','overdo|做过头','overdose|过量','overdraw|透支','overdue|逾期','overeat|吃太饱',
+        'overfeed|喂太饱','overflow|溢出','overgrow|长满','overhand|过肩','overhang|悬垂','overhaul|大修','overhead|头顶','overhear|无意听到','overheat|过热','overjoy|狂喜',
+        'overkill|过犹不及','overland|陆路','overlap|重叠','overlay|覆盖层','overleaf|背页','overload|过载','overlong|过长','overlook|俯瞰','overlord|霸主','overly|过度',
+        'overmuch|过多','overnight|过夜','overpass|立交桥','overpay|多付','overplay|夸大','overpower|压倒','overrate|高估','overreach|过头','override|重写','overrule|驳回',
+        'overrun|泛滥','oversea|海外','oversee|监督','overseer|监工','oversell|超卖','overset|倾覆','overshoe|套鞋','overshoot|越过','oversight|疏忽','oversize|超大',
+        'oversleep|睡过头','overspend|超支','overstate|夸大','overstay|逾期停留','overstep|越界','overstock|积压','overt|公开的','overtake|超车','overtax|课税过重','overthrow|推翻',
+        'overtime|加班','overtone|泛音','overture|序曲','overturn|推翻','overuse|滥用','overview|概览','overween|自负','overwhelm|压倒','overwork|劳累过度','overwrought|过度紧张',
+        'oviform|卵形','ovine|绵羊的','ovoid|卵形体','ovule|胚珠','ovum|卵细胞','owe|欠','owl|猫头鹰','owlet|小猫头鹰','owlish|像猫头鹰','own|拥有',
+        'owner|所有者','ox|公牛','oxblood|牛血红','oxbow|牛轭湖','oxcart|牛车','oxford|牛津','oxidant|氧化剂','oxide|氧化物','oxidize|氧化','oxygen|氧气',
+        'oyez|肃静','oyster|牡蛎','ozone|臭氧','pace|步伐','pacer|领跑者','pacha|帕夏','pachyderm|厚皮动物','pacific|和平的','pacifier|安抚奶嘴','pacifism|和平主义',
+        'pacify|安抚','pack|背包','package|包裹','packer|打包机','packet|数据包','packhorse|驮马','packing|包装','pact|契约','pad|护垫','paddle|船桨',
+        'paddock|围场','paddy|稻田','padlock|挂锁','padre|神父','paean|赞歌','pagan|异教徒','page|页面','pageant|盛会','pager|寻呼机','pagoda|宝塔',
+        'paid|已付','pail|提桶','pain|疼痛','painful|痛苦','painless|无痛','paint|绘画','painter|画家','painting|画作','pair|一对','paisley|佩斯利花纹',
+        'pajama|睡衣','pal|好朋友','palace|宫殿','paladin|圣骑士','palanquin|轿子','palatable|美味','palate|味觉','palatial|宫殿般','palaver|空谈','pale|苍白',
+        'palette|调色板','palfrey|骏马','palimony|同居赡养费','palisade|栅栏','pall|棺罩','palladium|钯','pallet|托盘','palliate|减轻','pallid|苍白','pallor|苍白面色',
+        'palm|棕榈','palmer|朝圣者','palmetto|矮棕榈','palmist|手相家','palomino|金黄色马','palpable|可感知','palpate|触诊','palpitate|心悸','palsy|麻痹','paltry|微不足道',
+        'pampa|南美草原','pamper|纵容','pamphlet|小册子','pan|平底锅','panacea|万灵药','panache|神气','panama|巴拿马','pancake|煎饼','pancreas|胰腺','panda|熊猫',
+        'pandemic|大流行','pander|迎合','pandora|潘多拉','pane|窗玻璃','panel|面板','panelist|小组成员','pang|剧痛','pangolin|穿山甲','panic|恐慌','panicle|圆锥花序',
+        'panier|驮篮','pannier|车篮','panoply|全副武装','panorama|全景','pansy|三色堇','pant|气喘','pantaloon|宽裤','pantheon|万神殿','panther|黑豹','panties|短裤',
+        'pantomime|哑剧','pantry|食品储藏室','pants|长裤','papa|爸爸','papacy|教皇制','papal|教皇的','papaya|木瓜','paper|纸张','paperback|平装书','paperboy|报童',
+        'paperwork|文书工作','papery|纸般的','papilla|乳突','papist|天主教徒','papoose|背婴袋','paprika|红椒粉','papyrus|莎草纸','par|标准杆','parable|寓言','parabola|抛物线',
+        'parachute|降落伞','parade|游行','paradigm|范式','paradise|天堂','paradox|悖论','paraffin|石蜡','paragon|典范','paragraph|段落','parakeet|长尾鹦鹉','parallax|视差',
+        'parallel|平行','paralyze|麻痹','paramount|至高无上','paramour|情人','paranoia|偏执','parapet|护墙','parasail|帆伞','parasite|寄生虫','parasol|遮阳伞','paratroop|伞兵',
+        'parcel|包裹','parch|烤干','parchment|羊皮纸','pardon|宽恕','pare|削皮','parent|父母','parentage|出身','parental|父母的','pariah|贱民','paring|果皮',
+        'parish|教区','parity|等价','park|公园','parka|派克大衣','parking|停车','parkway|林荫大道','parlance|用语','parlay|连本带利','parley|谈判','parlor|客厅',
+        'parlous|危险','parmesan|帕尔马干酪','parochial|狭隘','parody|恶搞','parole|假释','paroxysm|阵发','parquet|拼花地板','parricide|弑亲','parrot|鹦鹉','parry|格挡',
+        'parse|解析','parsec|秒差距','parsley|欧芹','parsnip|欧洲防风草','parson|牧师','part|部分','partake|参与','parterre|花坛','partial|部分','particle|粒子',
+        'partisan|党派','partition|分区','partly|部分地','partner|伙伴','partridge|鹧鸪','party|派对','parvenu|暴发户','paschal|复活节的','pasha|帕夏','pass|通过',
+        'passable|尚可','passage|通道','passbook|存折','passe|过时','passenger|乘客','passerby|路人','passing|经过','passion|激情','passive|被动','passkey|万能钥匙',
+        'passover|逾越节','passport|护照','password|密码','past|过去','pasta|意面','paste|粘贴','pastel|粉彩','pastern|马胶','pastille|锭剂','pastime|消遣',
+        'pastor|牧师','pastoral|田园的','pastrami|熏牛肉','pastry|糕点','pasture|牧场','pasty|苍白','pat|轻拍','patch|补丁','patchwork|拼布','patchy|斑驳',
+        'pate|肉酱','patella|髌骨','patent|专利','paternal|父系的','path|路径','pathetic|可怜','pathogen|病原体','pathos|悲怆','pathway|小径','patience|耐心',
+        'patient|病人','patina|铜绿','patio|露台','patois|方言','patriarch|族长','patrician|贵族','patrimony|祖产','patriot|爱国者','patrol|巡逻','patron|赞助人',
+        'patronize|光顾','patsy|替罪羊','patter|轻拍声','pattern|图案','patty|肉饼','paucity|匮乏','paunch|大肚腩','pauper|穷人','pause|暂停','pave|铺路',
+        'pavement|人行道','pavilion|凉亭','paving|铺面','paw|爪子','pawl|棘爪','pawn|兵卒','pawnbroker|典当商','pawpaw|木瓜','pay|支付','payable|应付',
+        'paycheck|薪水支票','payday|发薪日','payee|收款人','payer|付款人','payload|有效载荷','payment|付款','payoff|回报','payola|贿赂','payroll|工资单','pea|豌豆',
+        'peace|和平','peaceful|平和','peach|桃子','peacock|孔雀','peafowl|孔雀类','peahen|雌孔雀','peak|巅峰','peaked|消瘦','peal|钟声','peanut|花生',
+        'pear|梨子','pearl|珍珠','pearly|珠光的','peasant|农民','peat|泥炭','pebble|鹅卵石','pebbly|多卵石','pecan|山核桃','peccary|西貒','peck|啄',
+        'pectin|果胶','pectoral|胸肌','peculiar|奇特','pedal|踏板','pedant|学究','pedantic|迂腐','peddle|兜售','peddler|小贩','pedestal|基座','pedigree|血统',
+        'pediment|山花','pedlar|小贩','peek|偷看','peekaboo|躲猫猫','peel|果皮','peeler|削皮器','peeling|剥落','peep|窥视','peeper|偷窥者','peephole|猫眼',
+        'peer|凝视','peerage|贵族爵位','peerless|无双','peeve|恼火','peevish|易怒','peg|木钉','pegasus|飞马','peignoir|晨袍','pejorative|贬义','pekinese|京巴犬',
+        'pekoe|白毫茶','pelagic|远洋的','pelf|钱财','pelican|鹈鹕','pellet|颗粒','pellmell|慌乱','pelt|毛皮','pelvic|骨盆的','pelvis|骨盆','pemmican|肉干饼',
+        'pen|钢笔','penal|刑事的','penalize|处罚','penalty|惩罚','penance|忏悔','penchant|嗜好','pencil|铅笔','pendant|吊坠','pendent|悬挂的','pending|待定',
+        'pendulum|钟摆','penetrate|穿透','penguin|企鹅','peninsula|半岛','penitent|悔改的','penknife|折叠小刀','penman|书法家','pennant|三角旗','penniless|身无分文','pennon|燕尾旗',
+        'penny|便士','pension|养老金','pensive|沉思','pent|被关住','pentagon|五边形','penthouse|顶层公寓','penumbra|半影','penury|贫困','peon|苦工','peony|牡丹',
+        'people|人们','pep|活力','pepper|胡椒','peppery|辛辣','peppy|精力充沛','pepsin|胃蛋白酶','peptic|消化的','peptide|肽','per|每','perceive|感知',
+        'percent|百分比','percept|知觉','perch|栖木','perchance|或许','percipient|敏锐','percolate|过滤','percuss|叩诊','perdition|毁灭','peregrine|游隼','perennial|常年',
+        'perfect|完美','perfidy|背叛','perforate|穿孔','perform|表演','performer|表演者','perfume|香水','perfumer|调香师','perhaps|也许','peri|仙女','perigee|近地点',
+        'peril|危险','perilous|凶险','perimeter|周长','period|时期','periodic|周期的','periphery|外围','periscope|潜望镜','perish|消亡','periwinkle|长春花','perjure|作伪证',
+        'perjury|伪证罪','perk|津贴','perky|活泼','perm|烫发','permafrost|永冻土','permanent|永久','permeate|渗透','permit|允许','permute|排列','pernicious|有害',
+        'peroxide|过氧化物','perpetual|永恒','perplex|困惑','persecute|迫害','persevere|坚持','persimmon|柿子','persist|持续','person|个人','persona|人设','personal|私人的',
+        'personify|拟人化','personnel|人员','perspire|出汗','persuade|说服','pert|俏皮','pertain|关于','pertinent|相关','perturb|扰乱','peruse|细读','pervade|弥漫',
+        'perverse|反常','pervert|曲解','peseta|比塞塔','pesky|讨厌','peso|比索','pessimism|悲观','pest|害虫','pester|纠缠','pesticide|杀虫剂','pestilence|瘟疫',
+        'pestle|研杵','pet|宠物','petal|花瓣','petard|爆破筒','peter|逐渐消失','petite|娇小','petition|请愿','petrel|海燕','petrify|石化','petrol|汽油',
+        'petroleum|石油','petticoat|衬裙','pettifog|诡辩','petty|琐碎','petulant|任性','petunia|矮牵牛','pew|教堂长椅','pewee|林霸鹟','pewit|田凫','pewter|锡镴',
+        'peyote|乌羽玉','phalanx|方阵','phantasm|幻影','phantom|幽灵','pharaoh|法老','pharmacy|药房','pharynx|咽部','phase|阶段','pheasant|野鸡','phenom|奇才',
+        'phenol|苯酚','phenomena|现象','phial|小药瓶','philander|风流','philatelist|集邮家','philippic|抨击','philistine|庸俗者','philology|语文学','phlegm|冷静','phloem|韧皮部',
+        'phlox|福禄考','phobia|恐惧症','phobic|恐惧的','phoebe|长尾霸鹟','phoenix|凤凰','phone|电话','phoneme|音素','phonetic|语音的','phoney|伪造','phonic|声音的',
+        'phonics|自然拼读','phony|假的','phosphor|磷光体','photo|照片','photon|光子','phrase|短语','phrenology|颅相学','phylum|门类','physic|医学','physical|物理的',
+        'physician|内科医生','physics|物理学','physique|体格','pi|圆周率','pianist|钢琴家','piano|钢琴','pianola|自动钢琴','piazza|广场','pica|异食癖','picador|长矛手',
+        'picayune|微不足道','piccolo|短笛','pick|挑选','pickax|镐','pickaxe|鹤嘴锄','picker|采摘者','pickerel|狗鱼','picket|纠察','pickle|腌菜','pickled|腌制的',
+        'pickpocket|扒手','pickup|皮卡','picky|挑剔','picnic|野餐','picot|小环饰','pict|皮克特人','pictorial|图画的','picture|图片','piddle|虚度','pidgin|混杂语',
+        'pie|派饼','piebald|花斑','piece|碎片','piecemeal|零碎','piecework|计件工','pied|杂色的','pier|码头','pierce|穿透','piercing|刺耳','pierrot|丑角',
+        'pieta|圣母怜子像','piety|虔诚','piffle|废话','pig|小猪','pigeon|鸽子','piggery|猪圈','piggish|贪吃','piggy|小猪仔','piggyback|背负','pigheaded|顽固',
+        'piglet|小猪','pigment|色素','pigmy|俾格米','pigpen|猪栏','pigskin|猪皮','pigsty|猪圈','pigtail|辫子','pike|长矛','piker|小气鬼','pikestaff|矛杆',
+        'pilaf|手抓饭','pilaster|壁柱','pilchard|沙丁鱼','pile|堆叠','pileup|连环撞车','pilfer|小偷小摸','pilgrim|朝圣者','pill|药丸','pillage|掠夺','pillar|柱子',
+        'pillbox|药盒','pillion|后座','pillory|颈手枷','pillow|枕头','pilot|飞行员','pimento|甜椒','pimple|痘痘','pin|别针','pinafore|围裙','pinata|皮纳塔',
+        'pinball|弹球机','pince|夹鼻眼镜','pincer|钳子','pinch|捏','pincushion|针插','pine|松树','pineapple|菠萝','pinecone|松果','piney|松木香','ping|乒乓声',
+        'pinhead|针头','pinhole|针孔','pinion|小齿轮','pink|粉色','pinkeye|红眼病','pinkie|小指','pinkish|微粉','pinky|小拇指','pinnace|小艇','pinnacle|顶峰',
+        'pinnate|羽状','pinochle|皮诺克牌','pinpoint|精确定位','pinprick|针刺','pinscher|杜宾犬','pint|品脱','pinto|花马','pinup|海报','pinwheel|风车','pioneer|先锋',
+        'pious|虔诚','pip|果核','pipe|管道','pipeline|流水线','piper|吹笛人','pipette|移液管','piping|滚边','pipit|鹨鸟','pipkin|小陶锅','pippin|苹果品种',
+        'piquant|开胃','pique|赌气','piquet|皮克牌','piracy|海盗行为','piranha|食人鱼','pirate|海盗','pirouette|旋转','pisces|双鱼座','pistachio|开心果','piste|滑雪道',
+        'pistil|雌蕊','pistol|手枪','piston|活塞','pit|深坑','pita|皮塔饼','pitapat|噼啪声','pitch|音高','pitcher|水罐','pitchfork|干草叉','piteous|可怜',
+        'pitfall|陷阱','pith|精髓','pithy|精炼','pitiable|可怜','pitiful|可悲','pitiless|无情','piton|岩钉','pittance|微薄薪水','pitted|有凹痕','pituitary|垂体',
+        'pity|怜悯','pivot|枢轴','pivotal|关键','pixel|像素','pixie|小精灵','pixy|精灵','pizza|披萨','pizzazz|魅力','pizzeria|披萨店','pizzicato|拨奏',
+        'placard|标语牌','placate|安抚','place|地点','placebo|安慰剂','placement|放置','placenta|胎盘','placer|砂矿','placid|平静','placket|开衩','plagiarize|抄袭',
+        'plague|瘟疫','plaice|鲽鱼','plaid|格纹','plain|平原','plainly|直白','plaint|抱怨','plaintiff|原告','plaintive|哀怨','plait|发辫','plan|计划',
+        'planar|平面的','plane|飞机','planet|行星','planetary|行星的','plank|木板','plankton|浮游生物','planner|规划师','plant|植物','plantain|大蕉','planter|花盆',
+        'plaque|牌匾','plasma|等离子体','plaster|石膏','plastic|塑料','plat|地籍图','plate|盘子','plateau|高原','plated|电镀的','platen|压板','platform|平台',
+        'plating|镀层','platinum|铂金','platitude|陈词滥调','platoon|排','platter|大浅盘','platypus|鸭嘴兽','plaudit|喝彩','plausible|貌似合理','play|游玩','playable|可玩的',
+        'playback|回放','playbill|节目单','playbook|剧本','playboy|花花公子','player|玩家','playful|顽皮','playgoer|剧迷','playground|游乐场','playhouse|剧场','playing|演奏',
+        'playmate|玩伴','playoff|季后赛','playpen|婴儿围栏','playroom|游戏室','plaything|玩具','playtime|游玩时间','playwright|剧作家','plaza|广场','plea|恳求','plead|辩护',
+        'pleasant|愉快','please|请','pleased|高兴','pleasing|讨喜','pleasure|乐趣','pleat|褶皱','plebe|新生','plebeian|平民','pledge|誓言','plenary|全体的',
+        'plenitude|充裕','plenteous|丰富','plentiful|充足','plenty|大量','plenum|全体会议','plethora|过剩','pleura|胸膜','pleurisy|胸膜炎','plexus|神经丛','pliable|柔韧',
+        'pliant|顺从','pliers|钳子','plight|困境','plinth|柱基','plod|沉重行走','plodder|苦干者','plop|扑通声','plot|情节','plotter|绘图仪','plough|犁',
+        'plover|鸻鸟','plow|耕犁','plowman|农夫','ploy|策略','pluck|采摘','plucky|勇敢','plug|插头','plum|李子','plumage|羽毛','plumb|垂直',
+        'plumber|水管工','plumbing|管道系统','plume|羽饰','plummet|骤降','plummy|丰润','plump|丰满','plunder|掠夺','plunge|跳入','plunger|柱塞','plunk|重重放下',
+        'plural|复数','plus|加上','plush|毛绒','plushy|豪华','pluto|冥王星','plutocrat|财阀','plutonium|钚','pluvial|雨水的','ply|层','plywood|胶合板',
+        'poach|水煮','poacher|偷猎者','pock|痘痕','pocket|口袋','pockmark|麻点','pod|豆荚','podgy|矮胖','podiatry|足病学','podium|讲台','poem|诗歌',
+        'poesy|诗意','poet|诗人','poetess|女诗人','poetic|诗意的','poetry|诗歌','pogrom|迫害','poi|芋泥','poignant|深刻','poinsettia|一品红','point|点数',
+        'pointblank|直截了当','pointed|尖锐','pointer|指针','pointless|无意义','poise|沉着','poised|镇定','poison|剧毒','poisonous|有毒','poke|戳','poker|拨火棍',
+        'pokey|缓慢','poky|狭小','polar|极地的','polarity|极性','polarize|极化','pole|长杆','poleax|战斧','polecat|臭鼬','polemic|论战','polestar|北极星',
+        'police|警察','policeman|警员','policy|政策','polio|小儿麻痹','polish|抛光','polished|精致','polite|礼貌','politic|精明','political|政治的','politico|政客',
+        'politics|政治','polity|政体','polka|波尔卡舞','poll|投票','pollack|鳕鱼','pollen|花粉','pollinate|授粉','polliwog|蝌蚪','pollock|绿青鳕','pollster|民调员',
+        'pollutant|污染物','pollute|污染','polo|马球','polonaise|波兰舞曲','polonium|钋','poltergeist|吵闹鬼','poltroon|懦夫','poly|多项','polyester|涤纶','polygamy|多偶',
+        'polyglot|通晓多语','polygon|多边形','polygraph|测谎仪','polymath|博学者','polymer|聚合物','polyp|水螅','polyphony|复调','polythene|聚乙烯','pomade|发油','pomander|香球',
+        'pome|梨果','pomelo|柚子','pommel|鞍桥','pomp|盛况','pompadour|蓬巴杜发型','pompano|鲳鲹','pompom|绒球','pompon|绒球花','pompous|浮夸','poncho|披风',
+        'pond|池塘','ponder|深思','ponderous|沉重','pone|玉米饼','pong|乒乓','pongee|茧绸','poniard|短剑','pontiff|教皇','pontoon|浮桥','pony|小马',
+        'ponytail|马尾辫','poodle|贵宾犬','pooh|呸','pool|水池','poop|船尾甲板','poor|贫穷','poorhouse|济贫院','poorly|不佳','pop|流行','popcorn|爆米花',
+        'pope|教皇','popgun|空气玩具枪','popinjay|花花公子','poplar|白杨','poplin|府绸','popover|泡芙面包','popper|爆米花机','poppet|小宝贝','poppy|罂粟花','poppycock|胡扯',
+        'populace|民众','popular|流行','populate|居住','populism|民粹主义','populist|民粹派','populous|人口稠密','porcelain|瓷器','porch|门廊','porcine|猪的','porcupine|豪猪',
+        'pore|毛孔','porgy|鲷鱼','pork|猪肉','porker|肥猪','porky|肥胖','porosity|孔隙率','porous|多孔','porphyry|斑岩','porpoise|鼠海豚','porridge|燕麦粥',
+        'porringer|浅碗','port|港口','portable|便携','portage|陆运','portal|传送门','portend|预示','portent|征兆','porter|搬运工','portfolio|作品集','porthole|舷窗',
+        'portico|门廊','portion|一份','portland|波特兰','portly|发福','portrait|肖像','portray|描绘','portrayal|刻画','pose|姿势','poser|难题','poseur|装腔作势者',
+        'posh|豪华','posit|假定','position|位置','positive|积极','positron|正电子','posse|民团','possess|拥有','possessor|拥有者','posset|热奶酒','possible|可能',
+        'possibly|或许','possum|负鼠','post|岗位','postage|邮资','postal|邮政的','postbox|邮筒','postcard|明信片','postdate|填迟日期','poster|海报','posterior|后面的',
+        'posterity|后代','postern|后门','postfix|后缀','posthaste|火速','posthumous|死后的','postilion|前导马夫','postman|邮递员','postmark|邮戳','postnatal|产后的','postpaid|邮资已付',
+        'postpone|推迟','postscript|附言','postulant|申请人','postulate|假设','posture|姿态','postwar|战后的','posy|小花束','pot|陶罐','potable|可饮用','potage|浓汤',
+        'potash|钾碱','potassium|钾','potation|畅饮','potato|土豆','potbelly|啤酒肚','potboiler|糊口之作','potent|强效','potentate|统治者','potential|潜力','pother|骚动',
+        'pothole|坑洼','pothook|锅钩','potion|药水','potluck|百乐餐','potpie|馅饼','potpourri|百花香','potsherd|陶片','potshot|随手一击','pottage|炖菜','potted|盆栽的',
+        'potter|陶艺家','pottery|陶器','potty|古怪','pouch|小袋','poultice|敷剂','poultry|家禽','pounce|猛扑','pound|磅','poundage|按磅收费','pour|倾倒',
+        'pout|撅嘴','pouter|球胸鸽','poverty|贫困','powder|粉末','powdery|粉状','power|能量','powerful|强大','powerless|无力','powwow|会议','pox|痘',
+        'practice|练习','practise|实践','prairie|大草原','praise|赞美','praline|果仁糖','pram|婴儿车','prance|腾跃','prank|恶作剧','prankster|淘气鬼','prate|闲扯',
+        'prattle|咿呀学语','prawn|大虾','pray|祈祷','prayer|祷告','preach|宣讲','preacher|传道者','preamble|序言','preamp|前置放大器','prebind|预装订','precarious|不稳定',
+        'precast|预制','precede|先于','precedent|先例','precept|戒律','preceptor|导师','precinct|辖区','precious|珍贵','precipice|悬崖','precise|精确','precision|精度',
+        'preclude|排除','precocious|早熟','precursor|先驱','predate|早于','predator|捕食者','predatory|掠夺性的','predestine|注定','predicate|谓语','predict|预测','predictor|预测器',
+        'predilect|偏爱','preempt|抢占','preen|梳理羽毛','prefab|预制件','preface|前言','prefatory|序言的','prefect|地方长官','prefer|偏爱','prefix|前缀','pregame|赛前',
+        'pregnant|怀孕','preheat|预热','prejudge|预先判断','prejudice|偏见','prelate|高级教士','prelim|预赛','prelude|前奏','premarital|婚前的','premature|过早','premed|医学预科',
+        'premier|首要','premiere|首映','premise|前提','premium|优质','premix|预混','premolar|前磨牙','prenatal|产前的','prentice|学徒','preoccupy|全神贯注','preordain|预先注定',
+        'prep|准备','prepaid|预付','prepare|准备','prepay|预付款','preplan|预先规划','preppy|学院风','prequel|前传','presage|预示','presbyter|长老','preschool|学前班',
+        'prescient|有先见','prescribe|规定','presence|存在','present|礼物','presently|不久','preserve|保存','preside|主持','president|总统','presidio|要塞','press|按压',
+        'pressing|紧迫','pressman|印刷工','pressure|压力','prestige|声望','presto|急速','presume|假定','pretend|假装','pretender|伪装者','pretense|借口','preterit|过去时',
+        'pretext|托词','pretrial|审前的','pretty|漂亮','pretzel|椒盐脆饼','prevail|盛行','prevalent|流行','prevaricate|支吾','prevent|阻止','preview|预览','previous|先前',
+        'prevision|预见','prewar|战前的','prey|猎物','price|价格','priceless|无价','pricey|昂贵','prick|刺痛','prickle|尖刺','prickly|多刺','pride|骄傲',
+        'priest|牧师','priestess|女祭司','prig|一本正经者','priggish|假正经','prim|拘谨','primacy|首要地位','primal|原始','primary|主要','primate|灵长类','prime|黄金',
+        'primer|入门书','primeval|太古的','primitive|原始的','primordial|太初的','primp|精心打扮','primrose|报春花','prince|王子','princely|王子的','princess|公主','principal|校长',
+        'principle|原则','prink|盛装打扮','print|打印','printable|可打印','printer|打印机','printing|印刷','printout|打印件','prior|先前','prioress|女修道院长','priority|优先级',
+        'priory|修道院','prism|棱镜','prismatic|棱镜的','prison|监狱','prisoner|囚犯','prissy|过于讲究','pristine|原始纯净','prithee|请问','privacy|隐私','private|私人',
+        'privateer|私掠船','privation|匮乏','privet|女贞','privilege|特权','privy|私密的','prize|奖品','pro|专业','probable|可能','probably|大概','probate|遗嘱认证',
+        'probation|试用期','probe|探测器','probity|正直','problem|问题','proboscis|长鼻','proceed|继续','proceeds|收益','process|过程','processor|处理器','proclaim|宣告',
+        'proclivity|倾向','proconsul|总督','proctor|监考员','procure|采购','prod|戳','prodigal|挥霍','prodigy|神童','produce|生产','producer|制片人','product|产品',
+        'prof|教授','profane|世俗','profess|宣称','professor|教授','proffer|提议','profile|档案','profit|利润','profligate|挥霍无度','profound|深远','profuse|丰富',
+        'progenitor|祖先','progeny|后代','prognosis|预测','program|程序','progress|进度','prohibit|禁止','project|项目','projector|投影仪','prolapse|脱垂','prolate|长球形的',
+        'prole|无产者','prolific|高产','prolix|冗长','prologue|序幕','prolong|延长','prom|舞会','promenade|海滨步道','prominent|显著','promise|承诺','promo|宣传',
+        'promote|晋升','promoter|推动者','prompt|提示','promptly|迅速','promulgate|颁布','prone|倾向','prong|尖齿','pronoun|代词','pronounce|发音','pronto|立刻',
+        'proof|证明','proofread|校对','prop|道具','propagate|传播','propane|丙烷','propel|推进','propeller|螺旋桨','proper|恰当','properly|适当地','property|属性',
+        'prophecy|预言','prophesy|预言','prophet|先知','prophetic|预言的','propinquity|接近','propitiate|抚慰','propitious|吉利','proponent|支持者','proposal|提议','propose|提议',
+        'propound|提出','proprietor|业主','propriety|礼节','propulsion|推进力','prorate|按比例分配','prorogue|休会','prosaic|平淡','proscenium|舞台前部','proscribe|禁止','prose|散文',
+        'prosecute|起诉','proselyte|皈依者','prosody|韵律学','prospect|前景','prospector|勘探者','prosper|繁荣','prostate|前列腺','prostrate|俯卧','protagonist|主角','protean|多变的',
+        'protect|保护','protector|保护者','protege|门生','protein|蛋白质','protest|抗议','protester|抗议者','protocol|协议','proton|质子','protoplasm|原生质','prototype|原型',
+        'protozoa|原生动物','protract|延长','protrude|突出','proud|自豪','proudly|自豪地','prove|证明','proven|已证明','provender|草料','proverb|谚语','provide|提供',
+        'provider|提供者','province|省份','provision|供应','proviso|附文','provoke|激发','provost|教务长','prow|船首','prowess|英勇','prowl|潜行','prowler|潜行者',
+        'proximal|近端的','proximate|近似','proximity|临近','proxy|代理','prude|假正经','prudence|审慎','prudent|谨慎','prudery|拘谨','prudish|古板','prune|西梅',
+        'prurient|好色','pry|撬开','psalm|圣歌','psalmist|赞美诗作者','psalter|圣歌集','pseudo|伪','pshaw|呸','psoriasis|银屑病','psych|心理','psyche|心灵',
+        'psychic|通灵的','psycho|心理','ptarmigan|雷鸟','pterodactyl|翼手龙','ptomaine|尸碱','pub|酒馆','puberty|青春期','pubic|耻骨的','public|公共','publican|酒馆老板',
+        'publicist|宣传员','publicity|宣传','publicize|宣扬','publicly|公开地','publish|发布','publisher|出版商','puce|紫褐色','puck|冰球','pucker|皱起','puckish|顽皮',
+        'pudding|布丁','puddle|水洼','pudgy|矮胖','pueblo|印第安村落','puerile|幼稚','puff|一阵','puffball|马勃菌','puffer|河豚','puffin|海鹦','puffy|浮肿',
+        'pug|巴哥犬','pugilist|拳击手','pugnacious|好斗','puissance|威力','puissant|强盛','puke|呕吐','pukka|地道','pulchritude|美丽','pule|啜泣','pull|拉动',
+        'pullback|回调','puller|拉拔器','pullet|小母鸡','pulley|滑轮','pullman|卧铺车厢','pullout|撤出','pullover|套头衫','pulmonary|肺部的','pulp|果肉','pulpit|讲坛',
+        'pulpy|多汁的','pulsar|脉冲星','pulsate|搏动','pulse|脉冲','pulverize|粉碎','puma|美洲狮','pumice|浮石','pummel|猛击','pump|水泵','pumpernickel|黑麦面包',
+        'pumpkin|南瓜','pun|双关语','punch|重拳','punchbowl|大酒碗','punchline|笑点','punchy|有力','punctilio|细节礼仪','punctual|准时','punctuate|加标点','puncture|刺穿',
+        'pundit|专家','pungent|辛辣','punish|惩罚','punitive|惩罚性的','punk|朋克','punkin|南瓜','punster|双关语高手','punt|平底船','punter|押注者','puny|弱小',
+        'pup|幼犬','pupa|蛹','pupal|蛹的','pupil|学生','puppet|木偶','puppeteer|木偶师','puppy|小狗','purblind|近视','purchase|购买','pure|纯净',
+        'purebred|纯种','puree|果泥','purely|纯粹地','purgative|泻药','purgatory|炼狱','purge|清除','purify|净化','purist|纯粹主义者','puritan|清教徒','purity|纯度',
+        'purl|潺潺流','purlieu|近郊','purloin|窃取','purple|紫色','purplish|微紫','purport|声称','purpose|目的','purr|呼噜声','purse|钱包','purser|事务长',
+        'purslane|马齿苋','pursuance|追求','pursuant|依照','pursue|追逐','pursuer|追逐者','pursuit|追求','purulent|化脓的','purvey|供应','purveyor|供应商','purview|范围',
+        'pus|脓液','push|推动','pushcart|手推车','pusher|推进器','pushover|易事','pushpin|图钉','pushup|俯卧撑','pushy|咄咄逼人','puss|小猫','pussycat|猫咪',
+        'pussyfoot|小心翼翼','pustule|脓疱','put|放置','putative|公认的','putout|出局','putrefy|腐烂','putrid|腐臭','putsch|政变','putt|推杆','puttee|绑腿',
+        'putter|推杆','putty|油灰','puzzle|谜题','puzzler|难题','pygmy|矮小','pyjamas|睡衣','pylon|铁塔','pylorus|幽门','pyramid|金字塔','pyre|火葬柴堆',
+        'pyrite|黄铁矿','pyromania|纵火狂','pyrotechnic|烟火的','python|蟒蛇','quack|嘎嘎叫','quackery|江湖骗术','quad|四方院','quadrant|象限','quadrate|方形','quadric|二次曲面',
+        'quadrilateral|四边形','quadrille|四对舞','quadroon|四分之一血统','quadruped|四足动物','quadruple|四倍','quaff|痛饮','quagmire|泥潭','quahog|圆蛤','quail|鹌鹑','quaint|古雅',
+        'quake|震动','quaker|贵格会教徒','qualify|具备资格','quality|品质','qualm|不安','quandary|窘境','quanta|量子','quantify|量化','quantity|数量','quantum|量子',
+        'quarantine|隔离','quark|夸克','quarrel|争吵','quarry|采石场','quart|夸脱','quarter|四分之一','quartet|四重奏','quarto|四开本','quartz|石英','quasar|类星体',
+        'quash|撤销','quasi|准','quassia|苦木','quaver|颤音','quay|码头','queasy|恶心','queen|王后','queenly|王后般','queer|奇异','quell|平息',
+        'quench|解渴','querulous|爱抱怨','query|查询','quest|探索','question|问题','queue|队列','quibble|吹毛求疵','quiche|法式咸派','quick|迅速','quicken|加快',
+        'quickie|速成品','quickly|快速地','quicksand|流沙','quickstep|快步舞','quid|英镑','quiddity|本质','quiescent|静止','quiet|安静','quieten|使安静','quietly|静静地',
+        'quietude|宁静','quietus|解脱','quiff|额前卷发','quill|羽毛笔','quilt|棉被','quilter|绗缝工','quince|榅桲','quinine|奎宁','quinquennial|五年一次','quinsy|扁桃体炎',
+        'quint|五胞胎','quintal|公担','quintet|五重奏','quintillion|百京','quip|妙语','quire|一刀纸','quirk|怪癖','quirky|古怪','quirt|短马鞭','quisling|叛徒',
+        'quit|退出','quite|相当','quits|两清','quitter|半途而废者','quiver|箭袋','quixotic|堂吉诃德式的','quiz|测验','quizzical|困惑的','quoin|墙角石','quoit|套圈',
+        'quondam|昔日的','quorum|法定人数','quota|配额','quote|引用','quotidian|日常的','quotient|商数','rabbet|槽口','rabbi|拉比','rabbinic|拉比的','rabbit|兔子',
+        'rabble|乌合之众','rabid|狂热','rabies|狂犬病','raccoon|浣熊','race|竞速','racer|赛车手','racetrack|赛道','raceway|竞速场','rachis|羽轴','racial|种族的',
+        'racism|种族主义','rack|架子','racket|球拍','racketeer|勒索者','raconteur|善讲故事者','racy|活泼','radar|雷达','radial|径向的','radian|弧度','radiance|光辉',
+        'radiant|容光焕发','radiate|辐射','radiator|散热器','radical|根本','radicle|胚根','radio|收音机','radish|萝卜','radium|镭','radius|半径','radix|基数',
+        'radon|氡气','raffia|酒椰纤维','raffish|放荡不羁','raffle|抽奖','raft|木筏','rafter|椽子','rag|破布','raga|拉格调式','ragamuffin|衣衫褴褛者','rage|狂怒',
+        'ragged|衣衫褴褛','raglan|插肩袖','ragout|炖肉','ragtag|杂牌的','ragtime|拉格泰姆','ragweed|豚草','raid|突袭','raider|突袭者','rail|铁轨','railing|栏杆',
+        'raillery|戏谑','railroad|铁路','railway|铁道','raiment|衣裳','rain|雨水','rainbow|彩虹','raincoat|雨衣','raindrop|雨滴','rainfall|降雨量','rainstorm|暴风雨',
+        'rainy|多雨','raise|举起','raiser|饲养员','raisin|葡萄干','raj|统治','raja|印度王公','rajah|拉贾','rake|耙子','rakish|潇洒','rally|集会',
+        'ram|公羊','ramble|漫步','rambler|漫步者','rambutan|红毛丹','ramekin|烤盅','ramify|分枝','rammer|夯锤','ramp|斜坡','rampage|狂暴','rampant|猖獗',
+        'rampart|城墙','ramrod|通条','ramshackle|摇摇欲坠','ran|奔跑过','ranch|牧场','rancher|牧场主','rancid|酸败','rancor|怨恨','rand|兰特','random|随机',
+        'randy|好色','range|范围','ranger|游侠','rangy|细长','rank|排名','rankle|刺痛','ransack|洗劫','ransom|赎金','rant|咆哮','ranter|大放厥词者',
+        'rap|轻敲','rapacious|贪婪','rape|油菜','rapid|迅捷','rapidly|迅速地','rapids|急流','rapier|细剑','rapine|掠夺','rapport|默契','rapprochement|和解',
+        'rapscallion|流氓','rapt|全神贯注','raptor|猛禽','rapture|狂喜','rapturous|欢天喜地','rare|稀有','rarebit|干酪吐司','rarefy|使稀薄','rarely|很少','raring|渴望',
+        'rarity|珍品','rascal|顽童','rash|鲁莽','rasher|培根片','rasp|锉刀','raspberry|覆盆子','raspy|沙哑','rat|老鼠','ratable|可估价','ratchet|棘轮',
+        'rate|速率','rather|宁可','ratify|批准','rating|评分','ratio|比率','ration|配给','rational|理性','rationale|原理','ratline|梯索','rattan|藤条',
+        'rattle|拨浪鼓','rattler|响尾蛇','raucous|嘶哑','raunchy|粗俗','ravage|破坏','rave|狂赞','ravel|解开','raven|渡鸦','ravenous|饥肠辘辘','ravine|峡谷',
+        'raving|狂言','ravioli|意式饺子','ravish|迷住','raw|原始','rawhide|生牛皮','ray|射线','rayon|人造丝','raze|夷平','razor|剃须刀','razz|嘲弄',
+        'reach|到达','react|反应','reaction|反应','reactor|反应堆','read|阅读','readable|可读','reader|读者','readily|乐意','readiness|就绪','reading|阅读',
+        'readjust|重新调整','readout|读数','ready|准备好','reaffirm|重申','reagent|试剂','real|真实','realism|现实主义','realist|现实主义者','reality|现实','realize|实现',
+        'really|真正地','realm|领域','realty|房地产','ream|令','reamer|铰刀','reap|收获','reaper|收割机','reappear|重现','rear|后方','rearm|重整军备',
+        'rearrange|重排','rearward|向后','reason|原因','reasonable|合理','reassemble|重装','reassert|重申','reassess|重新评估','reassign|重新分配','reassure|使安心','rebate|返利',
+        'rebel|反叛','rebellion|叛乱','rebind|重装订','rebirth|重生','reboot|重启','reborn|重生','rebound|反弹','rebuff|断然拒绝','rebuild|重建','rebuke|斥责',
+        'rebus|画谜','rebut|反驳','rebuttal|反驳','recalcitrant|顽抗','recall|回忆','recant|撤回声明','recap|回顾','recapture|夺回','recast|重铸','recede|退去',
+        'receipt|收据','receive|接收','receiver|接收器','recent|近期','recently|最近','recess|课间休息','recession|衰退','recharge|充电','recheck|复查','recipe|食谱',
+        'recipient|收件人','reciprocal|互惠','recital|独奏会','recite|背诵','reckless|鲁莽','reckon|估算','reckoning|清算','reclaim|回收','recline|斜躺','recliner|躺椅',
+        'recluse|隐士','reclusive|隐居的','recode|重编码','recognize|认出','recoil|后坐力','recollect|回忆','recombine|重组','recommend|推荐','recommit|再次承诺','recompense|报酬',
+        'reconcile|和解','recondite|深奥','recon|侦察','reconfirm|再次确认','reconnect|重连','reconquer|收复','reconsider|重新考虑','reconstruct|重构','record|纪录','recorder|录音机',
+        'recording|录音','recount|详述','recoup|弥补','recourse|求助','recover|恢复','recovery|复苏','recreate|重建','recreation|娱乐','recriminate|反责','recruit|招募',
+        'rectal|直肠的','rectangle|矩形','rectify|纠正','rectitude|正直','recto|右页','rector|教区长','rectory|牧师住宅','rectum|直肠','recumbent|斜靠的','recuperate|康复',
+        'recur|复发','recurrent|周期性的','recycle|回收','red|红色','redact|编辑','redbird|红雀','redbrick|红砖','redcap|搬运工','redcoat|红衣兵','redden|变红',
+        'reddish|微红','redeem|兑换','redeemer|救赎者','redefine|重新定义','redeploy|重新部署','redesign|重新设计','redevelop|再开发','redhead|红发人','redirect|重定向','rediscover|重新发现',
+        'redline|红线','redneck|乡下人','redo|重做','redolent|芬芳','redouble|加倍','redoubt|堡垒','redound|有助于','redraft|重拟','redraw|重绘','redress|纠正',
+        'redskin|红肤','redstart|红尾鸲','reduce|减少','reducible|可约简','reduction|削减','redundant|冗余','redwood|红杉','reed|芦苇','reedy|细长的','reef|珊瑚礁',
+        'reefer|冷藏车','reek|恶臭','reel|卷轴','reelect|连任','reemerge|重现','reenact|重演','reenter|重返','reentry|再入','reeve|地方官','reexamine|复查',
+        'ref|裁判','refectory|食堂','refer|参考','referee|裁判员','reference|引用','referendum|公投','referral|推荐','refill|续杯','refine|提炼','refined|精致',
+        'refinery|炼油厂','refinish|重新抛光','refit|改装','reflect|反射','reflector|反射镜','reflex|反射动作','refloat|再浮起','reflux|回流','refocus|重新聚焦','reforest|重新造林',
+        'reform|改革','reformat|重新格式化','reformer|改革者','refract|折射','refrain|副歌','refresh|刷新','refresher|复习','refuel|加油','refuge|避难所','refugee|难民',
+        'refund|退款','refurbish|翻新','refusal|拒绝','refuse|拒绝','refute|驳斥','regain|重获','regal|帝王的','regale|款待','regalia|王权标志','regard|视为',
+        'regarding|关于','regatta|赛艇会','regency|摄政','regenerate|再生','regent|摄政王','reggae|雷鬼乐','regime|体制','regimen|养生法','regiment|军团','region|区域',
+        'regional|区域的','register|注册','registrar|注册商','registry|注册表','regnant|统治的','regrade|重分级','regress|退步','regret|遗憾','regroup|重组','regular|常规',
+        'regulate|调节','regulator|调节器','regurgitate|反刍','rehab|康复','rehash|旧调重弹','rehear|重审','rehearsal|彩排','rehearse|排练','reheat|再加热','rehire|重新雇用',
+        'reign|统治','reignite|重燃','reimburse|报销','rein|缰绳','reindeer|驯鹿','reinforce|强化','reinsert|重插','reinstate|恢复','reinsure|再保险','reinvest|再投资',
+        'reissue|重发','reiterate|重申','reject|拒绝','rejoice|欢欣','rejoin|重聚','rejoinder|反驳','rejudge|重判','rejuvenate|焕发活力','rekindle|重燃','relabel|重贴标签',
+        'relapse|复发','relate|关联','related|相关的','relation|关系','relative|相对的','relaunch|重启','relax|放松','relaxant|松弛剂','relay|接力','release|发布',
+        'relegate|降级','relent|缓和','relevant|相关','reliable|可靠','reliance|依赖','relic|遗迹','relief|缓解','relieve|减轻','reliever|替补','relight|重燃',
+        'religion|宗教','religious|宗教的','reline|换衬','relinquish|放弃','relish|享受','relive|重温','reload|重新加载','relocate|搬迁','rely|依赖','remain|保持',
+        'remainder|余数','remains|遗迹','remake|重制','remand|还押','remap|重新映射','remark|评论','remarry|再婚','remaster|重制版','rematch|复赛','remedial|补救的',
+        'remedy|疗法','remember|记住','remind|提醒','reminder|提醒物','reminisce|追忆','remiss|疏忽','remission|缓解','remit|汇款','remnant|残余','remodel|改造',
+        'remold|重塑','remorse|懊悔','remote|远程','remotely|略微','remount|重装','removal|移除','remove|删除','remover|清除剂','remunerate|酬劳','rename|重命名',
+        'rend|撕裂','render|渲染','rendering|渲染图','rendezvous|约会','rendition|演绎','renegade|叛徒','renege|违约','renew|续费','renewal|更新','rennet|凝乳酶',
+        'renounce|放弃','renovate|翻新','renown|名望','renowned|著名','rent|租金','rental|租赁','renter|租客','reopen|重开','reorder|重排','reorg|重组',
+        'repack|重装','repaint|重漆','repair|修复','repairman|修理工','reparable|可修复','repartee|机智应答','repast|餐食','repay|偿还','repayment|还款','repeal|废除',
+        'repeat|重复','repeater|中继器','repel|击退','repellent|驱虫剂','repent|悔改','repeople|重聚人口','repercuss|反响','repertoire|曲目库','repertory|剧目','repetition|重复',
+        'rephrase|改述','repine|抱怨','replace|替换','replay|重播','replenish|补充','replete|充满','replica|复制品','replicate|复制','reply|回复','repoint|重勾缝',
+        'report|报告','reporter|记者','repose|休憩','repository|仓库','repossess|收回','repot|换盆','reprehend|斥责','represent|代表','repress|压制','reprieve|缓刑',
+        'reprimand|训斥','reprint|重印','reprisal|报复','reprise|重演','reproach|责备','reprobate|堕落者','reproduce|繁殖','reproof|责备','reprove|责备','reptile|爬行动物',
+        'republic|共和国','repudiate|否认','repugnant|令人厌恶','repulse|击退','repulsion|排斥','repulsive|讨厌','reputable|有声望','repute|名誉','request|请求','requiem|安魂曲',
+        'require|需要','requisite|必需的','requital|报答','requite|报答','rerun|重播','resale|转售','rescale|重缩放','rescind|废除','rescue|救援','rescuer|救援者',
+        'research|研究','reseat|重就座','resect|切除','resell|转卖','resemble|相似','resent|怨恨','resentful|愤恨','reserve|保留','reserved|预留的','reservist|预备役',
+        'reservoir|水库','reset|重置','resettle|重新安置','reshape|重塑','reship|再装运','reshuffle|洗牌','reside|居住','residence|住所','resident|居民','residual|剩余的',
+        'residue|残渣','resign|辞职','resigned|顺从','resilient|有韧性','resin|树脂','resinous|树脂的','resist|抵抗','resistor|电阻器','resize|调整大小','resole|换鞋底',
+        'resolute|坚决','resolve|解决','resonant|共鸣的','resonate|共振','resort|度假村','resound|回响','resource|资源','respect|尊重','respite|喘息','resplendent|辉煌',
+        'respond|响应','response|回应','rest|休息','restart|重启','restate|重述','restful|宁静','restive|焦躁','restless|不安','restock|补货','restore|恢复',
+        'restrain|克制','restraint|约束','restrict|限制','restring|重上弦','restroom|洗手间','restudy|重学','result|结果','resultant|合力的','resume|继续','resupply|再补给',
+        'resurface|重现','resurgent|复苏的','resurrect|复活','resuscitate|复苏','retail|零售','retailer|零售商','retain|保留','retainer|定金','retake|重拍','retaliate|报复',
+        'retard|减缓','retch|干呕','retell|复述','retention|留存','retentive|记性好的','retest|重测','rethink|反思','reticent|沉默寡言','reticle|十字准线','reticulated|网状的',
+        'reticule|网袋','retina|视网膜','retinal|视网膜的','retinue|随从','retire|退休','retiree|退休者','retiring|腼腆','retitle|重命名','retool|换装工具','retort|反驳',
+        'retouch|润色','retrace|追溯','retract|收回','retrain|再培训','retread|翻新胎','retreat|撤退','retrench|紧缩','retrial|重审','retribution|报应','retrieve|检索',
+        'retriever|寻回犬','retro|复古','retrofit|改造','retrograde|逆行','retry|重试','return|返回','returnee|归国者','retype|重打','reunify|重新统一','reunion|重逢',
+        'reunite|重聚','reuse|复用','rev|加速','revalue|重估','revamp|翻新','reveal|揭示','reveille|起床号','revel|狂欢','reveler|狂欢者','revelry|狂欢',
+        'revenge|复仇','revenue|收入','reverb|混响','revere|敬仰','reverence|崇敬','reverend|牧师','reverent|虔诚','reverie|幻想','reversal|逆转','reverse|反转',
+        'reversion|回归','revert|还原','revetment|护岸','review|审查','reviewer|审稿人','revile|辱骂','revise|修订','revision|版本','revisit|重访','revitalize|振兴',
+        'revival|复兴','revive|复活','revoke|撤销','revolt|起义','revolting|令人厌恶','revolve|旋转','revolver|左轮手枪','revue|时事讽刺剧','revulsion|厌恶','reward|奖励',
+        'rewash|重洗','rewed|再婚','reweigh|复称','rewind|倒带','rewire|重布线','reword|改写','rework|返工','rewrite|重写','rhapsody|狂想曲','rhea|美洲鸵',
+        'rhesus|恒河猴','rhetoric|修辞','rheum|粘液','rhino|犀牛','rhizome|根茎','rhodium|铑','rhomboid|平行四边形','rhombus|菱形','rhubarb|大黄','rhyme|押韵',
+        'rhythm|节奏','rhythmic|有节奏的','rib|肋骨','ribald|粗俗','riband|缎带','ribbed|有棱纹的','ribbing|戏弄','ribbon|丝带','rice|米饭','ricer|压泥器',
+        'rich|丰富','riches|财富','richly|充分地','richness|丰富','rick|干草堆','rickets|佝偻病','rickety|摇晃','rickshaw|人力车','ricochet|跳弹','ricotta|乳清干酪',
+        'rid|摆脱','riddance|摆脱','riddle|谜语','ride|骑行','rider|骑手','ridge|山脊','ridicule|嘲笑','ridiculous|荒谬','rife|普遍','riff|即兴乐段',
+        'riffle|快速翻动','riffraff|乌合之众','rifle|步枪','rifleman|步枪手','rift|裂谷','rig|装置','rigger|装配工','rigging|索具','right|正确','righteous|正直',
+        'rightful|合法','rightist|右翼','rightly|恰当地','rigid|坚硬','rigidity|刚性','rigmarole|繁琐废话','rigor|严谨','rigorous|严格','rile|惹恼','rill|小溪',
+        'rim|边缘','rime|白霜','rind|果皮','ring|圆环','ringer|敲钟人','ringlet|卷发','ringmaster|马戏团领班','ringside|场边','ringworm|癣','rink|溜冰场',
+        'rinse|冲洗','riot|骚乱','rioter|暴徒','riotous|喧闹','rip|撕裂','riparian|河岸的','ripcord|开伞索','ripe|成熟','ripen|成熟','riposte|机智反击',
+        'ripper|撕裂者','ripple|涟漪','riproaring|喧闹','ripsaw|纵锯','rise|升起','riser|立管','risible|可笑','rising|上升','risk|风险','risky|冒险',
+        'risotto|意式烩饭','risque|大胆','rite|仪式','ritual|礼仪','ritzy|豪华','rival|对手','rivalry|竞争','rive|劈开','river|河流','riverbank|河岸',
+        'riverbed|河床','riverside|河畔','rivet|铆钉','riveter|铆工','riviera|里维埃拉','rivulet|小溪','roach|蟑螂','road|道路','roadbed|路基','roadblock|路障',
+        'roadhouse|路边客栈','roadie|巡演助理','roadkill|路杀动物','roadside|路边','roadster|敞篷跑车','roadway|车行道','roadwork|修路','roam|漫游','roamer|漫游者','roan|杂色马',
+        'roar|咆哮','roast|烘烤','roaster|烤炉','rob|抢劫','robber|强盗','robbery|抢劫案','robe|长袍','robin|知更鸟','robot|机器人','robotic|机器人的',
+        'robust|健壮','roc|大鹏鸟','rock|岩石','rockabilly|乡村摇滚','rockbound|多岩石的','rocker|摇椅','rocket|火箭','rocketry|火箭技术','rockfall|落石','rocky|多岩的',
+        'rococo|洛可可','rod|长杆','rodent|啮齿动物','rodeo|牛仔竞技','roe|鱼卵','roebuck|狍子','rogue|盗贼','roguish|淘气','roil|搅浑','roister|狂欢',
+        'role|角色','roll|滚动','rollback|回滚','roller|滚轮','rollick|嬉闹','rolling|滚动的','romaine|罗马生菜','roman|罗马','romance|浪漫','romancer|传奇作家',
+        'romanesque|罗马式','romantic|浪漫的','romp|嬉戏','romper|连体裤','rondeau|回旋诗','rondo|回旋曲','rood|十字架','roof|屋顶','roofer|屋顶工','roofing|屋面',
+        'roofless|无顶','rooftop|天台','rook|城堡棋子','rookery|鸟群栖息地','rookie|新手','room|房间','roomer|房客','roomful|满屋','roomie|室友','roommate|室友',
+        'roomy|宽敞','roost|栖息','rooster|公鸡','root|根部','rooter|加油者','rootless|无根','rootlet|细根','rope|绳索','roper|套绳手','ropeway|索道',
+        'ropy|粘稠','roquefort|羊乳干酪','rosary|玫瑰经','rose|玫瑰','roseate|玫瑰红','rosebud|玫瑰花蕾','rosebush|玫瑰丛','rosemary|迷迭香','rosette|花结','rosewater|玫瑰水',
+        'rosewood|红木','rosin|松香','roster|花名册','rostrum|讲台','rosy|红润','rot|腐烂','rota|轮班表','rotary|旋转的','rotate|旋转','rotation|自转',
+        'rotator|旋转器','rote|死记硬背','rotisserie|烤肉架','rotor|转子','rotten|腐烂','rotund|圆胖','rotunda|圆形大厅','rouble|卢布','roue|浪荡子','rouge|胭脂',
+        'rough|粗糙','roughage|粗纤维','roughen|变粗糙','roughhew|粗加工','roughly|大约','roughneck|石油工人','roughshod|粗暴','roulette|轮盘','round|圆形','roundabout|环岛',
+        'rounded|圆润','roundel|圆饰','roundelay|轮唱曲','rounder|常客','roundhouse|圆形车库','roundish|微圆','roundly|彻底','roundup|汇总','rouse|唤醒','rousing|振奋人心',
+        'roust|赶走','roustabout|杂工','rout|溃败','route|路线','router|路由器','routine|常规','roux|油面糊','rove|漫游','rover|漫游车','row|排',
+        'rowan|花楸树','rowboat|划艇','rowdy|粗暴','rowel|马刺轮','rower|划船手','royal|皇家','royalist|保皇派','royalty|版税','rub|摩擦','rubato|自由速度',
+        'rubber|橡胶','rubbery|有弹性','rubbing|拓片','rubbish|垃圾','rubble|瓦砾','rubdown|按摩','rube|乡巴佬','rubella|风疹','rubicon|卢比孔河','rubric|标题',
+        'ruby|红宝石','ruck|褶皱','rucksack|双肩包','ruckus|喧闹','ruction|骚动','rudder|方向舵','ruddle|红赭石','ruddy|红润','rude|粗鲁','rudely|粗鲁地',
+        'rudiment|基础','rue|后悔','rueful|懊悔','ruff|褶领','ruffian|恶棍','ruffle|褶边','rug|地毯','rugby|橄榄球','rugged|崎岖','ruin|废墟',
+        'ruination|毁灭','ruinous|毁灭性的','rule|规则','ruler|尺子','ruling|裁决','rum|朗姆酒','rumba|伦巴舞','rumble|隆隆声','rumen|瘤胃','ruminant|反刍动物',
+        'ruminate|沉思','rummage|翻找','rummy|拉米牌','rumor|谣言','rump|臀部','rumple|弄皱','rumpus|喧闹','run|奔跑','runabout|轻便车','runaway|逃跑者',
+        'rundown|概要','rune|符文','rung|梯级','runic|符文的','runnel|小沟','runner|跑者','running|运行中','runny|流淌的','runoff|决选','runt|矮小动物',
+        'runway|跑道','rupee|卢比','rupture|破裂','rural|乡村的','ruse|计谋','rush|冲刺','rushy|多灯心草','rusk|脆面包干','russet|赤褐色','rust|铁锈',
+        'rustic|质朴','rustle|沙沙声','rustler|偷牛贼','rustproof|防锈','rusty|生锈','rut|车辙','rutabaga|芜菁甘蓝','ruth|怜悯','ruthless|无情','rutty|多车辙',
+        'rye|黑麦','saber|军刀','sable|紫貂','sabot|木鞋','sabotage|破坏','saboteur|破坏者','sabra|以色列本土生人','sac|囊','saccharin|糖精','sacerdotal|祭司的',
+        'sachem|酋长','sachet|香囊','sack|麻袋','sackcloth|粗麻布','sackful|一袋','sacking|麻袋布','sacral|骶骨的','sacrament|圣礼','sacred|神圣','sacrifice|牺牲',
+        'sacrilege|亵渎','sacristy|圣器室','sacrum|骶骨','sad|悲伤','sadden|使悲伤','saddle|马鞍','saddlebag|鞍囊','saddler|马具匠','sadism|虐待狂','sadist|施虐者',
+        'sadly|悲伤地','sadness|悲伤','safari|狩猎旅行','safe|安全','safeguard|保障','safely|安全地','safety|安全','safflower|红花','saffron|藏红花','sag|下垂',
+        'saga|传奇故事','sagacious|睿智','sage|贤者','sagebrush|艾草','saggy|松弛','sago|西米','saguaro|巨人柱仙人掌','sahib|老爷','said|说过','sail|帆船',
+        'sailboat|帆船','sailcloth|帆布','sailfish|旗鱼','sailing|航海','sailor|水手','sailplane|滑翔机','sainfoin|红豆草','saint|圣人','saintly|圣洁','sake|缘故',
+        'salaam|额手礼','salable|适销','salacious|淫秽','salad|沙拉','salamander|蝾螈','salami|萨拉米香肠','salary|薪水','sale|销售','salesman|推销员','salient|显著',
+        'saline|盐水','saliva|唾液','salivate|流口水','sallow|蜡黄','sally|突围','salmon|三文鱼','salon|沙龙','saloon|酒馆','salsa|莎莎酱','salsify|婆罗门参',
+        'salt|食盐','saltbox|盐盒','saltcellar|盐瓶','salted|咸的','salter|腌制工','saltine|咸饼干','saltpan|盐田','saltpeter|硝石','saltshaker|盐罐','saltwater|海水',
+        'salty|咸味','salubrious|有益健康','salutary|有益','salutation|致敬','salute|敬礼','salvage|打捞','salvation|拯救','salve|药膏','salver|托盘','salvo|齐射',
+        'samba|桑巴舞','same|相同','sameness|一致','samite|锦缎','samosa|咖喱角','samovar|俄式茶炊','sampan|舢板','sample|样本','sampler|采样器','samurai|武士',
+        'sanative|治疗的','sanatorium|疗养院','sanctify|使神圣','sanction|制裁','sanctity|神圣','sanctuary|圣殿','sanctum|密室','sand|沙子','sandal|凉鞋','sandalwood|檀香',
+        'sandbag|沙袋','sandbank|沙洲','sandbar|沙坝','sandblast|喷砂','sandbox|沙盒','sander|砂光机','sandhill|沙丘','sandhog|隧道工','sandlot|空地','sandman|睡魔',
+        'sandpaper|砂纸','sandpiper|鹬鸟','sandpit|沙坑','sandstone|砂岩','sandstorm|沙尘暴','sandwich|三明治','sandy|多沙的','sane|理智','sanely|理智地','sang|唱过',
+        'sangfroid|沉着','sangria|桑格利亚酒','sanguine|乐观','sanitary|卫生的','sanitize|消毒','sanity|神智正常','sank|下沉过','sans|没有','sanskrit|梵语','santa|圣诞老人',
+        'sap|树液','sapient|智慧','sapling|树苗','sapodilla|人心果','saponify|皂化','sapper|工兵','sapphire|蓝宝石','sappy|多汁的','saraband|萨拉班德舞','saran|保鲜膜',
+        'sarcasm|讽刺','sarcastic|挖苦的','sarcoma|肉瘤','sarcophagus|石棺','sardine|沙丁鱼','sardonic|冷嘲的','sardonyx|红缟玛瑙','sargasso|马尾藻','sari|纱丽','sarong|纱笼',
+        'sarsaparilla|菝葜','sartorial|裁缝的','sash|腰带','sashay|大摇大摆','sashimi|刺身','sasquatch|大脚怪','sass|顶嘴','sassafras|檫木','sassy|俏皮','sat|坐过',
+        'satan|撒旦','satanic|恶魔的','satchel|书包','sate|满足','sateen|棉缎','satellite|卫星','satiate|饱足','satiety|饱足感','satin|缎子','satiny|缎面般',
+        'satire|讽刺文学','satiric|讽刺的','satirist|讽刺作家','satirize|讽刺','satisfy|满足','satrap|总督','saturate|饱和','saturday|星期六','saturn|土星','saturnine|阴郁',
+        'satyr|萨提尔','sauce|酱汁','saucepan|平底锅','saucer|茶碟','saucy|活泼','sauerkraut|酸菜','sauna|桑拿','saunter|漫步','saurian|蜥蜴类','sausage|香肠',
+        'saute|嫩煎','sauterne|苏玳甜酒','savage|野蛮','savagery|残暴','savanna|稀树草原','savannah|热带草原','savant|博学者','save|保存','saver|储蓄者','saving|储蓄',
+        'savings|存款','savior|救星','saviour|救世主','savor|品味','savory|咸香','savoy|皱叶甘蓝','savvy|精明','saw|锯子','sawbuck|锯木架','sawdust|木屑',
+        'sawhorse|锯木架','sawmill|锯木厂','sawyer|锯木工','sax|萨克斯','saxifrage|虎耳草','saxon|撒克逊','saxophone|萨克斯管','say|说话','saying|谚语','scab|结痂',
+        'scabbard|剑鞘','scabby|结痂的','scabies|疥疮','scabrous|粗糙','scad|大量','scaffold|脚手架','scalawag|无赖','scald|烫伤','scale|规模','scallion|青葱',
+        'scallop|扇贝','scalp|头皮','scalpel|手术刀','scalper|黄牛','scaly|有鳞的','scam|骗局','scamp|顽童','scamper|奔跑','scampi|蒜蓉大虾','scan|扫描',
+        'scandal|丑闻','scandium|钪','scanner|扫描仪','scant|匮乏','scanty|微薄','scapegoat|替罪羊','scapegrace|浪子','scapula|肩胛骨','scar|伤疤','scarab|圣甲虫',
+        'scaramouch|胆小鬼','scarce|稀缺','scarcely|几乎不','scarcity|稀缺性','scare|惊吓','scarecrow|稻草人','scarf|围巾','scarify|划破','scarlet|猩红','scarp|陡坡',
+        'scary|吓人','scat|爵士拟声唱','scathe|严厉批评','scathing|尖刻','scatter|散落','scatty|健忘','scavenge|拾荒','scavenger|清道夫','scenario|情景','scene|场景',
+        'scenery|风景','scenic|风景优美','scent|气味','scented|带香气的','scepter|权杖','sceptic|怀疑论者','schedule|日程','schema|模式','scheme|方案','schemer|阴谋家',
+        'scherzo|谐谑曲','schism|分裂','schist|片岩','schlemiel|倒霉蛋','schlep|拖运','schlock|劣质品','schmaltz|矫情','schmo|笨蛋','schmooze|闲聊','schnapps|烈酒',
+        'schnauzer|雪纳瑞','schnitzel|炸肉排','schnozz|大鼻子','scholar|学者','scholarly|学术的','school|学校','schoolboy|男学生','schooling|学校教育','schoolman|经院学者','schooner|纵帆船',
+        'schuss|直滑降','schwa|非重读央元音','sciatic|坐骨的','sciatica|坐骨神经痛','science|科学','scientific|科学的','scientist|科学家','scimitar|弯刀','scintilla|丝毫','scion|后裔',
+        'scissor|剪刀','scissors|剪刀','sclera|巩膜','sclerosis|硬化症','scoff|嘲笑','scofflaw|蔑视法律者','scold|责骂','scolding|责备','sconce|壁灯','scone|司康饼',
+        'scoop|勺子','scoot|疾走','scooter|滑板车','scope|范围','scorch|烤焦','scorcher|酷热日','score|得分','scorecard|记分卡','scorer|记分员','scorn|轻蔑',
+        'scornful|轻蔑的','scorpio|天蝎座','scorpion|蝎子','scot|税款','scotch|苏格兰威士忌','scoter|海番鸭','scoundrel|恶棍','scour|擦洗','scourge|灾祸','scout|侦察兵',
+        'scow|平底驳船','scowl|怒视','scrabble|摸索','scrag|瘦骨嶙峋者','scraggly|参差不齐','scraggy|瘦削','scram|快走','scramble|攀爬','scrambler|扰频器','scrap|碎片',
+        'scrapbook|剪贴簿','scrape|刮擦','scraper|刮刀','scrapheap|废料堆','scrapper|好斗者','scrappy|斗志昂扬','scratch|抓痕','scratchy|刺耳','scrawl|涂鸦','scrawny|骨瘦如柴',
+        'scream|尖叫','screamer|大喊者','scree|碎石坡','screech|刺耳声','screed|长篇大论','screen|屏幕','screener|筛选器','screening|放映','screw|螺丝','screwball|怪人',
+        'screwdriver|螺丝刀','screwy|古怪','scribble|乱画','scribbler|潦草写手','scribe|抄写员','scrim|稀松布','scrimmage|混战','scrimp|节俭','scrimshaw|骨雕','scrip|临时凭证',
+        'script|脚本','scripture|经文','scrivener|代书人','scrofula|瘰疬','scroll|卷轴','scrooge|守财奴','scrotum|阴囊','scrounge|四处搜寻','scrub|擦洗','scrubber|洗涤器',
+        'scrubby|矮小','scruff|后颈','scruffy|邋遢','scrum|并列争球','scrumptious|美味','scrunch|挤压','scruple|顾忌','scrupulous|一丝不苟','scrutiny|审查','scuba|水肺潜水',
+        'scud|疾驰','scuff|磨痕','scuffle|扭打','scull|双桨艇','scullery|洗碗间','scullion|帮厨','sculpt|雕刻','sculptor|雕塑家','sculpture|雕塑','scum|浮渣',
+        'scumbag|败类','scummy|肮脏','scupper|排水孔','scurf|头皮屑','scurrilous|下流','scurry|急跑','scurvy|坏血病','scut|短尾','scuttle|急奔','scythe|长柄镰刀',
+        'sea|海洋','seabed|海床','seabird|海鸟','seaboard|沿海地区','seacoast|海岸','seafarer|航海家','seafood|海鲜','seafront|海滨','seagoing|远洋的','seagull|海鸥',
+        'seahorse|海马','seal|海豹','sealant|密封剂','sealer|密封机','sealskin|海豹皮','seam|接缝','seaman|海员','seamless|无缝','seamstress|女裁缝','seamy|阴暗的',
+        'seance|降神会','seaplane|水上飞机','seaport|海港','sear|灼烧','search|搜索','searcher|搜索者','searing|炽热','seascape|海景','seashell|贝壳','seashore|海滩',
+        'seasick|晕船','seaside|海边','season|季节','seasonal|季节性的','seasoning|调味料','seat|座位','seating|座位安排','seawall|海堤','seaward|向海','seawater|海水',
+        'seaweed|海藻','seaworthy|适航的','sebaceous|皮脂的','sebum|皮脂','secant|正割','secede|脱离','secession|脱离','seclude|隐居','secluded|僻静','seclusion|隐居',
+        'second|秒','secondary|次要','secondly|其次','secrecy|保密','secret|秘密','secretary|秘书','secrete|分泌','secretion|分泌物','secretive|遮遮掩掩','secretly|秘密地',
+        'sect|教派','sectarian|派系的','section|章节','sectional|分段的','sector|星域','secular|世俗的','secure|安全','securely|稳固地','security|安全','sedan|轿车',
+        'sedate|镇静','sedative|镇静剂','sedentary|久坐的','sedge|莎草','sediment|沉积物','sedition|煽动叛乱','seduce|诱惑','seducer|诱惑者','seductive|迷人','sedulous|勤勉',
+        'see|看见','seed|种子','seedbed|苗床','seeder|播种机','seedless|无籽','seedling|幼苗','seedsman|种子商','seedy|破旧','seeing|视觉','seek|寻找',
+        'seeker|追寻者','seem|似乎','seeming|表面的','seemly|得体','seen|见过','seep|渗出','seepage|渗漏','seer|预言家','seersucker|泡泡纱','seesaw|跷跷板',
+        'seethe|沸腾','segment|片段','segregate|隔离','segue|平滑过渡','seine|围网','seismic|地震的','seize|抓住','seizure|夺取','seldom|很少','select|选择',
+        'selection|精选','selective|选择性的','selector|选择器','selenium|硒','self|自我','selfish|自私','selfless|无私','selfsame|完全相同','sell|出售','seller|卖家',
+        'sellout|售罄','seltzer|苏打水','selvage|布边','selvedge|织边','semantic|语义的','semaphore|旗语','semblance|外表','semen|精液','semester|学期','semi|半',
+        'semicolon|分号','semifinal|半决赛','seminal|开创性的','seminar|研讨会','seminary|神学院','semiotic|符号学的','semitone|半音','semolina|粗粒小麦粉','senate|参议院','senator|参议员',
+        'send|发送','sender|发件人','sendoff|欢送会','senescent|衰老的','seneschal|管家','senile|年老的','senility|衰老','senior|资深','seniority|资历','senna|番泻叶',
+        'senor|先生','senora|女士','senorita|小姐','sensation|轰动','sense|感觉','senseless|无意义','sensible|明智','sensitive|敏感','sensor|传感器','sensory|感官的',
+        'sensual|感官的','sensuous|美感的','sent|已发送','sentence|句子','sentient|有感知的','sentiment|情绪','sentinel|哨兵','sentry|哨兵','sepal|萼片','separable|可分的',
+        'separate|分开','separator|分隔符','sepia|棕褐色','sepoy|印度兵','sepsis|败血症','sept|氏族','september|九月','septet|七重奏','septic|腐败的','septum|隔膜',
+        'sepulcher|坟墓','sequel|续集','sequence|序列','sequent|连续的','sequester|隔离','sequin|亮片','sequoia|红杉','seraglio|后宫','serape|墨西哥披肩','seraph|炽天使',
+        'seraphic|天使般的','sere|枯萎','serenade|小夜曲','serene|宁静','serenity|安宁','serf|农奴','serfdom|农奴制','serge|哔叽呢','sergeant|中士','serial|连载',
+        'serialize|序列化','series|系列','serif|衬线','serious|严肃','seriously|认真地','sermon|布道','serous|浆液的','serpent|巨蛇','serpentine|蜿蜒','serrated|锯齿状',
+        'serried|密集的','serum|血清','servant|仆人','serve|服务','server|服务器','service|服务','servile|卑躬屈膝','serving|一份','servitor|侍从','servitude|奴役',
+        'servo|伺服','sesame|芝麻','session|会话','sestet|六行诗节','set|集合','setback|挫折','setscrew|紧定螺钉','settee|长椅','setter|赛特犬','setting|设置',
+        'settle|安顿','settled|稳定','settler|定居者','setup|配置','seven|七','seventeen|十七','seventh|第七','seventy|七十','sever|切断','several|几个',
+        'severance|遣散费','severe|严峻','severely|严重地','severity|严重性','sew|缝纫','sewage|污水','sewer|下水道','sewerage|排水系统','sewing|缝纫','sex|性别',
+        'sextant|六分仪','sextet|六重奏','sexton|教堂司事','sextuple|六倍','sexual|性的','sexy|性感','shabby|破旧','shack|棚屋','shackle|镣铐','shad|鲥鱼',
+        'shade|阴影','shading|明暗法','shadow|影子','shadowy|幽暗','shady|阴凉','shaft|竖井','shag|粗绒','shaggy|毛茸茸','shah|国王','shake|摇晃',
+        'shakedown|试运行','shaken|动摇的','shaker|摇瓶','shakeup|大改组','shako|军帽','shaky|摇晃的','shale|页岩','shall|将要','shallot|红葱头','shallow|浅薄',
+        'sham|假装','shaman|萨满','shamble|蹒跚','shambles|混乱','shame|羞愧','shameful|可耻','shameless|无耻','shammy|麂皮','shampoo|洗发水','shamrock|三叶草',
+        'shanghai|拐骗','shank|小腿','shantung|山东绸','shanty|棚屋','shape|形状','shapeless|无定形','shapely|匀称','shard|碎片','share|分享','sharecrop|分成耕种',
+        'sharer|分享者','shark|鲨鱼','sharkskin|鲨鱼皮','sharp|锋利','sharpen|削尖','sharpener|卷笔刀','sharper|骗子','sharply|急剧地','sharpness|清晰度','shatter|粉碎',
+        'shave|剃须','shaven|剃光的','shaver|剃须刀','shaving|刨花','shawl|披肩','shay|轻便马车','she|她','sheaf|一捆','shear|修剪','shearer|剪羊毛工',
+        'shears|大剪刀','sheath|剑鞘','sheathe|入鞘','sheave|滑轮','shebang|整件事','shed|棚子','sheen|光泽','sheep|绵羊','sheepdog|牧羊犬','sheepfold|羊圈',
+        'sheepish|羞怯','sheepskin|羊皮','sheer|纯粹','sheet|薄片','sheeting|床单布','sheik|酋长','sheikh|谢赫','shekel|谢克尔','shelf|架子','shell|贝壳',
+        'shellac|虫胶','shellfish|贝类','shelter|庇护所','shelve|搁置','shelves|书架','shelving|架子','shenanigan|恶作剧','shepherd|牧羊人','sherbet|雪芭','sheriff|警长',
+        'sherry|雪莉酒','shibboleth|口令','shield|护盾','shift|转移','shiftless|无能','shifty|狡猾','shill|托儿','shillelagh|橡木棍','shilling|先令','shilly|犹豫',
+        'shimmer|微光','shimmy|颤动','shin|胫骨','shinbone|胫骨','shindig|盛大派对','shine|闪耀','shiner|黑眼圈','shingle|木瓦','shingles|带状疱疹','shining|闪亮的',
+        'shinny|爬树','shinto|神道教','shiny|闪亮','ship|船只','shipboard|船上的','shipbuilder|造船商','shipload|一船货','shipmate|同船水手','shipment|货运','shipowner|船东',
+        'shipper|托运人','shipping|航运','shipshape|井井有条','shipwreck|海难','shipwright|造船工','shipyard|造船厂','shire|郡','shirk|逃避','shirker|偷懒者','shirr|抽褶',
+        'shirt|衬衫','shirting|衬衫布','shirtless|赤膊','shirttail|衬衫下摆','shirtwaist|衬衫式女装','shish|烤肉串','shiver|颤抖','shivery|发抖的','shoal|浅滩','shoat|小猪',
+        'shock|震惊','shocker|惊人事件','shocking|惊人的','shod|穿鞋的','shoddy|劣质','shoe|鞋子','shoehorn|鞋拔','shoelace|鞋带','shoemaker|鞋匠','shoestring|鞋带',
+        'shogun|将军','shone|照耀过','shoo|嘘走','shook|摇晃过','shoot|射击','shooter|射手','shooting|射击','shootout|枪战','shop|商店','shopgirl|女店员',
+        'shopkeeper|店主','shoplift|行窃','shopper|购物者','shopping|购物','shoptalk|行话','shopworn|陈旧','shore|海岸','shorebird|涉禽','shoreline|海岸线','shorn|剪过毛的',
+        'short|简短','shortage|短缺','shortbread|黄油酥饼','shortcake|草莓酥饼','shortchange|少找钱','shortcoming|缺点','shortcut|捷径','shorten|缩短','shortening|起酥油','shortfall|缺口',
+        'shorthand|速记','shortish|偏短','shortlist|入围名单','shortly|不久','shortness|简短','shorts|短裤','shortstop|游击手','shortwave|短波','shot|射击','shotgun|霰弹枪',
+        'should|应该','shoulder|肩膀','shout|喊叫','shove|推挤','shovel|铲子','shovelful|一铲','show|展示','showboat|炫耀','showdown|终极对决','shower|阵雨',
+        'showery|多阵雨','showgirl|歌舞女郎','showing|表现','showman|演艺家','shown|已展示','showoff|爱炫耀者','showpiece|代表作','showplace|名胜','showroom|展厅','showy|花哨',
+        'shrank|缩小过','shrapnel|弹片','shred|碎条','shredder|碎纸机','shrew|鼩鼱','shrewd|精明','shrewish|泼辣','shriek|尖叫','shrike|伯劳鸟','shrill|尖锐',
+        'shrimp|鲜虾','shrine|神殿','shrink|收缩','shrinkage|缩水','shrive|听忏悔','shrivel|枯萎','shroud|裹尸布','shrub|灌木','shrubbery|灌木丛','shrug|耸肩',
+        'shrunk|已缩小','shrunken|萎缩的','shuck|剥壳','shudder|战栗','shuffle|洗牌','shuffler|洗牌器','shun|避开','shunt|分流','shush|嘘声','shut|关闭',
+        'shutdown|关机','shute|滑道','shuteye|小睡','shutout|完封','shutter|快门','shuttle|穿梭机','shy|害羞','shyly|害羞地','shyness|羞怯','shyster|奸猾律师',
+        'siam|暹罗','siamese|暹罗猫','sib|同胞','sibilant|咝音','sibling|兄弟姐妹','sibyl|女先知','sic|原文如此','sick|生病','sickbay|医务室','sickbed|病床',
+        'sicken|使作呕','sickening|令人作呕','sickle|镰刀','sickly|多病','sickness|疾病','sickroom|病房','side|侧面','sidearm|随身武器','sidebar|侧边栏','sideboard|餐具柜',
+        'sideburn|鬓角','sidecar|边车','sidekick|助手','sidelight|侧灯','sideline|边线','sidelong|斜向','sidereal|恒星的','sideshow|杂耍','sideslip|侧滑','sidestep|侧步避开',
+        'sideswipe|擦撞','sidetrack|岔开','sidewalk|人行道','sidewall|侧壁','sideways|横向','sidewise|侧向','siding|壁板','sidle|侧身走','siege|围城','sienna|赭土',
+        'sierra|锯齿山脉','siesta|午睡','sieve|筛子','sift|筛选','sifter|筛粉器','sigh|叹息','sight|视野','sighted|有视力的','sighting|目击','sightless|失明的',
+        'sightly|美观','sightsee|观光','sigil|印记','sigma|西格玛','sign|标志','signal|信号','signaler|信号员','signalize|标志','signally|显著地','signatory|签署方',
+        'signature|签名','signboard|招牌','signer|签署者','signet|印章','signify|意味','signor|先生','signora|夫人','signorina|小姐','signpost|路标','sikh|锡克教徒',
+        'silage|青贮饲料','silence|寂静','silencer|消音器','silent|静默','silently|静静地','silhouette|剪影','silica|二氧化硅','silicate|硅酸盐','silicon|硅','silicone|硅胶',
+        'silicosis|矽肺','silk|丝绸','silken|丝滑','silkscreen|丝网印刷','silkworm|蚕','silky|柔滑','sill|窗台','sillabub|奶油酒甜点','silliness|愚蠢','silly|傻气',
+        'silo|筒仓','silt|淤泥','silty|多淤泥','silvan|森林的','silver|白银','silverware|银器','silvery|银白色的','simian|猿猴的','similar|相似','simile|明喻',
+        'simmer|微沸','simony|买卖圣职','simper|假笑','simple|简单','simpleton|傻瓜','simplex|单纯形','simplify|简化','simply|仅仅','simulacrum|幻象','simulate|模拟',
+        'simulator|模拟器','simultaneous|同时','sin|罪过','since|自从','sincere|真诚','sincerely|真诚地','sincerity|诚意','sine|正弦','sinecure|闲职','sinew|肌腱',
+        'sinewy|强健','sinful|有罪的','sing|歌唱','singe|烧焦','singer|歌手','single|单一','singlet|背心','singleton|单例','singly|单独地','singsong|单调吟唱',
+        'singular|单数','sinister|险恶','sink|下沉','sinker|沉锤','sinkhole|天坑','sinner|罪人','sinuous|蜿蜒','sinus|鼻窦','sinusitis|鼻窦炎','sip|小口啜饮',
+        'siphon|虹吸管','sippet|面包丁','sir|先生','sire|父马','siren|警报器','sirloin|西冷牛排','sirocco|非洲热风','sirup|糖浆','sis|姐妹','sisal|剑麻',
+        'siskin|黄雀','sissy|胆小鬼','sister|姐妹','sit|坐下','sitar|西塔琴','sitcom|情景喜剧','site|站点','sitter|保姆','sitting|就座','situate|坐落',
+        'situation|局势','sitz|坐浴','six|六','sixfold|六倍','sixpence|六便士','sixteen|十六','sixth|第六','sixty|六十','sizable|相当大','size|尺寸',
+        'sizeable|可观','sized|某尺寸的','sizing|上浆','sizzle|滋滋作响','sizzler|酷热天','skald|北欧吟游诗人','skate|滑冰','skater|滑冰者','skeet|飞碟射击','skein|一绞线',
+        'skeleton|骨架','skeptic|怀疑者','sketch|草图','sketchbook|速写本','sketcher|速写者','sketchy|粗略','skew|倾斜','skewer|烤签','ski|滑雪','skid|打滑',
+        'skier|滑雪者','skiff|轻舟','skilful|熟练','skill|技能','skilled|娴熟','skillet|煎锅','skillful|灵巧','skim|撇去','skimmer|漏勺','skimp|克扣',
+        'skimpy|单薄','skin|皮肤','skincare|护肤','skinflint|吝啬鬼','skinful|满量','skinhead|光头党','skink|石龙子','skinless|无皮','skinner|剥皮工','skinny|纤瘦',
+        'skint|身无分文','skintight|紧身的','skip|跳过','skipjack|鲣鱼','skipper|船长','skirmish|小冲突','skirt|裙子','skit|幽默短剧','skitter|轻快掠过','skittish|易受惊',
+        'skittle|九柱戏','skivvy|内衣','skua|贼鸥','skulduggery|诡计','skulk|鬼鬼祟祟','skull|头骨','skullcap|无檐小帽','skunk|臭鼬','sky|天空','skybox|空中包厢',
+        'skycap|行李员','skydive|跳伞','skyhigh|高耸入云','skyjack|劫机','skylark|云雀','skylight|天窗','skyline|天际线','skyrocket|暴涨','skysail|最顶帆','skyscraper|摩天大楼',
+        'skywalk|空中连廊','skyward|朝向天空','skyway|高架公路','skywriter|空中写字机','slab|石板','slack|松弛','slacken|放慢','slacker|偷懒者','slacks|休闲裤','slag|矿渣',
+        'slain|被杀','slake|止渴','slalom|障碍滑雪','slam|猛撞','slammer|监狱','slander|诽谤','slang|俚语','slangy|多俚语','slant|倾斜','slantwise|斜着',
+        'slap|拍击','slapdash|草率','slapjack|拍杰克牌','slapstick|闹剧','slash|斩击','slasher|砍杀者','slat|板条','slate|石板','slather|厚涂','slattern|邋遢女',
+        'slaughter|屠宰','slave|奴隶','slaver|奴隶贩','slavery|奴隶制','slavic|斯拉夫','slavish|盲从','slaw|卷心菜沙拉','slay|击杀','slayer|杀手','sleaze|低俗',
+        'sleazy|肮脏','sled|雪橇','sledding|滑雪橇','sledge|大雪橇','sleek|光滑','sleep|睡眠','sleeper|卧铺','sleepily|困倦地','sleeping|熟睡','sleepless|失眠',
+        'sleepwalk|梦游','sleepwear|睡衣','sleepy|困倦','sleet|雨夹雪','sleety|雨夹雪的','sleeve|袖子','sleeveless|无袖','sleigh|雪橇','sleight|手法','slender|苗条',
+        'slept|睡过','sleuth|侦探','slew|大量','slice|切片','slicer|切片机','slick|圆滑','slicker|雨衣','slid|滑过','slide|滑动','slider|滑块',
+        'sliding|滑动的','slight|轻微','slightly|略微','slim|纤细','slime|史莱姆','slimness|苗条','slimy|黏滑','sling|弹弓','slinger|投石手','slingshot|弹弓',
+        'slink|溜走','slinky|贴身','slip|滑倒','slipknot|活结','slippage|滑动','slipper|拖鞋','slippery|湿滑','slipshod|马虎','slipstream|尾流','slipway|船台',
+        'slit|狭缝','slither|滑行','sliver|细片','slob|邋遢鬼','slobber|流口水','sloe|黑刺李','slog|苦干','slogan|口号','sloop|单桅帆船','slop|溢水',
+        'slope|斜坡','sloppy|马虎','slosh|晃荡','sloshed|醉醺醺','slot|插槽','sloth|树懒','slothful|懒惰','slouch|无精打采','slough|蜕落','sloven|邋遢者',
+        'slovenly|邋遢','slow|缓慢','slowdown|放缓','slowly|慢慢地','slowness|迟缓','slowpoke|慢性子','sludge|污泥','slue|旋转','slug|鼻涕虫','sluggard|懒汉',
+        'slugger|重炮手','sluggish|迟缓','sluice|水闸','slum|贫民窟','slumber|沉睡','slummy|破败','slump|低迷','slung|吊起过','slunk|溜走过','slur|含糊不清',
+        'slurp|出声喝','slurry|浆料','slush|融雪','slushy|泥泞','sly|狡猾','slyly|狡黠地','slyness|狡猾','smack|猛击','smacker|响吻','small|小巧',
+        'smallish|偏小','smallpox|天花','smalt|钴蓝玻璃','smarm|谄媚','smarmy|油滑','smart|聪明','smarten|打扮','smartly|利落地','smash|粉碎','smasher|粉碎机',
+        'smashing|极好','smattering|一知半解','smear|涂抹','smeary|污浊','smell|气味','smelly|发臭','smelt|冶炼','smelter|冶炼厂','smew|斑头秋沙鸭','smidgen|一点点',
+        'smilax|菝葜','smile|微笑','smiley|笑脸','smirch|玷污','smirk|得意笑','smite|重击','smith|铁匠','smithereens|碎片','smithy|铁匠铺','smitten|迷恋',
+        'smock|罩衫','smog|雾霾','smoggy|多雾霾','smoke|烟雾','smokehouse|熏制房','smokeless|无烟','smoker|吸烟者','smokestack|烟囱','smoky|烟雾弥漫','smolder|焖烧',
+        'smooch|亲吻','smooth|顺滑','smoothie|冰沙','smoothly|平滑地','smote|击打过','smother|窒息','smudge|污迹','smudgy|模糊','smug|自鸣得意','smuggle|走私',
+        'smuggler|走私犯','smugness|自满','smut|煤烟','smutty|低俗','snack|零食','snaffle|轻马嚼','snafu|大混乱','snag|障碍','snail|蜗牛','snake|蛇',
+        'snakebite|蛇咬','snakeskin|蛇皮','snaky|蜿蜒','snap|快照','snapdragon|金鱼草','snapper|鲷鱼','snappish|暴躁','snappy|明快','snapshot|抓拍','snare|陷阱',
+        'snarf|狼吞虎咽','snarl|咆哮','snatch|抢夺','snatcher|抢夺者','snazzy|时髦','sneak|潜行','sneaker|运动鞋','sneaking|暗中的','sneaky|鬼祟','sneer|冷笑',
+        'sneeze|打喷嚏','snicker|偷笑','snide|讽刺','sniff|嗅闻','sniffer|嗅探器','sniffle|抽鼻子','snifter|白兰地杯','snigger|窃笑','snip|剪断','snipe|狙击',
+        'sniper|狙击手','snippet|片段','snippy|傲慢','snit|怒气','snitch|告密','snivel|哭诉','snob|势利眼','snobbery|势利','snobbish|势利的','snood|发网',
+        'snook|锯盖鱼','snooker|斯诺克','snoop|窥探','snooper|爱打听者','snoot|鼻子','snooty|傲慢','snooze|打盹','snore|打鼾','snorer|打鼾者','snorkel|呼吸管',
+        'snort|喷鼻息','snorter|难题','snot|鼻涕','snotty|傲慢','snout|长吻','snow|白雪','snowball|雪球','snowbank|雪堆','snowbelt|降雪带','snowbird|雪雀',
+        'snowbound|被雪困住','snowcap|雪冠','snowdrift|雪堆','snowdrop|雪花莲','snowfall|降雪','snowfield|雪原','snowflake|雪花','snowline|雪线','snowman|雪人','snowmobile|雪地摩托',
+        'snowplow|除雪机','snowshoe|雪鞋','snowstorm|暴风雪','snowsuit|防雪服','snowy|白雪皑皑','snub|冷落','snuff|鼻烟','snuffer|熄烛器','snuffle|抽泣','snug|舒适',
+        'snuggle|依偎','snugly|紧贴地','so|如此','soak|浸泡','soaker|大雨','soap|肥皂','soapbox|肥皂箱','soapsuds|肥皂泡','soapy|多泡沫','soar|翱翔',
+        'sob|啜泣','sober|清醒','soberly|冷静地','sobriety|节制','sobriquet|绰号','soccer|足球','sociable|好交际','social|社交','socialism|社会主义','socialist|社会主义者',
+        'socialite|名流','socialize|社交','society|社会','sociology|社会学','sock|袜子','socket|插座','sockeye|红大马哈鱼','sod|草皮','soda|苏打水','sodden|湿透',
+        'sodium|钠','sofa|沙发','soffit|拱腹','soft|柔软','softball|垒球','soften|软化','softener|柔顺剂','softie|心软者','softly|轻柔地','softness|柔和',
+        'software|软件','softwood|软木','softy|心软人','soggy|湿软','soil|土壤','soiree|晚会','sojourn|旅居','sol|太阳','solace|慰藉','solar|太阳的',
+        'solarium|日光浴室','sold|售出','solder|焊料','soldier|士兵','sole|鞋底','solecism|语法错误','solely|仅仅','solemn|庄严','solenoid|螺线管','solicit|恳求',
+        'solicitor|律师','solid|固体','solidify|凝固','solidity|稳固','solidly|坚定地','soliloquy|独白','solipsism|唯我论','solitaire|纸牌接龙','solitary|独居','solitude|独处',
+        'solo|独奏','soloist|独奏家','solstice|至日','soluble|可溶','solute|溶质','solution|解决方案','solvable|可解','solve|解答','solvent|溶剂','solver|求解器',
+        'soma|躯体','somatic|躯体的','somber|阴沉','sombre|昏暗','sombrero|宽边草帽','some|一些','somebody|某人','someday|某天','somehow|不知怎么','someone|某人',
+        'someplace|某处','somersault|筋斗','something|某物','sometime|某时','sometimes|有时','someway|以某种方式','somewhat|有点','somewhere|某地','somnolent|昏昏欲睡','son|儿子',
+        'sonar|声呐','sonata|奏鸣曲','sonatina|小奏鸣曲','song|歌曲','songbird|鸣禽','songbook|歌本','songfest|歌咏会','songster|歌手','sonic|声波的','sonnet|十四行诗',
+        'sonny|小子','sonogram|声像图','sonority|洪亮','sonorous|洪亮','soon|很快','sooner|更早','soot|煤烟','sooth|真实','soothe|安抚','soothing|舒缓的',
+        'soothsayer|占卜师','sooty|满是煤烟','sop|浸湿','sophism|诡辩','sophist|诡辩家','sophomore|大二学生','soporific|催眠的','sopping|湿透','soppy|多愁善感','soprano|女高音',
+        'sorbet|雪葩','sorcerer|巫师','sorceress|女巫','sorcery|巫术','sordid|肮脏','sore|酸痛','sorehead|易怒者','sorely|非常','soreness|酸痛','sorghum|高粱',
+        'sorority|女生联谊会','sorrel|酢浆草','sorrow|悲伤','sorrowful|悲痛','sorry|抱歉','sort|排序','sorter|分拣机','sortie|出击','so-so|马马虎虎','sot|酒鬼',
+        'sottish|嗜酒的','sou|小铜币','soubrette|轻喜剧女配角','souffle|舒芙蕾','sough|飒飒作响','sought|寻找过','soul|灵魂','soulful|深情的','soulless|无灵魂的','sound|声音',
+        'sounder|探测器','sounding|测深','soundless|无声','soundly|彻底地','soundness|稳健','soup|浓汤','soupcon|少许','soupy|浓稠','sour|酸味','source|源头',
+        'sourdough|酸面团','sourly|没好气地','sourness|酸度','sourpuss|苦瓜脸','souse|腌渍','south|南方','southeast|东南','southern|南方的','southpaw|左撇子','southward|向南',
+        'southwest|西南','souvenir|纪念品','sovereign|主权','soviet|苏维埃','sow|播种','sower|播种者','soy|大豆','soya|黄豆','soybean|黄豆','spa|水疗',
+        'space|太空','spacecraft|航天器','spaceman|宇航员','spacer|垫片','spaceship|宇宙飞船','spacesuit|宇航服','spacewalk|太空漫步','spacious|宽敞','spade|黑桃','spadeful|一锹',
+        'spadework|基础工作','spaghetti|意面','spake|说过','spam|垃圾邮件','span|跨度','spandex|氨纶','spangle|亮片','spaniel|西班牙猎犬','spanish|西班牙语','spank|拍打',
+        'spanking|极佳','spanner|扳手','spar|晶石','spare|备用','sparerib|排骨','sparing|节俭','spark|火花','sparkle|闪耀','sparkler|烟花棒','sparky|活泼',
+        'sparrow|麻雀','sparse|稀疏','sparsely|稀疏地','spartan|斯巴达式','spasm|痉挛','spasmodic|阵发性的','spat|小争吵','spate|大批','spatial|空间的','spatter|飞溅',
+        'spatula|锅铲','spavin|飞节内肿','spawn|生成','spay|绝育','speak|说话','speakeasy|地下酒吧','speaker|扬声器','spear|长矛','spearhead|先锋','spearmint|留兰香',
+        'spec|规格','special|特别','specially|专门','specialty|特长','specie|硬币','species|物种','specific|具体','specify|指定','specimen|标本','specious|似是而非',
+        'speck|斑点','speckle|斑点','specs|眼镜','spectacle|奇观','spectator|观众','specter|幽灵','spectral|光谱的','spectre|幽灵','spectrum|光谱','speculate|推测',
+        'speech|演讲','speed|速度','speedboat|快艇','speeder|超速者','speedily|迅速地','speedway|高速赛道','speedwell|婆婆纳','speedy|敏捷','spell|咒语','spellbind|迷住',
+        'speller|拼写者','spelling|拼写','spelunk|探洞','spend|花费','spender|消费者','spent|耗尽的','sperm|精子','spew|喷出','sphagnum|泥炭藓','sphere|球体',
+        'spherical|球形的','spheroid|类球体','sphincter|括约肌','sphinx|狮身人面像','spice|香料','spicy|辛辣','spider|蜘蛛','spidery|细长的','spiel|推销辞','spiff|打扮',
+        'spiffy|漂亮','spigot|水龙头','spike|尖刺','spikenard|甘松香','spiky|多刺','spill|溢出','spillage|溢出物','spillway|溢洪道','spin|旋转','spinach|菠菜',
+        'spinal|脊柱的','spindle|纺锤','spindly|细长','spine|脊椎','spineless|无骨气的','spinet|小型钢琴','spinnaker|球帆','spinner|旋转器','spinney|小树林','spinoff|衍生品',
+        'spinster|未婚女子','spiny|多刺的','spiracle|气孔','spiral|螺旋','spire|尖塔','spirit|精神','spirited|充满活力','spiritual|精神的','spirochete|螺旋体','spit|吐出',
+        'spite|恶意','spiteful|恶毒','spitfire|烈性子','spittle|唾液','spittoon|痰盂','spitz|尖嘴犬','spiv|投机倒把者','splash|飞溅','splashy|引人注目','splat|啪嗒声',
+        'splatter|溅污','splay|展开','spleen|脾脏','splendid|灿烂','splendor|光彩','splenetic|易怒','splice|拼接','splicer|拼接器','spline|样条曲线','splint|夹板',
+        'splinter|木刺','split|分裂','splitter|分裂器','splotch|污渍','splotchy|斑驳','splurge|挥霍','splutter|语无伦次','spoil|破坏','spoilage|变质','spoiler|扰流板',
+        'spoke|辐条','spoken|口头的','spokesman|发言人','spoliate|掠夺','spondee|扬扬格','sponge|海绵','sponger|寄生虫','spongy|海绵状','sponsor|赞助商','spook|幽灵',
+        'spooky|阴森','spool|线轴','spoon|勺子','spoonbill|琵鹭','spooner|汤匙','spoonful|一勺','spoor|兽迹','sporadic|零星','spore|孢子','sporran|毛皮腰袋',
+        'sport|运动','sporting|体育的','sportive|嬉戏的','sportsman|运动员','sporty|运动风','spot|斑点','spotless|一尘不染','spotlight|聚光灯','spotted|有斑点的','spotter|观察员',
+        'spotty|参差不齐','spouse|配偶','spout|喷口','sprain|扭伤','sprang|跳起过','sprat|小鲱鱼','sprawl|蔓延','spray|喷雾','sprayer|喷雾器','spread|扩散',
+        'spreader|涂抹器','spree|狂欢','sprig|小枝','sprightly|活泼','spring|春天','springy|有弹性','sprinkle|洒水','sprinkler|洒水器','sprint|冲刺','sprinter|短跑手',
+        'sprit|斜桁','sprite|精灵图','sprocket|链轮','sprout|发芽','spruce|云杉','spry|矫健','spud|土豆','spume|泡沫','spun|纺过','spunk|勇气',
+        'spunky|有朝气','spur|马刺','spurge|大戟','spurious|虚假','spurn|摒弃','spurt|喷涌','sputnik|人造卫星','sputter|噼啪作响','sputum|痰','spy|间谍',
+        'spyglass|小型望远镜','squab|乳鸽','squabble|口角','squad|小队','squadron|中队','squalid|肮脏','squall|狂风','squalor|污秽','squander|浪费','square|正方形',
+        'squarely|正正地','squash|南瓜','squashy|软糊','squat|深蹲','squatter|擅自占地者','squatty|矮胖','squaw|印第安妇女','squawk|嘎嘎叫','squeak|吱吱声','squeaker|险胜',
+        'squeaky|吱吱响','squeal|尖叫','squealer|告密者','squeamish|易晕','squeegee|橡胶刮水器','squeeze|挤压','squeezer|榨汁器','squelch|压制','squib|短评','squid|鱿鱼',
+        'squiggle|波浪线','squint|眯眼','squire|乡绅','squirm|扭动','squirrel|松鼠','squirt|喷射','squish|压扁','squishy|软绵绵','stab|刺','stable|稳定',
+        'stably|稳定地','staccato|断奏','stack|堆叠','stacker|堆垛机','stadium|体育场','staff|员工','staffer|职员','stag|雄鹿','stage|舞台','stager|老手',
+        'stagger|蹒跚','staging|分期','stagnant|停滞','stagnate|停滞','stagy|做作','staid|稳重','stain|污渍','stainless|不锈钢','stair|楼梯','staircase|楼梯间',
+        'stairway|阶梯','stairwell|楼梯井','stake|木桩','stakeout|蹲点','stalactite|钟乳石','stalagmite|石笋','stale|陈旧','stalemate|僵局','stalk|茎干','stalker|跟踪者',
+        'stall|摊位','stallion|种马','stalwart|坚定','stamen|雄蕊','stamina|耐力','stammer|口吃','stamp|邮票','stampede|踩踏','stance|姿态','stanch|止血',
+        'stanchion|支柱','stand|站立','standard|标准','standby|待机','standee|站立观众','standin|替身','standing|地位','standoff|僵持','standout|杰出者','standpipe|立管',
+        'standpoint|立场','standstill|停顿','stank|发臭过','stanza|诗节','staple|订书钉','stapler|订书机','star|星辰','starboard|右舷','starch|淀粉','starchy|多淀粉',
+        'stardom|明星地位','stardust|星尘','stare|凝视','starfish|海星','stargaze|观星','stark|鲜明','starkers|赤裸','starkly|鲜明地','starlet|新星','starlight|星光',
+        'starling|椋鸟','starlit|星光照耀','starry|繁星点点','start|开始','starter|启动器','startle|惊吓','startup|初创','starve|挨饿','stash|藏匿','stasis|停滞',
+        'state|状态','stated|明说的','statehood|州地位','stately|庄严','statement|声明','stateroom|特等舱','stateside|美国本土','statesman|政治家','static|静态','station|车站',
+        'statism|国家主义','statist|统计学家','stator|定子','statuary|雕像群','statue|雕像','stature|身高','status|状态','statute|法令','statutory|法定的','staunch|忠实',
+        'stave|五线谱','stay|停留','stayer|持久者','stead|代替','steadfast|坚定','steadily|稳步地','steady|稳定','steak|牛排','steal|偷窃','stealth|隐身',
+        'stealthy|悄悄的','steam|蒸汽','steamboat|汽船','steamer|蒸锅','steamship|轮船','steamy|蒸汽腾腾','steed|骏马','steel|钢铁','steely|钢铁般','steelyard|杆秤',
+        'steenbok|小羚羊','steep|陡峭','steepen|变陡','steeple|尖塔','steer|转向','steerage|统舱','steersman|舵手','stein|啤酒杯','stele|石碑','stellar|恒星的',
+        'stem|茎','stemware|高脚杯','stench|恶臭','stencil|模板','steno|速记员','stent|支架','stentorian|洪亮','step|步骤','stepchild|继子','stepdad|继父',
+        'stepladder|折梯','stepmom|继母','steppe|大草原','stepper|步进器','stepping|踏步','stepson|继子','stereo|立体声','sterile|无菌','sterilize|消毒','sterling|纯银',
+        'stern|严厉','sternly|严厉地','sternness|严肃','sternum|胸骨','steroid|类固醇','stet|保留','stetson|牛仔帽','stew|炖菜','steward|乘务员','stewardess|空姐',
+        'stick|木棍','sticker|贴纸','stickler|执着者','stickpin|领带针','stickup|抢劫','sticky|粘性','stiff|僵硬','stiffen|变硬','stiffener|加强筋','stiffly|生硬地',
+        'stiffness|硬度','stifle|抑制','stigma|烙印','stigmata|圣痕','stile|梯磴','stiletto|细高跟','still|静止','stillborn|死产','stillness|宁静','stilt|高跷',
+        'stilted|生硬','stilton|斯蒂尔顿干酪','stimulant|兴奋剂','stimulate|刺激','stimulus|刺激物','sting|叮咬','stinger|刺针','stingily|吝啬地','stingray|魔鬼鱼','stingy|小气',
+        'stink|发臭','stinker|讨厌鬼','stint|定量','stipend|津贴','stipple|点画','stipulate|规定','stir|搅拌','stirrer|搅拌棒','stirring|激动人心','stirrup|马镫',
+        'stitch|缝合','stoat|白鼬','stock|库存','stockade|栅栏','stockboy|理货员','stockcar|改装赛车','stocking|长筒袜','stockist|经销商','stockpile|储备','stockpot|汤锅',
+        'stockroom|储藏室','stocky|敦实','stockyard|牲畜围场','stodge|厚重食物','stodgy|沉闷','stogie|廉价雪茄','stoic|斯多葛派','stoical|淡定','stoicism|坚忍','stoke|添煤',
+        'stoker|司炉工','stole|偷过','stolen|被盗的','stolid|木讷','stoma|气孔','stomach|胃部','stomp|重踏','stone|石头','stonewall|阻挠','stoneware|炻器',
+        'stonework|石工','stony|多石的','stood|站过','stooge|傀儡','stool|凳子','stoop|弯腰','stop|停止','stopcock|旋塞','stopgap|权宜之计','stopover|中途停留',
+        'stoppage|停顿','stopper|塞子','stopwatch|秒表','storage|存储','store|商店','storefront|店面','storehouse|仓库','storeroom|储藏室','storey|楼层','storied|传奇的',
+        'stork|鹳鸟','storm|风暴','stormy|暴风雨的','story|故事','storybook|故事书','storyline|剧情','stoup|圣水盆','stout|结实','stoutly|坚决地','stove|炉灶',
+        'stovepipe|烟囱管','stow|收纳','stowage|装载','stowaway|偷渡者','straddle|跨坐','strafe|扫射','straggle|掉队','straggler|掉队者','straight|笔直','strain|拉紧',
+        'strainer|滤网','strait|海峡','straiten|使拮据','strand|海滨','strange|奇特','strangely|奇怪地','stranger|陌生人','strangle|勒住','strap|皮带','strapless|无肩带的',
+        'strapping|魁梧','strata|地层','stratagem|计谋','strategic|战略的','strategy|策略','stratify|分层','stratum|阶层','stratus|层云','straw|稻草','strawberry|草莓',
+        'stray|迷路','streak|连胜','streaker|奔跑者','streaky|有条纹的','stream|溪流','streamer|彩带','streamline|精简','street|街道','streetcar|有轨电车','strength|力量',
+        'strenuous|费力的','stress|压力','stressful|有压力的','stretch|拉伸','stretcher|担架','stretchy|有弹性的','strew|撒满','strewn|散落的','stria|条纹','striated|有条纹的',
+        'stricken|遭受打击','strict|严格','strictly|严格地','stride|大步','strident|刺耳','strife|冲突','strike|打击','strikeout|三振出局','striker|前锋','striking|引人注目',
+        'string|琴弦','stringent|严格','stringer|纵梁','stringy|多筋的','strip|条带','stripe|条纹','striped|有条纹的','stripling|少年','stripper|剥离器','strive|努力',
+        'striven|努力过','strobe|频闪灯','strode|跨步过','stroke|挥杆','stroll|散步','stroller|婴儿车','strong|强壮','strongbox|保险箱','stronghold|据点','strongly|强烈地',
+        'strontium|锶','strop|磨刀皮带','strophe|诗节','strove|奋斗过','struck|击中过','structure|结构','strudel|苹果卷','struggle|挣扎','strum|弹拨','strumpet|荡妇',
+        'strung|串起过','strut|支柱','strychnine|马钱子碱','stub|存根','stubble|胡茬','stubbly|多茬的','stubborn|固执','stubby|粗短','stucco|灰泥','stuck|卡住',
+        'stud|铆钉','student|学生','studied|刻意的','studio|工作室','studious|好学','study|学习','stuff|物品','stuffing|馅料','stuffy|闷热','stultify|使无效',
+        'stumble|绊倒','stump|树桩','stumper|难题','stumpy|矮胖','stun|击晕','stung|叮咬过','stunk|发臭过','stunner|绝色','stunning|惊艳','stunt|特技',
+        'stupefy|使震惊','stupendous|惊人','stupid|愚蠢','stupidity|愚蠢','stupidly|愚蠢地','stupor|昏迷','sturdy|坚固','sturgeon|鲟鱼','stutter|结巴','sty|猪圈',
+        'stygian|阴暗','style|风格','stylish|时尚','stylist|造型师','stylize|风格化','stylus|触控笔','stymie|阻挠','styptic|止血的','styrene|苯乙烯','suasion|劝说',
+        'suave|温文尔雅','suavity|温和','sub|潜艇','subaltern|下级军官','subatomic|亚原子的','subdivide|细分','subdue|制服','subdued|柔和','subedit|审稿','subfloor|底层地板',
+        'subhead|副标题','subhuman|亚人类的','subject|主题','subjoin|增补','subjugate|征服','sublease|转租','sublet|分租','sublimate|升华','sublime|崇高','subliminal|潜意识的',
+        'submarine|潜艇','submerge|淹没','submerse|浸没','submit|提交','subnormal|低于正常','suborder|亚目','suborn|教唆','subplot|副线','subpoena|传票','subregion|次区域',
+        'subrogate|代位','subscribe|订阅','subscript|下标','subside|平息','subsidize|补贴','subsidy|津贴','subsist|维持生计','subsoil|底土','subsonic|亚音速','substance|物质',
+        'substrate|基底','subsume|归入','subtenant|次承租人','subtend|对向','subtitle|字幕','subtle|微妙','subtlety|微妙之处','subtly|巧妙地','subtotal|小计','subtract|减去',
+        'suburb|郊区','suburban|郊区的','suburbia|郊区居民','subvert|颠覆','subway|地铁','succeed|成功','success|成功','successor|继承人','succinct|简洁','succor|援助',
+        'succotash|玉米豆炖菜','succubus|女妖','succulent|多肉植物','succumb|屈服','such|如此','suck|吸吮','sucker|吸盘','suckle|哺乳','suckling|乳畜','sucrose|蔗糖',
+        'suction|吸力','sudden|突然','suddenly|忽然','suds|肥皂泡','sudsy|多泡沫','sue|起诉','suede|麂皮','suet|板油','suffer|遭受','sufferer|受苦者',
+        'suffering|痛苦','suffice|足够','suffix|后缀','suffocate|窒息','suffrage|选举权','suffuse|弥漫','sugar|白糖','sugarcane|甘蔗','sugarcoat|糖衣','sugary|含糖的',
+        'suggest|建议','suit|西装','suitable|合适','suitably|适当地','suitcase|手提箱','suite|套房','suitor|追求者','sukiyaki|寿喜烧','sulfa|磺胺','sulfate|硫酸盐',
+        'sulfide|硫化物','sulfur|硫磺','sulfuric|硫酸的','sulk|生闷气','sulkily|闷闷不乐','sulky|愠怒','sullen|阴沉','sully|玷污','sulphur|硫','sultan|苏丹',
+        'sultana|苏丹娜葡萄干','sultanate|苏丹国','sultry|闷热','sum|总和','sumac|漆树','sumach|盐肤木','summary|摘要','summation|总和','summer|夏天','summery|夏日的',
+        'summit|峰顶','summon|召唤','summons|传票','sumo|相扑','sump|集水坑','sumptuous|奢华','sun|太阳','sunbaked|晒烤的','sunbathe|日光浴','sunbeam|阳光',
+        'sunblock|防晒霜','sunbonnet|遮阳帽','sunburn|晒伤','sunburst|旭日光芒','sundae|圣代','sunday|星期日','sunder|劈开','sundew|茅膏菜','sundial|日晷','sundown|日落',
+        'sundress|太阳裙','sundries|杂货','sundry|各式各样','sunfish|翻车鱼','sunflower|向日葵','sung|唱过','sunglass|太阳镜','sunk|下沉过','sunken|沉没的','sunlamp|太阳灯',
+        'sunless|无阳光的','sunlight|日光','sunlit|阳光照耀','sunny|晴朗','sunrise|日出','sunroof|天窗','sunscreen|防晒霜','sunset|日落','sunshade|遮阳伞','sunshine|阳光',
+        'sunshiny|阳光明媚','sunspot|太阳黑子','sunstroke|中暑','suntan|晒黑','sunup|日出','sup|啜饮','super|超级','superb|极佳','superbly|出色地','superhero|超级英雄',
+        'superior|优越','superman|超人','supernal|天上的','supernova|超新星','supersede|取代','superstar|巨星','supine|仰卧','supper|晚餐','supplant|取代','supple|柔韧',
+        'supply|补给','support|支持','supporter|支持者','suppose|假设','supposed|假定的','suppress|抑制','suppurate|化脓','supra|以上','supreme|至高','surcharge|附加费',
+        'surcoat|罩袍','surd|无理数','sure|确定','surefire|万无一失','surely|当然','sureness|确信','surety|担保','surf|冲浪','surface|表面','surfboard|冲浪板',
+        'surfeit|过量','surfer|冲浪者','surfing|冲浪','surge|涌动','surgeon|外科医生','surgery|手术','surgical|外科的','surly|粗暴','surmise|推测','surmount|克服',
+        'surname|姓氏','surpass|超越','surplice|白法衣','surplus|盈余','surprise|惊喜','surreal|超现实','surrender|投降','surrey|四轮马车','surrogate|替代者','surround|环绕',
+        'surtax|附加税','survey|调查','surveyor|测量员','survival|生存','survive|存活','survivor|幸存者','sushi|寿司','suspect|怀疑','suspend|暂停','suspense|悬念',
+        'sustain|维持','sustenance|生计','suture|缝线','suzerain|宗主','svelte|苗条','swab|棉签','swaddle|襁褓','swag|战利品','swage|型砧','swagger|昂首阔步',
+        'swain|牧童','swallow|燕子','swam|游过','swami|印度教大师','swamp|沼泽','swampy|沼泽的','swan|天鹅','swank|炫耀','swanky|气派','swansong|绝唱',
+        'swap|交换','sward|草坪','swarm|蜂群','swart|黝黑','swarthy|皮肤黝黑','swash|冲刷','swat|拍打','swatch|布样','swath|宽带','swathe|裹住',
+        'swatter|苍蝇拍','sway|摇摆','swear|发誓','sweat|汗水','sweater|毛衣','sweatpant|运动裤','sweatshop|血汗工厂','sweaty|出汗的','swede|瑞典人','swedish|瑞典语',
+        'sweep|清扫','sweeper|清扫器','sweeping|广泛的','sweepings|垃圾','sweet|甜蜜','sweetbread|胰脏','sweeten|变甜','sweetener|甜味剂','sweetheart|甜心','sweetie|宝贝',
+        'sweetish|微甜','sweetly|甜美地','sweetmeat|蜜饯','sweetness|甜度','swell|膨胀','swelling|肿胀','swelter|酷热','swept|清扫过','swerve|急转弯','swift|迅捷',
+        'swiftly|迅速地','swiftness|敏捷','swig|痛饮','swill|泔水','swim|游泳','swimmer|游泳者','swimming|游泳','swimsuit|泳衣','swimwear|泳装','swindle|诈骗',
+        'swindler|骗子','swine|猪','swineherd|牧猪人','swing|秋千','swinger|摇摆者','swinging|充满活力的','swinish|粗鲁','swipe|滑动','swirl|漩涡','swirly|漩涡状',
+        'swish|嗖嗖声','swishy|时髦','swiss|瑞士','switch|开关','switchback|之字形路','switcher|切换器','swivel|旋转','swizzle|鸡尾酒','swollen|肿胀的','swoon|昏厥',
+        'swoop|俯冲','swoosh|呼啸声','sword|长剑','swordfish|剑鱼','swordplay|剑术','swordsman|剑客','swore|发誓过','sworn|宣誓的','swum|游过','swung|摇摆过',
+        'sybarite|享乐主义者','sycamore|梧桐树','sycophant|马屁精','syllabic|音节的','syllable|音节','syllabus|教学大纲','sylph|风精灵','sylvan|林间的','symbol|符号','symbolic|象征的',
+        'symbolism|象征主义','symbolize|象征','symmetry|对称','sympathy|同情','symphony|交响乐','symposium|研讨会','symptom|症状','synagogue|犹太会堂','synapse|突触','sync|同步',
+        'synch|同步','synchronic|共时的','syncopate|切分音','syndic|代表','syndicate|辛迪加','syndrome|综合征','synergy|协同效应','synod|宗教会议','synonym|同义词','synopsis|梗概',
+        'syntax|语法','synth|合成器','synthesis|合成','synthetic|合成的','syphilis|梅毒','syphon|虹吸管','syringe|注射器','syrinx|鸣管','syrup|糖浆','syrupy|甜腻',
+        'system|系统','systemic|系统的','tab|标签页','tabard|战袍','tabasco|辣椒酱','tabby|虎斑猫','tabernacle|圣幕','table|桌子','tableau|牌阵','tablecloth|桌布',
+        'tableland|高原','tablespoon|汤匙','tablet|平板','tabletop|桌面','tableware|餐具','tabloid|小报','taboo|禁忌','tabor|小鼓','tabu|禁忌','tabular|表格的',
+        'tabulate|制表','tacit|默许','taciturn|沉默寡言','tack|图钉','tackle|渔具','tacky|俗气','taco|玉米卷','tact|机智','tactful|得体','tactic|战术',
+        'tactical|战术的','tactician|战术家','tactile|触觉的','tactless|不得体','tad|一点点','tadpole|蝌蚪','taffeta|塔夫绸','taffy|太妃糖','tag|标签','tagalong|跟屁虫',
+        'tail|尾巴','tailback|尾卫','tailbone|尾骨','tailcoat|燕尾服','tailgate|尾门','tailing|尾矿','taillight|尾灯','tailor|裁缝','tailpipe|排气管','tailspin|螺旋俯冲',
+        'tailwind|顺风','taint|污染','take|拿取','takeaway|外卖','takedown|拆解','takeoff|起飞','takeout|外卖','takeover|接管','taker|接受者','taking|迷人',
+        'talc|滑石粉','talcum|爽身粉','tale|故事','talent|天赋','talented|有才华','talesman|候补陪审员','talisman|护身符','talk|交谈','talkative|健谈','talker|谈话者',
+        'talkie|有声电影','talking|交谈','tall|高大','tallboy|高脚柜','tallish|偏高','tallow|牛油','tally|计数','tallyho|猎狐呼声','talmud|塔木德','talon|利爪',
+        'talus|距骨','tam|苏格兰帽','tamale|玉米粽','tamarack|美洲落叶松','tamarind|罗望子','tamarisk|柽柳','tambour|鼓形绣绷','tambourine|铃鼓','tame|驯服','tamely|顺从地',
+        'tameness|温顺','tamer|驯兽师','tamper|篡改','tampon|卫生棉条','tan|棕褐色','tanager|唐纳雀','tandem|双人','tang|浓味','tangelo|橘柚','tangent|切线',
+        'tangerine|柑橘','tangible|可触摸','tangle|纠缠','tango|探戈','tangy|浓郁','tank|坦克','tankard|大啤酒杯','tanker|油轮','tankful|满箱','tanner|制革工',
+        'tannery|制革厂','tannic|单宁酸的','tannin|单宁','tansy|艾菊','tantalize|逗引','tantalum|钽','tantamount|等同于','tantrum|发脾气','tap|轻触','tapa|树皮布',
+        'tape|胶带','taper|锥形','tapestry|挂毯','tapeworm|绦虫','tapioca|木薯粉','tapir|貘','tappet|挺杆','taproom|酒吧间','taproot|主根','taps|熄灯号',
+        'tar|焦油','tarantella|塔兰泰拉舞','tarantula|狼蛛','tarboosh|土耳其毡帽','tardily|迟缓地','tardy|迟到','tare|皮重','target|目标','tariff|关税','tarmac|停机坪',
+        'tarn|高山湖','tarnish|失色','taro|芋头','tarot|塔罗牌','tarp|防水布','tarpaulin|油布','tarpon|大海鲢','tarragon|龙蒿','tarry|逗留','tarsal|跗骨的',
+        'tarsier|眼镜猴','tarsus|跗骨','tart|蛋挞','tartan|苏格兰格纹','tartar|牙垢','tartly|尖刻地','tartness|酸味','task|任务','tassel|流苏','taste|味道',
+        'tasteful|雅致','tasteless|无味','taster|品尝师','tasty|美味','tat|花边','tater|土豆','tatter|破布','tattered|破烂','tattle|告密','tattler|爱搬弄是非者',
+        'tattoo|纹身','taught|教过','taunt|嘲讽','taupe|灰褐色','taurus|金牛座','taut|紧绷','tautly|紧紧地','tautology|同义反复','tavern|小酒馆','tawdry|俗丽',
+        'tawny|黄褐色','tax|税款','taxable|应税的','taxation|税收','taxi|出租车','taxicab|计程车','taxidermy|标本剥制术','taxiway|滑行道','taxon|分类群','taxonomy|分类学',
+        'taxpayer|纳税人','tea|茶叶','teabag|茶包','teach|教授','teachable|可教的','teacher|老师','teaching|教学','teacup|茶杯','teahouse|茶馆','teak|柚木',
+        'teakettle|茶壶','teal|水鸭青','team|团队','teammate|队友','teamster|卡车司机','teamwork|团队协作','teapot|茶壶','tear|眼泪','teardrop|泪滴','tearful|含泪的',
+        'teargas|催泪瓦斯','tearing|猛烈的','tearjerker|催泪片','tearoom|茶室','tease|戏弄','teasel|起绒草','teaser|预告','teaspoon|茶匙','teat|乳头','teatime|下午茶',
+        'tech|科技','technical|技术的','techno|电子舞曲','technology|技术','tectonic|构造的','ted|翻晒干草','teddy|泰迪熊','tedious|乏味','tedium|沉闷','tee|高尔夫球座',
+        'teem|充满','teen|青少年','teenage|青少年的','teenager|少年','teens|十几岁','teensy|极小','teeny|微小','teepee|圆锥帐篷','teeter|摇晃','teeth|牙齿',
+        'teethe|长牙','teetotal|滴酒不沾','teflon|特氟龙','tegument|外皮','telecast|电视广播','telecom|电信','telegram|电报','telegraph|电报机','telemeter|遥测仪','teleology|目的论',
+        'telepathy|心灵感应','telephone|电话','telephoto|长焦','teleplay|电视剧','teleport|瞬移','telescope|望远镜','telethon|慈善电视马拉松','teletype|电传打字机','televise|电视播放','television|电视',
+        'telex|电传','tell|告诉','teller|出纳员','telling|有力的','telltale|泄密的','tellurium|碲','telly|电视机','temerity|鲁莽','temp|临时工','temper|脾气',
+        'tempera|蛋彩画','temperate|温和','tempest|暴风雨','template|模板','temple|神庙','tempo|节拍','temporal|时间的','temporary|临时','tempt|诱惑','tempter|诱惑者',
+        'tempting|诱人','ten|十','tenable|站得住脚','tenacious|顽强','tenacity|毅力','tenancy|租期','tenant|租户','tench|丁鲷','tend|照料','tendency|趋势',
+        'tender|温柔','tenderize|嫩肉','tenderly|温柔地','tendon|肌腱','tendril|卷须','tenement|廉租公寓','tenet|信条','tenfold|十倍','tenner|十元钞','tennis|网球',
+        'tenon|榫头','tenor|男高音','tenpin|十柱保龄球','tense|紧张','tensely|紧张地','tensile|拉伸的','tension|张力','tensor|张量','tent|帐篷','tentacle|触手',
+        'tentative|试探性的','tenter|拉幅机','tenth|第十','tenuous|微弱','tenure|任期','tepee|圆锥帐','tepid|微温','tequila|龙舌兰酒','tera|太拉','terabyte|太字节',
+        'tercel|雄鹰','tercet|三行诗节','teriyaki|照烧','term|术语','termagant|泼妇','terminal|终端','terminate|终止','terminus|终点站','termite|白蚁','tern|燕鸥',
+        'ternary|三元的','terrace|露台','terrain|地形','terrapin|水龟','terrarium|生态缸','terrazzo|水磨石','terrestrial|陆地的','terrible|可怕','terribly|非常','terrier|梗犬',
+        'terrific|极好','terrify|使惊恐','territory|领土','terror|恐怖','terrorism|恐怖主义','terrorist|恐怖分子','terrorize|恐吓','terry|毛圈布','terse|简明','tersely|简短地',
+        'tertiary|第三的','tesla|特斯拉','tessera|马赛克小块','test|测试','testament|遗嘱','testate|留有遗嘱的','tester|测试员','testicle|睾丸','testify|作证','testily|易怒地',
+        'testimony|证词','testis|睾丸','testy|暴躁','tetanus|破伤风','tete|头对头','tether|系绳','tetra|脂鲤','tetrad|四个一组','text|文本','textbook|教科书',
+        'textile|纺织品','textual|文本的','texture|纹理','textured|有质感的','thalamus|丘脑','thaler|银币','thallium|铊','than|比','thane|领主','thank|感谢',
+        'thankful|感激','thankless|吃力不讨好','thanks|谢谢','that|那个','thatch|茅草','thaw|融化','the|这个','theater|剧院','theatre|戏剧','theatrical|戏剧性的',
+        'thee|你','theft|盗窃','their|他们的','theirs|他们的','theism|有神论','theist|有神论者','them|他们','theme|主题','then|然后','thence|从此',
+        'theocracy|神权政治','theodolite|经纬仪','theology|神学','theorem|定理','theoretic|理论的','theorist|理论家','theorize|理论化','theory|理论','theosophy|神智学','therapy|疗法',
+        'there|那里','thereby|借此','therefor|为此','therefore|因此','therein|在其中','thereof|由此','thereon|在其上','thereto|此外','thereupon|于是','therewith|随之',
+        'therm|撒姆热量','thermal|热能的','thermic|热的','thermo|热力','thermos|保温瓶','thermostat|恒温器','thesaurus|同义词典','these|这些','thesis|论文','thespian|演员',
+        'theta|西塔','thews|肌肉','they|他们','thiamine|硫胺素','thick|厚实','thicken|变稠','thickener|增稠剂','thicket|灌木丛','thickly|浓密地','thickness|厚度',
+        'thickset|敦实','thief|小偷','thieve|偷窃','thievery|偷盗','thievish|有偷窃癖的','thigh|大腿','thighbone|股骨','thimble|顶针','thin|纤薄','thine|你的',
+        'thing|事物','thingy|小玩意','think|思考','thinkable|可想象的','thinker|思想家','thinking|思维','thinly|稀薄地','thinness|纤薄','thinner|稀释剂','third|第三',
+        'thirdly|第三','thirst|口渴','thirsty|口渴的','thirteen|十三','thirteenth|第十三','thirtieth|第三十','thirty|三十','this|这个','thistle|蓟草','thither|向那里',
+        'thole|桨栓','thong|皮带','thoracic|胸部的','thorax|胸部','thorium|钍','thorn|荆棘','thorny|棘手','thorough|彻底','those|那些','thou|汝',
+        'though|虽然','thought|想法','thousand|一千','thrall|奴役','thralldom|束缚','thrash|痛打','thrasher|打谷机','thread|丝线','threadbare|破旧','threat|威胁',
+        'threaten|威胁','three|三','threefold|三倍','threesome|三人组','threnody|挽歌','thresh|脱粒','thresher|脱粒机','threshold|门槛','threw|投掷过','thrice|三次',
+        'thrift|节俭','thrifty|节俭的','thrill|刺激','thriller|惊悚片','thrips|蓟马','thrive|茁壮成长','throat|喉咙','throaty|低沉沙哑','throb|搏动','throe|剧痛',
+        'thrombosis|血栓','throne|王座','throng|人群','throttle|油门','through|穿过','throw|投掷','throwaway|一次性','throwback|复古','thrower|投掷者','thrown|已投掷',
+        'thrum|单调弹拨','thrush|画眉鸟','thrust|推力','thruster|推进器','thud|沉闷撞击','thug|暴徒','thuggery|暴力行为','thuggish|凶狠','thulium|铥','thumb|拇指',
+        'thumbnail|缩略图','thumbscrew|翼形螺钉','thumbtack|图钉','thump|重击','thumper|重击者','thumping|巨大','thunder|雷鸣','thundery|打雷的','thunk|闷响','thurible|香炉',
+        'thursday|星期四','thus|因此','thwack|重打','thwart|挫败','thy|你的','thyme|百里香','thymus|胸腺','thyroid|甲状腺','thyself|你自己','tiara|皇冠',
+        'tibia|胫骨','tic|抽搐','tick|嘀嗒声','ticker|行情器','ticket|票券','ticking|滴答声','tickle|挠痒','tickler|备忘录','ticklish|怕痒','tidal|潮汐的',
+        'tidbit|趣闻','tiddler|小鱼','tiddly|微醉','tide|潮汐','tideland|潮间带','tidemark|潮位线','tidewater|潮水','tidings|消息','tidy|整洁','tie|领带',
+        'tieback|窗帘带','tiebreaker|决胜局','tied|平局','tier|层级','tiered|分层的','tiff|小争吵','tiffany|蒂芙尼玻璃','tiffin|午餐','tiger|老虎','tight|紧密',
+        'tighten|拧紧','tightfisted|吝啬','tightly|紧紧地','tightness|紧度','tightrope|钢丝','tights|紧身裤','tightwad|守财奴','tigress|母虎','tike|顽童','til|直到',
+        'tilde|波浪号','tile|瓷砖','tiler|瓦工','tiling|瓷砖铺面','till|收银机','tillage|耕作','tiller|舵柄','tilt|倾斜','tilth|耕层','timbale|馅饼盅',
+        'timber|木材','timbered|木结构的','timberline|林木线','timbre|音色','timbrel|小手鼓','time|时间','timecard|考勤卡','timeless|永恒','timely|及时','timeout|超时',
+        'timepiece|钟表','timer|计时器','times|乘以','timetable|时刻表','timeworn|陈旧','timid|胆怯','timidity|羞怯','timidly|胆怯地','timing|时机','timorous|胆小',
+        'timothy|梯牧草','timpani|定音鼓','timpanist|定音鼓手','tin|锡罐','tincture|酊剂','tinder|火绒','tinderbox|火绒盒','tine|叉齿','tinfoil|锡箔','ting|叮当声',
+        'tinge|微染','tingle|刺痛感','tingly|酥麻','tinker|修补匠','tinkle|叮铃声','tinner|白铁匠','tinny|刺耳的','tinsel|金属亮片','tint|色调','tintype|铁版照相',
+        'tiny|微小','tip|尖端','tipi|圆锥帐','tipper|自卸车','tippet|披肩','tipple|小酌','tippler|嗜酒者','tippy|易倾翻','tipsily|醉醺醺','tipster|内幕提供者',
+        'tipsy|微醺','tiptoe|踮脚','tiptop|顶尖','tirade|长篇抨击','tire|轮胎','tired|疲惫','tireless|不知疲倦','tiresome|令人厌烦','tiro|新手','tissue|纸巾',
+        'tit|山雀','titan|泰坦巨人','titanic|巨大的','titanium|钛','titbit|小点心','tithe|什一税','titian|赤褐色','titillate|挑逗','titivate|打扮','title|标题',
+        'titled|有头衔的','titlist|冠军','titmouse|山雀','titter|窃笑','tittle|微小','titular|名义上的','tizzy|紧张不安','toad|蟾蜍','toadstool|毒蘑菇','toady|马屁精',
+        'toast|吐司','toaster|烤面包机','toasty|暖烘烘','tobacco|烟草','toboggan|平底雪橇','tocsin|警钟','today|今天','toddle|蹒跚学步','toddler|幼儿','toddy|热甜酒',
+        'toe|脚趾','toecap|鞋头','toehold|立足点','toenail|脚趾甲','toffee|太妃糖','toffy|太妃糖','tofu|豆腐','tog|衣服','toga|托加长袍','together|一起',
+        'toggle|切换','togs|服装','toil|辛劳','toiler|苦干者','toilet|洗手间','toiletry|洗漱用品','toilette|梳妆','toilsome|劳累','tokay|托卡伊葡萄酒','token|令牌',
+        'told|告诉过','tole|漆器铁皮','tolerable|可容忍','tolerant|宽容','tolerate|容忍','toll|通行费','tollbooth|收费站','tollgate|收费口','tollway|收费公路','toluene|甲苯',
+        'tom|公猫','tomahawk|战斧','tomato|番茄','tomb|陵墓','tomboy|假小子','tombstone|墓碑','tomcat|雄猫','tome|巨著','tomfool|蠢人','tommy|冲锋枪',
+        'tomorrow|明天','tomtit|蓝山雀','tomtom|手鼓','ton|吨','tonal|音调的','tonality|调性','tone|音调','toneless|无声调的','toner|爽肤水','tong|钳子',
+        'tonga|双轮马车','tongs|夹钳','tongue|舌头','tonic|滋补品','tonight|今晚','tonnage|吨位','tonneau|后座舱','tonsil|扁桃体','tonsure|剃度','tontine|联合年金',
+        'tony|时尚','too|也','took|拿过','tool|工具','toolbox|工具箱','tooling|工装','toolmaker|工具制造工','toot|嘟嘟声','tooth|牙齿','toothache|牙痛',
+        'toothbrush|牙刷','toothed|有齿的','toothless|无牙','toothpaste|牙膏','toothpick|牙签','toothsome|美味','toothy|露齿的','tootle|轻吹','top|顶部','topaz|黄玉',
+        'topcoat|大衣','tope|痛饮','toper|酒徒','topiary|修剪树艺','topic|主题','topical|时事的','topknot|发髻','topless|无顶的','topmost|最高','topography|地形学',
+        'topper|礼帽','topping|浇头','topple|倒塌','topsail|上桅帆','topside|甲板上方','topsoil|表土','topspin|上旋球','toque|厨师帽','tor|石峰','torah|妥拉',
+        'torch|火炬','tore|撕裂过','toreador|斗牛士','torero|斗牛士','torment|折磨','tormentor|折磨者','torn|撕破的','tornado|龙卷风','torpedo|鱼雷','torpid|迟钝',
+        'torpor|呆滞','torque|扭矩','torr|托压强','torrent|急流','torrid|酷热','torsion|扭转','torso|躯干','tort|侵权','torte|果仁蛋糕','tortilla|玉米饼',
+        'tortoise|陆龟','tortuous|曲折','torture|折磨','torturer|施刑者','torus|圆环面','tory|保守党','tosh|胡说','toss|抛掷','tossup|胜负难料','tot|幼儿',
+        'total|总计','totality|全部','totalize|总计','totally|完全','tote|手提袋','totem|图腾','totemic|图腾的','totter|蹒跚','tottery|摇摇晃晃','toucan|巨嘴鸟',
+        'touch|触摸','touchdown|触地得分','touche|击中','touched|感动','touching|动人','touchpad|触控板','touchstone|试金石','touchup|润饰','touchy|敏感','tough|坚韧',
+        'toughen|使坚韧','toughie|硬汉','toughly|强硬地','toughness|韧性','toupee|假发片','tour|游览','tourer|旅行车','tourism|旅游业','tourist|游客','tourney|锦标赛',
+        'tourniquet|止血带','tousle|弄乱','tout|吹捧','tow|拖曳','towage|拖船费','toward|朝向','towards|向着','towboat|拖船','towel|毛巾','toweling|毛巾布',
+        'tower|高塔','towering|高耸','towhead|淡黄发人','towhee|红眼雀','towline|拖缆','town|城镇','townhouse|联排别墅','townie|镇民','townsfolk|镇民','township|乡镇',
+        'townsman|同城人','towpath|纤道','towrope|拖绳','toxemia|毒血症','toxic|有毒的','toxicity|毒性','toxin|毒素','toy|玩具','toyland|玩具世界','toymaker|玩具商',
+        'toyshop|玩具店','trace|追踪','traceable|可追溯','tracer|追踪器','tracery|窗饰','trachea|气管','track|轨道','tracker|追踪者','trackless|无人迹的','tracks|足迹',
+        'tract|大片土地','tractable|温顺','traction|牵引力','tractor|拖拉机','trad|传统爵士','trade|贸易','trademark|商标','trader|交易员','tradesman|商人','tradition|传统',
+        'traduce|诽谤','traffic|流量','tragedian|悲剧演员','tragedy|悲剧','tragic|悲惨','tragical|悲剧的','trail|小径','trailer|拖车','train|火车','trainee|实习生',
+        'trainer|训练师','training|训练','trainman|列车员','traipse|闲逛','trait|特质','traitor|叛徒','traitorous|背叛的','tram|电车','tramcar|有轨电车','trammel|束缚',
+        'tramp|流浪汉','trample|践踏','trampoline|蹦床','tramway|电车轨道','trance|恍惚','tranquil|宁静','transact|办理','transcend|超越','transcribe|转录','transcript|成绩单',
+        'transept|耳堂','transfer|转移','transfix|使呆住','transform|变换','transfuse|输血','transgress|违背','transient|短暂','transistor|晶体管','transit|过境','translate|翻译',
+        'transmit|传输','transmute|蜕变','transom|气窗','transparent|透明','transpire|发生','transplant|移植','transport|运输','transpose|转置','transship|转运','transverse|横向的',
+        'trap|陷阱','trapdoor|活板门','trapeze|空中飞人','trapezium|不规则四边形','trapezoid|梯形','trapper|捕兽者','trapping|装饰','trappist|严规熙笃会','trash|垃圾','trashy|劣质',
+        'trauma|创伤','traumatic|创伤的','travail|艰辛','travel|旅行','traveler|旅行者','traveling|旅行的','travelog|游记','traverse|穿越','travesty|拙劣模仿','trawl|拖网',
+        'trawler|拖网渔船','tray|托盘','treachery|背叛','treacle|糖蜜','tread|踩踏','treadle|踏板','treadmill|跑步机','treason|叛国','treasure|宝藏','treasurer|司库',
+        'treasury|国库','treat|款待','treatise|论文','treatment|治疗','treaty|条约','treble|三倍','tree|大树','treeless|无树的','treeline|树线','treetop|树梢',
+        'trefoil|三叶草','trek|长途跋涉','trekker|徒步者','trellis|格子架','tremble|颤抖','trembler|颤抖者','tremolo|颤音','tremor|震颤','tremulous|颤抖的','trench|战壕',
+        'trenchant|尖锐','trencher|木盘','trend|趋势','trendy|潮流','trepan|环锯','trepidation|恐惧','trespass|擅闯','tress|长发','trestle|高架桥','trey|三点牌',
+        'triad|三元组','triage|分诊','trial|试验','triangle|三角形','tribal|部落的','tribe|部落','tribesman|部落成员','tribunal|法庭','tribune|护民官','tributary|支流',
+        'tribute|致敬','trice|瞬间','triceps|肱三头肌','trichina|旋毛虫','trick|技巧','trickery|欺骗','trickle|细流','trickster|骗子','tricky|棘手','tricolor|三色',
+        'tricorn|三角帽','tricycle|三轮车','trident|三叉戟','triennial|三年一次','trier|尝试者','trifecta|三连胜','trifle|琐事','trifler|玩世不恭者','trifling|微不足道','trifocal|三焦点的',
+        'trig|三角学','trigger|扳机','trigon|三角形','trill|颤音','trillion|万亿','trillium|延龄草','trilobite|三叶虫','trilogy|三部曲','trim|修剪','trimaran|三体船',
+        'trimly|整洁地','trimmer|修剪器','trimming|配饰','trimness|整洁','trine|三分相','trinity|三位一体','trinket|小饰品','trio|三重奏','triode|三极管','trip|旅行',
+        'tripartite|三方的','tripe|牛肚','triple|三倍','triplet|三胞胎','triplex|三层','triplicate|一式三份','tripod|三脚架','tripper|游客','tripping|轻快的','triptych|三联画',
+        'tripwire|绊线','trireme|三层桨战船','trisect|三等分','trite|陈腐','tritium|氚','triton|海神','triumph|凯旋','triumphal|胜利的','triumphant|得胜的','triumvir|三执政之一',
+        'trivet|三脚架','trivia|冷知识','trivial|琐碎','trochee|扬抑格','trod|踩过','trodden|被踩的','troglodyte|穴居人','troika|三驾马车','trojan|特洛伊','troll|巨魔',
+        'trolley|手推车','trollop|荡妇','trombone|长号','tromp|重踏','troop|部队','trooper|骑兵','troopship|运兵船','trope|修辞格','trophy|奖杯','tropic|热带',
+        'tropical|热带的','trot|小跑','troth|誓约','trotter|小跑马','troubadour|吟游诗人','trouble|麻烦','troubled|困扰的','trough|水槽','trounce|痛击','troupe|剧团',
+        'trouper|老戏骨','trouser|裤子','trousers|长裤','trousseau|嫁妆','trout|鳟鱼','trove|宝库','trow|相信','trowel|泥铲','troy|金衡制','truancy|逃学',
+        'truant|逃学者','truce|休战','truck|卡车','trucker|卡车司机','trucking|货运','truckle|屈服','truckload|一卡车','truculent|好斗','trudge|跋涉','true|真实',
+        'truelove|真爱','truffle|松露','trug|花园提篮','truism|老生常谈','truly|真正地','trump|王牌','trumpery|华而不实','trumpet|小号','trumpeter|小号手','truncate|截断',
+        'truncheon|警棍','trundle|滚轮','trunk|树干','truss|桁架','trust|信任','trustee|受托人','trustful|轻信的','trusting|信任的','trusty|可靠','truth|真相',
+        'truthful|诚实','try|尝试','tryout|选拔赛','tryst|幽会','tsar|沙皇','tsarina|女沙皇','tsetse|采采蝇','tsunami|海啸','tub|浴缸','tuba|大号',
+        'tubal|输卵管的','tubby|矮胖','tube|管道','tuber|块茎','tubercle|小结节','tuberose|晚香玉','tuberous|块茎的','tubing|管材','tubular|管状的','tuck|塞进',
+        'tucker|疲惫','tuesday|星期二','tufa|石灰华','tuff|凝灰岩','tuft|一簇','tufted|有簇的','tug|拉扯','tugboat|拖船','tuition|学费','tulip|郁金香',
+        'tulle|薄纱','tum|肚子','tumble|翻滚','tumbler|平底杯','tumbrel|双轮车','tumescent|肿胀的','tumid|浮肿','tummy|小肚子','tumor|肿瘤','tumult|骚动',
+        'tumulus|古墓丘','tun|大酒桶','tuna|金枪鱼','tundra|苔原','tune|旋律','tuneful|动听','tuneless|难听','tuner|调音器','tungsten|钨','tunic|束腰外衣',
+        'tuning|调音','tunnel|隧道','tunny|金枪鱼','tupelo|紫树','tuque|针织帽','turban|头巾','turbid|浑浊','turbine|涡轮机','turbo|涡轮增压','turbojet|涡喷发动机',
+        'turbot|多宝鱼','turbulent|动荡','tureen|汤碗','turf|草皮','turgid|浮肿','turkey|火鸡','turmeric|姜黄','turmoil|混乱','turn|转向','turnabout|转变',
+        'turncoat|叛徒','turndown|拒绝','turner|车工','turning|转弯','turnip|萝卜','turnkey|交钥匙','turnoff|岔路','turnout|出席人数','turnover|周转率','turnpike|收费公路',
+        'turnspit|烤肉叉','turnstile|旋转门','turntable|唱盘','turpitude|卑鄙','turquoise|绿松石','turret|炮塔','turtle|海龟','turtledove|斑鸠','turtleneck|高领衫','tuscan|托斯卡纳',
+        'tush|臀部','tusk|长牙','tusker|长牙兽','tussle|扭打','tussock|草丛','tut|啧啧声','tutelage|监护','tutelary|守护的','tutor|导师','tutorial|教程',
+        'tutti|全体合奏','tutu|芭蕾短裙','tux|无尾礼服','tuxedo|礼服','twaddle|废话','twain|两者','twang|拨弦声','twangy|鼻音重的','tweak|微调','tweed|粗花呢',
+        'tweedy|穿粗花呢的','tween|十岁出头','tweet|鸟鸣','tweeter|高音喇叭','tweezers|镊子','twelfth|第十二','twelve|十二','twentieth|第二十','twenty|二十','twerp|讨厌鬼',
+        'twice|两次','twiddle|拨弄','twig|细枝','twilight|暮光','twill|斜纹布','twin|双胞胎','twine|麻绳','twinge|刺痛','twinkle|闪烁','twinkling|眨眼间',
+        'twirl|旋转','twirler|旋转者','twirp|蠢货','twist|扭转','twister|龙卷风','twit|傻瓜','twitch|抽动','twitchy|紧张不安','twitter|叽叽喳喳','two|二',
+        'twofold|两倍','twopence|两便士','twosome|两人组','tycoon|大亨','tying|系紧','tyke|顽童','tympani|定音鼓','tympanum|鼓膜','type|类型','typecast|定型',
+        'typeface|字体','typescript|打字稿','typeset|排版','typewrite|打字','typhoid|伤寒','typhoon|台风','typhus|斑疹伤寒','typical|典型','typically|通常','typify|代表',
+        'typist|打字员','typo|错别字','typography|排版艺术','tyrannic|暴虐的','tyranny|暴政','tyrant|暴君','tyro|新手','tzar|沙皇','tzarina|女沙皇','ubiquity|无处不在',
+        'udder|乳房','ugh|啊','ugliness|丑陋','ugly|丑陋','ukase|法令','ukulele|尤克里里','ulcer|溃疡','ulcerate|溃烂','ulcerous|溃疡的','ulna|尺骨',
+        'ulster|长外套','ulterior|隐藏的','ultimate|终极','ultimatum|最后通牒','ultimo|上月','ultra|极致','ululate|长嚎','umbel|伞形花序','umber|棕土','umbilical|脐带的',
+        'umbra|本影','umbrage|生气','umbrella|雨伞','umiak|爱斯基摩大皮船','umlaut|元音变音','ump|裁判','umpire|裁判','umpteen|无数','unabashed|不尴尬','unabated|未减',
+        'unable|不能','unaccountable|无法解释','unadorned|朴素','unafraid|无畏','unaided|独自','unaligned|不结盟','unaltered|未变','unanimous|一致同意','unarmed|手无寸铁','unasked|不请自来',
+        'unassuming|谦逊','unattached|无牵挂','unattended|无人看管','unavailing|徒劳','unavoidable|不可避免','unaware|未察觉','unawares|出其不意','unbacked|无支持的','unbaked|未烤的','unbalance|失衡',
+        'unbar|拔闩','unbeaten|不败','unbecoming|不得体','unbeknown|不为人知','unbelief|怀疑','unbend|放松','unbent|不屈','unbiased|公正','unbidden|不请自来','unbind|解开',
+        'unblinking|目不转睛','unblock|解除阻塞','unblushing|面不改色','unbolt|拔去插销','unborn|未出生的','unbosom|倾诉','unbound|未装订','unbounded|无限','unbowed|不屈服','unbox|开箱',
+        'unbrace|松开','unbraid|解开辫子','unbridled|无拘无束','unbroken|完整','unbuckle|解开搭扣','unbundle|拆分','unburden|卸下重担','unbutton|解开纽扣','uncalled|不必要','uncanny|不可思议',
+        'uncap|拧开盖子','uncaring|冷漠','unceasing|不停息','uncertain|不确定','unchain|解开锁链','unchanged|未变','uncharted|未知海域','unchecked|未加制止','uncivil|无礼','unclad|未穿衣',
+        'unclaimed|无人认领','unclasp|松开扣环','uncle|叔叔','unclean|不洁','unclear|不清楚','unclench|松开','uncloak|揭露','unclog|疏通','unclose|打开','unclothe|脱衣',
+        'unclouded|晴朗','uncoil|解开卷绕','uncolored|无色的','uncommon|罕见','unconcern|漠不关心','uncooked|生的','uncool|不酷','uncork|拔开瓶塞','uncounted|无数','uncouple|脱钩',
+        'uncouth|粗鲁','uncover|揭开','uncross|松开交叉','uncrowned|无冕的','unction|涂油礼','unctuous|油腔滑调','uncured|未腌制的','uncurled|拉直','uncut|未剪辑','undamaged|完好无损',
+        'undated|未注日期','undaunted|无所畏惧','undecided|未决定的','undefended|无防备','undefined|未定义','undeniable|不可否认','under|下方','underact|表演平淡','underage|未成年的','underarm|腋下',
+        'underbid|出价偏低','underbrush|矮树丛','undercarriage|底盘','undercharge|少收费','underclass|底层阶级','underclothes|内衣','undercoat|底漆','undercover|卧底','undercurrent|暗流','undercut|削价',
+        'underdog|弱势一方','underdone|半生不熟','underfed|营养不良','underfoot|脚下','underfur|底层绒毛','undergarment|内衣','undergo|经历','undergrad|本科生','underground|地下','undergrowth|林下灌木',
+        'underhand|暗中','underlay|底层','underlie|构成基础','underline|下划线','underling|下属','undermine|削弱','undermost|最下面','underneath|在下面','underpass|地下通道','underpay|薪资过低',
+        'underpin|巩固','underplay|轻描淡写','underprice|定价过低','underrate|低估','underscore|强调','undersea|海底的','undersell|低价出售','underset|底层逆流','undershirt|汗衫','undershoot|未达目标',
+        'underside|底面','undersign|在下方签名','undersized|偏小的','underskirt|衬裙','undersold|低价卖出','understand|理解','understate|轻描淡写','understudy|替角','undertake|承担','undertaker|殡仪员',
+        'undertaking|事业','undertone|低声','undertow|回流暗涌','undervalue|低估','underwater|水下','underwear|内衣','underweight|体重不足','underwent|经历过','underworld|地下世界','underwrite|承保',
+        'undeserved|不应得的','undesired|不希望的','undid|撤销过','undies|内衣裤','undigested|未消化的','undiluted|未稀释的','undimmed|未暗淡','undisputed|无可争议','undivided|全心全意','undo|撤销',
+        'undoing|毁灭','undone|未完成','undoubted|毫无疑问','undrape|揭开布帘','undreamed|想不到的','undress|脱衣','undue|过度','undulate|波动','unduly|过度地','undying|不朽',
+        'unearned|不劳而获','unearth|发掘','unearthly|超自然','unease|不安','uneasily|不安地','uneasy|焦虑','uneatable|不能吃的','uneaten|未吃的','unedited|未经编辑','uneducated|未受教育的',
+        'unemployed|失业的','unending|无止境','unequal|不平等','unequaled|无与伦比','unerring|精准无误','uneven|不平坦','uneventful|平淡无奇','unexampled|史无前例','unexpected|出乎意料','unexpired|未到期的',
+        'unfailing|永不枯竭','unfair|不公平','unfaithful|不忠','unfamiliar|陌生','unfasten|解开','unfathomed|深不可测','unfavorable|不利','unfeeling|无情','unfeigned|真诚','unfettered|无拘无束',
+        'unfinished|未完成','unfit|不适合','unfix|拆下','unflagging|不懈','unflappable|镇定自若','unflinching|毫不退缩','unfold|展开','unforced|自然','unforeseen|未料到的','unforgettable|难忘',
+        'unforgiving|严苛','unformed|未成形','unfortunate|不幸','unfounded|无根据','unfreeze|解冻','unfriendly|不友好','unfrock|罢免圣职','unfruitful|无果','unfunded|无资金的','unfurl|展开',
+        'unfurnished|无家具的','ungainly|笨拙','ungenerous|小气','ungentle|粗暴','unglued|脱胶','ungodly|极不合理','ungoverned|不受管束','ungraceful|不雅','ungracious|无礼','ungrateful|忘恩负义',
+        'unguarded|无防备','unguent|药膏','ungulate|有蹄动物','unhand|放手','unhappy|不开心','unharmed|安然无恙','unharness|卸下马具','unhatched|未孵化的','unhealthy|不健康','unheard|前所未闻',
+        'unheeded|被忽视','unhelpful|无助','unheralded|默默无闻','unheroic|非英雄的','unhesitating|毫不犹豫','unhinge|使错乱','unhitch|解开挂钩','unholy|不圣洁','unhook|解开钩子','unhoped|意想不到',
+        'unhorse|把...拉下马','unhurried|从容不迫','unhurt|未受伤','unicorn|独角兽','unicycle|独轮车','uniform|制服','unify|统一','unilateral|单方面的','unimagined|难以想象','unimpaired|未受损',
+        'unimportant|不重要','uninformed|不知情','uninhabited|无人居住','uninjured|未受伤','uninspired|缺乏灵感','uninsured|未投保','unintended|无意的','uninvited|不请自来','union|联盟','unionist|工会会员',
+        'unionize|组建工会','unique|独特','uniquely|独特地','unisex|男女通用','unison|齐唱','unit|单位','unitary|单一的','unite|联合','united|团结的','unity|团结',
+        'univalent|一价的','universal|通用的','universe|宇宙','university|大学','unjust|不公','unjustly|不公地','unkempt|蓬乱','unkind|不友善','unkindly|不客气地','unknowable|不可知',
+        'unknowing|不知情的','unknown|未知','unlace|解开鞋带','unlade|卸货','unlatch|打开门闩','unlawful|非法','unleaded|无铅的','unlearn|忘却旧习','unleash|释放','unleavened|未发酵的',
+        'unless|除非','unlettered|文盲','unlicensed|无证的','unlike|不像','unlikely|不太可能','unlimber|准备就绪','unlimited|无限','unlined|无衬里的','unlink|取消链接','unlisted|未列出的',
+        'unload|卸载','unlock|解锁','unlooked|意料之外','unloose|放开','unloved|不被爱的','unlovely|不讨喜','unlucky|倒霉','unmade|未整理','unmake|摧毁','unman|使气馁',
+        'unmanned|无人的','unmannerly|无礼的','unmarked|无标记的','unmarried|未婚','unmask|揭穿','unmatched|无与伦比','unmeaning|无意义','unmeasured|无尽的','unmeet|不合适','unmentionable|不可言说',
+        'unmerciful|残忍','unmerited|不应得的','unmet|未满足的','unmindful|不留心的','unmistakable|明确无误','unmitigated|十足的','unmixed|纯粹的','unmolested|未受打扰','unmoor|解缆','unmoral|非道德的',
+        'unmounted|未装裱的','unmoved|无动于衷','unmuffled|清晰的','unmusical|不悦耳','unnamed|未命名','unnatural|不自然','unneeded|不需要的','unnerve|使紧张','unnoticed|未注意到的','unnumbered|无数的',
+        'unobserved|未被察觉','unobstructed|畅通无阻','unobtainable|无法获得','unobtrusive|不张扬','unoccupied|空闲的','unoffending|无冒犯的','unofficial|非官方','unopened|未开封的','unopposed|无对手的','unordered|无序的',
+        'unorganized|无组织的','unoriginal|缺乏原创','unorthodox|非正统','unpack|拆包','unpaged|未编页码','unpaid|未支付的','unpainted|未上漆的','unpaired|不成对的','unpalatable|难吃的','unparalleled|空前的',
+        'unpardonable|不可原谅','unpaved|未铺路的','unpeopled|无人烟的','unperceived|未被察觉','unperturbed|镇定的','unpicked|未采摘的','unpin|拔下别针','unplaced|未获名次','unplanned|计划外的','unplayable|无法游玩的',
+        'unpleasant|不愉快','unpleasing|不讨喜','unplumbed|未探明的','unpolished|粗糙的','unpolite|不礼貌','unpolled|未投票的','unpopular|不受欢迎','unposed|自然抓拍','unposted|未寄出的','unpracticed|不熟练的',
+        'unprecedented|史无前例','unpredictable|不可预测','unprepared|无准备的','unpressed|未熨烫的','unpretentious|朴实无华','unpriced|未标价的','unprincipled|无原则的','unprinted|未印刷的','unprivileged|无特权的','unprized|不受重视',
+        'unprocessed|未加工的','unproductive|无成效的','unprofessed|未公开的','unprofitable|无利可图','unpromising|没前途的','unprompted|自发的','unpronounced|不发音的','unprotected|无保护的','unproved|未证实的','unproven|未经证实',
+        'unprovided|无准备的','unprovoked|无端挑起','unpublished|未出版的','unpunished|未受惩罚','unqualified|不合格的','unquenchable|无法平息','unquestioned|公认的','unquiet|不安的','unquoted|未引用的','unravel|解开',
+        'unreached|未到达的','unread|未读的','unreadable|难懂的','unready|未就绪的','unreal|虚幻','unrealistic|不切实际','unreality|虚幻','unrealized|未实现的','unreason|非理性','unreasonable|不合理',
+        'unreasoned|无根据的','unreasoning|不讲理的','unrebuked|未受斥责','unreceived|未收到的','unreckoned|未计入的','unreclaimed|未开垦的','unrecorded|无记录的','unrecovered|未追回的','unrefined|粗糙的','unreformed|未改革的',
+        'unregarded|被忽视的','unregistered|未注册的','unregulated|未受监管','unrehearsed|未排练的','unrelated|无关的','unrelaxed|紧张的','unrelenting|毫不留情','unreliable|不可靠的','unrelieved|无缓和的','unremarked|未注意的',
+        'unremembered|被遗忘的','unremitting|坚持不懈','unremorseful|毫无悔意','unremoved|未移除的','unrenewed|未续期的','unrented|未出租的','unrepaid|未偿还的','unrepaired|未修复的','unrepealed|未废除的','unrepentant|不知悔改',
+        'unreported|未报道的','unrepresented|无代表的','unrepressed|未压抑的','unreproved|未受责备','unrequested|未请求的','unrequited|单相思的','unreserved|毫无保留','unresolved|未解决的','unresponsive|无回应的','unrest|动荡',
+        'unrestrained|不受约束','unrestricted|无限制的','unreturned|未归还的','unrevealed|未公开的','unrevenged|未报仇的','unreversed|未逆转的','unrevised|未修订的','unrevoked|未撤销的','unrewarded|无回报的','unrhymed|无韵的',
+        'unriddle|解谜','unrig|卸下索具','unrighteous|不义的','unripe|未熟的','unrivaled|无可匹敌','unrobe|脱袍','unroll|展开','unromantic|不浪漫的','unroofed|无顶的','unruffled|沉着冷静',
+        'unruled|无格线的','unruly|难管束的','unsaddle|卸鞍','unsafe|不安全','unsaid|未说出的','unsalable|滞销的','unsalted|无盐的','unsampled|未抽样的','unsanctified|未祝圣的','unsanctioned|未经批准',
+        'unsanitary|不卫生的','unsated|未满足的','unsatisfied|不满意的','unsaturated|不饱和的','unsaved|未保存的','unsavory|令人不快','unscathed|毫发无损','unscented|无香味的','unscheduled|计划外的','unschooled|未受教育的',
+        'unscientific|不科学的','unscrambled|解码','unscreened|未筛选的','unscrew|拧开','unscripted|即兴的','unscrupulous|肆无忌惮','unseal|拆封','unseamanlike|不称职的','unsearchable|不可测的','unseasonable|不合时宜',
+        'unseasoned|未调味的','unseat|赶下台','unseaworthy|不适航的','unseconded|无人附议','unsecured|无担保的','unseeing|视而不见','unseemly|不得体','unseen|看不见的','unsegmented|未分段的','unselected|未选中的',
+        'unselfish|无私的','unsent|未发出的','unserved|未送达的','unserviceable|不能用的','unset|未镶嵌的','unsettle|使动摇','unsettled|不稳定的','unsew|拆线','unshackle|解除枷锁','unshaded|无阴影的',
+        'unshaken|坚定不移','unshaped|未成形的','unshapely|不匀称的','unshared|独享的','unshaved|未剃须的','unshaven|胡子拉碴','unsheathe|拔出剑','unshelled|带壳的','unsheltered|无遮蔽的','unshielded|无屏蔽的',
+        'unshift|复位','unship|卸船','unshod|赤脚的','unshorn|未剪毛的','unshrinking|不退缩的','unshrunk|未缩水的','unshut|未关的','unsifted|未筛过的','unsighted|未瞄准的','unsightly|难看',
+        'unsigned|无符号的','unsilent|喧闹的','unsilvered|未镀银的','unsimilar|不相似的','unsinkable|永不沉没','unsized|未上浆的','unskilled|不熟练的','unskillful|笨拙的','unslaked|未熄的','unsliced|未切片的',
+        'unsmiling|严肃的','unsmoked|未熏制的','unsmooth|粗糙的','unsnap|解开按扣','unsnarl|理顺','unsoaked|未浸泡的','unsoaped|未擦肥皂','unsober|不冷静的','unsociable|不合群的','unsocial|不爱社交',
+        'unsoiled|洁净的','unsold|未售出的','unsolder|拆焊','unsolicited|主动提出的','unsolid|不牢固的','unsolved|未解的','unsorted|未分类的','unsought|非自愿的','unsound|不健全的','unsoured|未变酸的',
+        'unsowed|未播种的','unsown|未播的','unsparing|不遗余力','unspeakable|难以言喻','unspecified|未指定的','unspent|未用完的','unspiced|无香料的','unspilled|未洒出的','unsplit|未劈开的','unspoiled|纯朴的',
+        'unspoilt|未宠坏的','unspoken|心照不宣','unsponsored|无赞助的','unsporting|缺乏体育精神','unspotted|无瑕的','unsprung|无弹簧的','unstable|不稳定','unstacked|未堆叠的','unstained|无污渍的','unstamped|未贴邮票',
+        'unstarched|未浆洗的','unstarred|无星标的','unstarted|未开始的','unstated|未说明的','unsteady|不稳的','unsteered|无人驾驶','unstep|拆桅杆','unsterile|未灭菌的','unstick|揭开','unstinted|慷慨的',
+        'unstirred|未搅拌的','unstitch|拆线','unstocked|缺货的','unstop|疏通','unstoppable|势不可挡','unstopped|畅通的','unstored|未存储的','unstrained|自然的','unstrapped|松开皮带','unstratified|未分层的',
+        'unstressed|非重读的','unstrung|心烦意乱','unstuck|松脱的','unstudied|自然的','unstuffed|未塞满的','unstung|未受刺的','unsubdued|未屈服的','unsubscribed|已退订','unsubstantial|虚幻的','unsubtle|直白的',
+        'unsuccessful|不成功的','unsucked|未吸吮的','unsuited|不适合的','unsullied|纯洁无瑕','unsung|默默无闻','unsunk|未沉的','unsupervised|无人看管','unsupplied|未供应的','unsupported|不支持的','unsuppressed|未受抑制',
+        'unsure|不确定','unsurfaced|未铺面的','unsurpassed|无与伦比','unsurprised|不惊讶的','unsuspected|未受怀疑','unsuspecting|毫无防备','unsustained|无以为继','unswayed|不受动摇','unsweetened|无糖的','unswept|未清扫的',
+        'unswerving|坚定不移','unsworn|未宣誓的','unsymmetrical|不对称的','unsympathetic|冷漠的','unsystematic|无系统的','untacked|未钉牢的','untagged|无标签的','untainted|未受污染','untaken|未被占的','untalented|无才华的',
+        'untamed|未驯服的','untangle|解开纠结','untanned|未鞣制的','untapped|未开发的','untarnished|无瑕的','untasted|未尝过的','untaught|无师自通','untaxed|免税的','unteachable|不可教的','untempered|未淬火的',
+        'untenable|站不住脚','untenanted|空置的','untended|无人照料','unterrified|无所畏惧','untested|未经测试','untethered|解开缰绳','unthanked|未受感谢','unthankful|忘恩负义','unthawed|未解冻的','unthinking|草率的',
+        'unthought|未想到的','unthread|抽出线','unthrifty|挥霍的','untidy|凌乱','untie|解开','until|直到','untilled|未耕种的','untimely|不合时宜','untinged|无杂质的','untinted|未着色的',
+        'untired|不知疲倦','untiring|孜孜不倦','untitled|无标题','unto|向','untold|数不清的','untouched|原封不动','untoward|不幸的','untraced|未查明的','untracked|无人涉足','untrained|未受训练',
+        'untrammeled|无拘无束','untranslatable|不可译的','untrapped|未落网的','untraveled|人迹罕至','untread|原路返回','untreated|未处理的','untried|未经检验','untrimmed|未修剪的','untrod|无人踏足','untrodden|罕有人至',
+        'untroubled|安宁的','untrue|不真实','untruss|解开捆绑','untrusty|不可靠的','untruth|谎言','untruthful|不诚实的','untuck|拉出下摆','untufted|无簇绒的','untuned|未调音的','untuneful|跑调的',
+        'unturned|未翻动的','untutored|未受教导','untwine|解开缠绕','untwist|解开扭结','untying|解开','unused|未使用的','unusual|不寻常','unusually|异常地','unuttered|未说出口','unvalued|不受重视',
+        'unvaried|单调的','unvarnished|坦率的','unvarying|恒定的','unveil|揭幕','unveiled|已揭晓的','unveiling|揭幕式','unvented|无通风孔','unverified|未验证的','unversed|不精通的','unvexed|无烦恼的',
+        'unvisited|少有人至','unvoiced|清音的','unvouched|无担保的','unwalled|无城墙的','unwanted|不需要的','unwarily|不小心地','unwarlike|爱好和平','unwarmed|未加热的','unwarned|未获警告','unwarped|未变形的',
+        'unwarranted|毫无根据','unwary|粗心的','unwashed|未洗的','unwasted|未浪费的','unwatched|无人监视','unwatered|未浇水的','unwavering|坚定不移','unwaxed|未打蜡的','unweaned|未断奶的','unwearied|不知疲倦',
+        'unweary|精力充沛','unweave|拆开织物','unwed|未婚的','unweeded|未除草的','unweighed|未称重的','unwelcome|不受欢迎','unwell|身体不适','unwept|无人哀悼','unwholesome|不健康的','unwieldy|笨重',
+        'unwilled|非自愿的','unwilling|不情愿','unwind|放松','unwinged|无翼的','unwinking|目不转睛','unwinnable|无法获胜','unwiped|未擦拭的','unwired|未布线的','unwise|不明智','unwisely|不明智地',
+        'unwished|不希望的','unwitting|不知情的','unwomanly|不像女人的','unwonted|不寻常的','unwooded|无树林的','unwooed|无人追求','unworked|未加工的','unworkable|行不通的','unworldly|超凡脱俗','unworn|未穿过的',
+        'unworried|无忧无虑','unworthy|不配的','unwound|解开过的','unwounded|未受伤的','unwoven|未织的','unwrap|拆开包装','unwrinkled|平整的','unwritten|不成文的','unwrought|未锻造的','unwrung|未绞干的',
+        'unyielding|不屈不挠','unyoke|卸下轭','unzip|拉开拉链','up|向上','upbeat|乐观','upbraid|斥责','upbringing|教养','upchuck|呕吐','upcoming|即将到来','upcountry|内地',
+        'update|更新','updraft|上升气流','upend|倒置','upgrade|升级','upheaval|剧变','upheld|维持过','uphill|上坡','uphold|维护','upholster|装潢','upkeep|保养费',
+        'upland|高地','uplift|振奋','upload|上传','upon|在...之上','upper|上部','uppercase|大写','uppercut|上勾拳','uppermost|最高处','uppish|傲慢','uppity|自命不凡',
+        'upright|正直','uprising|起义','uproar|喧嚣','uproarious|哄堂大笑','uproot|连根拔起','upscale|高端','upset|沮丧','upshot|结果','upside|积极面','upstage|抢风头',
+        'upstairs|楼上','upstanding|正直','upstart|暴发户','upstate|州北部','upstream|上游','upstroke|向上一笔','upsurge|激增','upsweep|向上梳理','upswell|高涨','upswing|回升',
+        'uptake|理解力','upthrust|隆起','uptick|小幅上升','uptight|紧张','uptime|正常运行时间','uptown|上城区','uptrend|上升趋势','upturn|好转','upward|向上','upwards|向上地',
+        'upwind|逆风','uranium|铀','uranus|天王星','urban|城市的','urbane|文雅','urbanite|城里人','urbanize|城市化','urchin|顽童','urea|尿素','ureter|输尿管',
+        'urethra|尿道','urge|催促','urgency|紧急','urgent|紧急的','urgently|迫切地','uric|尿酸的','urinal|小便池','urinary|泌尿的','urinate|排尿','urine|尿液',
+        'urn|骨灰瓮','ursine|熊类的','usable|可用的','usage|用法','use|使用','used|用过的','useful|有用','usefully|有效地','useless|无用','user|用户',
+        'usher|引座员','usual|通常','usually|通常地','usurer|高利贷者','usurp|篡夺','usurper|篡位者','usury|高利贷','utensil|器皿','uterine|子宫的','uterus|子宫',
+        'utility|实用工具','utilize|利用','utmost|极度','utopia|乌托邦','utopian|理想主义','utter|完全','utterance|话语','utterly|彻底地','uvula|悬雍垂','uxorious|宠妻的',
+        'vacant|空缺','vacate|腾出','vacation|假期','vaccine|疫苗','vacillate|犹豫不决','vacuity|空虚','vacuous|空洞','vacuum|真空','vagabond|流浪汉','vagary|奇想',
+        'vagrant|流浪者','vague|模糊','vaguely|含糊地','vagueness|模糊','vain|徒劳','vainglory|虚荣','vainly|徒劳地','valance|帷幔','vale|山谷','valedictory|告别演说',
+        'valence|化合价','valentine|情人节','valet|贴身男仆','valiant|英勇','valid|有效','validate|验证','validity|有效性','valise|小手提箱','valley|山谷','valor|勇猛',
+        'valorous|英勇的','valour|勇气','valuable|贵重','valuation|估值','value|价值','valueless|无价值','valuer|估价师','valve|阀门','valvular|瓣膜的','vamoose|溜走',
+        'vamp|鞋面','vampire|吸血鬼','van|厢式货车','vanadium|钒','vandal|破坏者','vandalism|蓄意破坏','vandalize|破坏','vandyke|尖胡须','vane|风向标','vanguard|先锋',
+        'vanilla|香草','vanish|消失','vanity|虚荣','vanquish|征服','vantage|优势位置','vapid|乏味','vapor|蒸汽','vaporize|汽化','vaporous|多雾的','vapour|水汽',
+        'vaquero|牧牛人','variable|变量','variance|方差','variant|变体','variation|变化','varicose|静脉曲张','varied|多样的','variegate|杂色','variety|种类','various|各种各样',
+        'varlet|无赖','varmint|害兽','varnish|清漆','varsity|校队','vary|变化','vascular|血管的','vase|花瓶','vaseline|凡士林','vassal|附庸','vast|辽阔',
+        'vastly|极大地','vastness|浩瀚','vat|大桶','vatican|梵蒂冈','vaudeville|杂耍剧','vault|金库','vaulted|拱形的','vaulter|撑杆跳高手','vaunt|自夸','veal|小牛肉',
+        'vector|矢量','veda|吠陀经','veep|副总统','veer|转向','veg|蔬菜','vegan|纯素食者','vegetable|蔬菜','vegetate|枯坐','veggie|素食','vehement|激烈',
+        'vehicle|车辆','vehicular|车辆的','veil|面纱','veiled|隐晦的','vein|静脉','veined|有纹理的','veld|南非草原','veldt|稀疏草原','vellum|犊皮纸','velocipede|早期脚踏车',
+        'velocity|速度','velour|丝绒','velvet|天鹅绒','velveteen|棉绒','velvety|天鹅绒般','venal|贪赃枉法','vend|售卖','vendetta|世仇','vendor|供应商','veneer|胶合板',
+        'venerable|德高望重','venerate|敬仰','venereal|性病的','venetian|威尼斯的','vengeance|复仇','vengeful|复仇心切','venial|可宽恕的','venison|鹿肉','venom|毒液','venomous|有毒的',
+        'venous|静脉的','vent|通风口','ventilate|通风','ventral|腹部的','ventricle|心室','venture|冒险','venturer|冒险家','venue|场馆','venus|金星','veracious|诚实的',
+        'veracity|真实性','veranda|走廊','verandah|凉台','verb|动词','verbal|口头的','verbalize|用言语表达','verbally|口头上','verbatim|逐字逐句','verbena|马鞭草','verbiage|废话',
+        'verbose|啰嗦','verbosity|冗长','verdant|翠绿','verdict|裁决','verdigris|铜绿','verdure|青翠','verge|边缘','verger|教堂司事','verify|验证','verily|确实',
+        'verisimilar|逼真的','veritable|真正的','verity|真理','verjuice|酸果汁','vermeil|镀金银','vermicelli|细面条','vermiform|蠕虫状','vermilion|朱红','vermin|害虫','vermouth|苦艾酒',
+        'vernacular|方言','vernal|春天的','vernier|游标卡尺','versatile|多才多艺','verse|诗句','versed|精通的','versicle|短赞美诗','versify|写诗','version|版本','verso|左页',
+        'versus|对抗','vertebra|椎骨','vertex|顶点','vertical|垂直','vertigo|眩晕','vervain|马鞭草','verve|活力','very|非常','vesicle|囊泡','vesper|晚祷',
+        'vessel|器皿','vest|背心','vestal|贞女','vested|既得的','vestibule|门厅','vestige|遗迹','vestment|法衣','vestry|圣器室','vet|兽医','vetch|野豌豆',
+        'veteran|老将','veto|否决','vex|使烦恼','vexation|恼怒','vexed|棘手的','via|经由','viable|可行','viaduct|高架桥','vial|小药瓶','viand|食物',
+        'vibe|氛围','vibrant|充满活力','vibrate|振动','vibrato|颤音','vibrator|振动器','vicar|教区牧师','vicarage|牧师宅邸','vicarious|间接体验的','vice|恶习','viceroy|总督',
+        'vicinity|附近','vicious|凶猛','vicissitude|沧桑变迁','victim|受害者','victimize|使受害','victor|胜利者','victorian|维多利亚时代','victory|胜利','victual|食物','vicuna|小羊驼',
+        'video|视频','vie|竞争','view|视野','viewer|观众','viewpoint|观点','vigil|守夜','vigilance|警惕','vigilant|警觉的','vigilante|义警','vignette|小插画',
+        'vigor|活力','vigorous|充满活力','vigour|精力','viking|维京人','vile|卑鄙','vilify|诋毁','villa|别墅','village|村庄','villager|村民','villain|反派',
+        'villainy|恶行','villein|农奴','vim|活力','vinaigrette|油醋汁','vindicate|证明清白','vindictive|怀恨在心','vine|藤蔓','vinegar|食醋','vinegary|酸味','vineyard|葡萄园',
+        'vino|葡萄酒','vintage|复古','vintner|酒商','vinyl|黑胶','viol|古提琴','viola|中提琴','violate|违反','violator|违背者','violence|暴力','violent|猛烈',
+        'violet|紫罗兰','violin|小提琴','violinist|小提琴手','violist|中提琴手','viper|蝰蛇','virago|悍妇','viral|病毒式的','vireo|莺雀','virgin|原始纯净','virginal|纯洁的',
+        'virgo|处女座','virile|刚毅','virility|阳刚之气','virology|病毒学','virtual|虚拟','virtually|几乎','virtue|美德','virtuoso|艺术大师','virtuous|高尚的','virulent|剧毒',
+        'virus|病毒','visa|签证','visage|面容','viscera|内脏','visceral|发自肺腑的','viscid|粘稠','viscose|粘胶纤维','viscosity|粘度','viscount|子爵','viscous|粘性的',
+        'vise|台钳','visible|可见','visibly|明显地','vision|远见','visionary|有远见的','visit|拜访','visitant|贵客','visitation|探访','visitor|访客','visor|遮阳板',
+        'vista|远景','visual|视觉的','visualize|可视化','visually|视觉上','vital|至关重要','vitality|生命力','vitalize|赋予生机','vitally|极其','vitamin|维生素','vitiate|削弱',
+        'vitreous|玻璃状的','vitrify|玻璃化','vitriol|刻薄言辞','vitriolic|尖酸刻薄','vituperate|痛骂','viva|万岁','vivacious|活泼','vivacity|朝气','vivid|生动','vividly|清晰地',
+        'vividness|鲜明','vivify|使活跃','viviparous|胎生的','vivisect|活体解剖','vixen|雌狐','vizier|维齐尔大臣','vocable|词汇','vocal|声音的','vocalist|主唱','vocalize|发声',
+        'vocation|职业','vocative|呼格','vociferate|大喊','vodka|伏特加','vogue|时尚','voice|嗓音','voiceless|无声的','void|虚空','voile|薄纱','volatile|易变',
+        'volcanic|火山的','volcano|火山','vole|田鼠','volition|意志力','volley|齐射','volleyball|排球','volt|伏特','voltage|电压','voltaic|伏打电池的','voltmeter|电压表',
+        'voluble|健谈','volume|音量','voluntary|自愿','volunteer|志愿者','voluptuous|丰满','volute|涡卷饰','vomit|呕吐','voodoo|巫毒','voracious|贪婪','vortex|漩涡',
+        'votary|信徒','vote|投票','voter|选民','votive|还愿的','vouch|担保','voucher|代金券','vouchsafe|恩赐','vow|誓言','vowel|元音','voyage|航行',
+        'voyager|航海家','voyeur|偷窥者','vulcan|火神','vulcanize|硫化','vulgar|粗俗','vulgarism|粗话','vulgarity|粗俗','vulgate|拉丁通行本','vulnerable|脆弱','vulpine|狐狸般的',
+        'vulture|秃鹫','vulva|外阴','vying|竞争中','wacko|怪人','wacky|古怪','wad|一团','wadding|填料','waddle|摇摆行走','wade|涉水','wader|涉禽',
+        'wadi|干河谷','wafer|威化饼','waffle|华夫饼','waft|飘荡','wag|摇尾巴','wage|工资','wager|打赌','waggery|诙谐','waggish|爱开玩笑','waggle|摆动',
+        'wagon|马车','wagoner|车夫','wagtail|鹡鸰','wahine|夏威夷女郎','waif|流浪儿','wail|哀号','wain|大马车','wainscot|护墙板','waist|腰部','waistband|腰带',
+        'waistcoat|马甲','waistline|腰围','wait|等待','waiter|服务员','waiting|等候','waitress|女服务员','waive|放弃','waiver|弃权书','wake|醒来','wakeful|警觉',
+        'waken|唤醒','wale|棱纹','walk|步行','walkabout|漫游','walker|行者','walkie|对讲机','walking|散步','walkout|罢工','walkover|轻松获胜','walkup|无电梯公寓',
+        'walkway|步道','wall|墙壁','wallaby|小袋鼠','wallah|负责人','wallet|钱包','walleye|大眼狮鲈','wallop|重击','wallow|打滚','wallpaper|壁纸','walnut|核桃',
+        'walrus|海象','waltz|华尔兹','wampum|贝壳珠串','wan|苍白','wand|魔杖','wander|漫步','wanderer|流浪者','wane|盈亏减弱','wangle|设法弄到','wanna|想要',
+        'want|想要','wanting|欠缺','wanton|肆意','wapiti|美洲马鹿','war|战争','warble|啭鸣','warbler|莺鸟','ward|病房','warden|典狱长','warder|看守',
+        'wardrobe|衣柜','wardroom|军官餐厅','ware|器皿','warehouse|仓库','wares|商品','warfare|战争','warhead|弹头','warhorse|战马','warily|谨慎地','wariness|警惕',
+        'warlike|好战的','warlock|术士','warlord|军阀','warm|温暖','warmer|加热器','warmly|热情地','warmonger|战争贩子','warmth|暖意','warmup|热身','warn|警告',
+        'warning|警告','warp|曲速跃迁','warpath|出征之路','warrant|授权','warranty|保修','warren|兔窝','warrior|战士','warship|战舰','wart|疣','warthog|疣猪',
+        'wartime|战时','warty|多疣的','wary|警惕','was|曾经是','wash|清洗','washable|可水洗','washboard|搓衣板','washbowl|洗脸盆','washcloth|洗脸巾','washday|洗衣日',
+        'washed|洗过的','washer|洗衣机','washhouse|洗衣房','washing|洗涤','washout|彻底失败','washroom|洗手间','washstand|盥洗台','washtub|洗衣盆','washy|淡而无味','wasp|黄蜂',
+        'waspish|易怒','wassail|祝酒','wastage|损耗','waste|浪费','wasteful|挥霍的','wasteland|荒原','waster|挥霍者','wastrel|败家子','watch|手表','watchdog|看门狗',
+        'watcher|观察者','watchful|警觉','watchman|守夜人','watchword|口号','water|流水','waterbed|水床','watercolor|水彩画','watercress|西洋菜','waterfall|瀑布','waterfowl|水禽',
+        'waterfront|滨水区','waterhole|水潭','waterline|吃水线','waterlog|浸水','watermark|水印','watermelon|西瓜','waterproof|防水','watershed|分水岭','waterside|水边','waterspout|水龙卷',
+        'watertight|不透水','waterway|水道','waterwheel|水车','waterworks|自来水厂','watery|含水的','watt|瓦特','wattage|瓦数','wattle|肉垂','wave|波浪','waveband|波段',
+        'waveform|波形','wavelength|波长','wavelet|小波','waver|动摇','wavy|波浪状','wax|蜡','waxen|蜡黄','waxwing|太平鸟','waxwork|蜡像','waxy|蜡质的',
+        'way|道路','wayfarer|旅人','waylay|伏击','wayside|路旁','wayward|任性','weak|虚弱','weaken|削弱','weakfish|弱鱼','weakling|懦夫','weakly|微弱地',
+        'weakness|弱点','weal|福祉','wealth|财富','wealthy|富裕','wean|断奶','weapon|武器','weaponry|武器装备','wear|穿戴','wearable|可穿戴','wearer|佩戴者',
+        'wearily|疲惫地','weariness|倦意','wearisome|令人疲倦','weary|疲惫','weasel|黄鼠狼','weather|天气','weave|编织','weaver|织布工','web|网页','webbed|有蹼的',
+        'webbing|织带','webcam|摄像头','weblog|博客','website|网站','wed|结婚','wedding|婚礼','wedge|楔子','wedlock|婚姻状态','wednesday|星期三','wee|微小',
+        'weed|杂草','weedy|杂草丛生','week|星期','weekday|工作日','weekend|周末','weekly|每周','ween|以为','weeny|极小','weep|哭泣','weeper|哭泣者',
+        'weeping|垂柳般的','weepy|爱哭的','weevil|象鼻虫','weft|纬线','weigh|称重','weight|重量','weighted|加权的','weighty|沉重','weir|堰坝','weird|奇异',
+        'weirdo|怪人','welch|赖账','welcome|欢迎','weld|焊接','welder|焊工','welfare|福利','welkin|苍穹','well|水井','wellbeing|幸福','wellborn|出身名门',
+        'wellhead|井口','welling|涌出','wellness|健康','welsh|威尔士','welt|沿条','welter|混杂','wen|粉瘤','wench|姑娘','wend|行进','went|去过',
+        'wept|哭泣过','were|曾经是','werewolf|狼人','west|西方','westbound|西行的','westerly|西风','western|西方的','westerner|西方人','westward|向西','wet|湿润',
+        'wetback|偷渡客','wether|阉羊','wetland|湿地','wetness|湿度','wettable|可润湿','whack|重击','whacker|大家伙','whacky|古怪','whale|鲸鱼','whalebone|鲸须',
+        'whaler|捕鲸船','whaling|捕鲸业','wham|砰的一声','whammy|双重打击','wharf|码头','what|什么','whatever|无论什么','whatnot|杂物架','wheat|小麦','wheaten|小麦制的',
+        'wheedle|哄骗','wheel|车轮','wheelbarrow|独轮车','wheelbase|轴距','wheelchair|轮椅','wheeled|有轮的','wheeler|装轮者','wheelhouse|驾驶室','wheelman|舵手','wheelwright|车轮匠',
+        'wheeze|喘息','wheezy|气喘的','whelk|峨螺','whelp|幼兽','when|何时','whence|从何处','whenever|每当','where|哪里','whereas|鉴于','whereat|于是',
+        'whereby|凭借','wherein|在其中','whereof|关于那个','whereon|在其上','wheresoever|无论何处','whereto|向何处','whereupon|于是','wherever|无论哪里','wherewith|凭借','wherry|轻舟',
+        'whet|磨快','whether|是否','whetstone|磨刀石','whew|呼','whey|乳清','which|哪一个','whichever|无论哪个','whiff|微风','whiffle|飘忽','whig|辉格党',
+        'while|当...时候','whilom|从前的','whilst|当...时','whim|突发奇想','whimper|呜咽','whimsical|异想天开','whimsy|奇思妙想','whin|荆豆','whine|哀鸣','whiner|爱发牢骚者',
+        'whinny|马轻嘶','whip|长鞭','whipcord|粗斜纹呢','whiplash|鞭打','whipper|鞭打者','whippet|惠比特犬','whipping|鞭笞','whippoorwill|夜鹰','whipsaw|双重打击','whir|呼呼旋转',
+        'whirl|旋转','whirligig|旋转陀螺','whirlpool|漩涡','whirlwind|旋风','whirr|嗡嗡声','whisk|打蛋器','whisker|胡须','whiskey|威士忌','whisky|威士忌','whisper|耳语',
+        'whisperer|耳语者','whist|惠斯特牌','whistle|哨子','whistler|吹哨者','whit|丝毫','white|白色','whitebait|银鱼','whitecap|白浪','whitefish|白鲑','whiten|变白',
+        'whitener|增白剂','whiteness|洁白','whitewash|粉饰','whither|去哪里','whiting|牙鳕','whitish|微白','whitlow|瘭疽','whittle|削木','whiz|呼啸声','whizz|奇才',
+        'who|谁','whoa|停下','whoever|无论谁','whole|完整','wholehearted|全心全意','wholesale|批发','wholesome|有益健康','wholly|完全','whom|谁','whomever|无论谁',
+        'whoop|欢呼','whoopee|狂欢','whoosh|呼啸','whop|痛打','whopper|庞然大物','whopping|巨大的','whore|娼妓','whorl|螺纹','whorled|轮生的','whose|谁的',
+        'whosoever|无论谁','why|为什么','wick|灯芯','wicked|邪恶','wickedly|恶劣地','wicker|柳条','wicket|三柱门','wide|宽阔','widely|广泛地','widen|加宽',
+        'widescreen|宽屏','widespread|广泛','widgeon|赤颈鸭','widget|小组件','widow|寡妇','widowed|丧偶的','widower|鳏夫','width|宽度','wield|挥舞','wiener|维也纳香肠',
+        'wife|妻子','wifely|妻子的','wig|假发','wigeon|赤颈鸭','wiggle|扭动','wiggler|孑孓','wiggly|弯曲扭动的','wight|人','wigwag|挥旗传信','wigwam|圆顶帐篷',
+        'wild|狂野','wildcat|野猫','wilder|荒野','wilderness|荒野','wildfire|野火','wildfowl|野禽','wildlife|野生动物','wildly|疯狂地','wildness|野性','wildwood|原始森林',
+        'wile|诡计','wilful|任性','will|意志','willet|白翅杓鹬','willful|固执','willing|愿意','willingly|乐意地','willow|柳树','willowy|苗条柔韧','willpower|意志力',
+        'willy|无论愿否','wilt|枯萎','wily|狡猾','wimp|懦夫','wimple|头巾','wimpy|软弱','win|获胜','wince|退缩','winch|绞盘','wind|微风',
+        'windbag|话痨','windbreak|防风林','windburn|风吹伤','winder|卷绕器','windfall|意外之财','windflower|银莲花','windily|多风地','winding|蜿蜒','windjammer|大型帆船','windlass|卷扬机',
+        'windless|无风的','windmill|风车','window|窗户','windpipe|气管','windproof|防风','windrow|草堆行','windshield|挡风玻璃','windsock|风向袋','windstorm|风暴','windsurf|帆板运动',
+        'windswept|迎风的','windup|收尾','windward|迎风面','windy|多风','wine|葡萄酒','wineglass|高脚酒杯','winepress|榨酒机','winery|酒庄','wineskin|羊皮酒袋','wing|翅膀',
+        'winged|有翼的','winger|边锋','wingless|无翼的','wingman|僚机','wingspan|翼展','wingtip|翼尖','wink|眨眼','winker|眨眼者','winkle|滨螺','winner|胜者',
+        'winning|迷人的','winnings|奖金','winnow|筛选','wino|酒鬼','winsome|迷人','winter|冬天','winterize|防冬处理','wintertime|冬季','wintry|寒冷的','winy|似葡萄酒的',
+        'wipe|擦拭','wiper|雨刷','wire|导线','wired|有线的','wireless|无线','wiretap|窃听','wiring|布线','wiry|精瘦结实','wisdom|智慧','wise|明智',
+        'wiseacre|自作聪明者','wisecrack|俏皮话','wisely|明智地','wisenheimer|自作聪明者','wish|愿望','wishbone|许愿骨','wisher|祝愿者','wishful|一厢情愿','wisp|一缕','wispy|纤细',
+        'wistaria|紫藤','wisteria|紫藤花','wistful|惆怅','wit|机智','witch|女巫','witchcraft|巫术','witchery|魔力','with|一起','withal|而且','withdraw|撤回',
+        'withdrawal|撤出','wither|凋谢','withers|马肩隆','withheld|扣留过','withhold|保留','within|内部','without|没有','withstand|抵挡','witless|愚蠢','witness|目击者',
+        'witted|有机智的','witticism|妙语','wittily|机智地','witting|故意的','witty|诙谐','wive|娶妻','wizard|巫师','wizardry|魔法','wizen|干瘪','wizened|干瘦的',
+        'woad|菘蓝','wobble|摇晃','wobbly|不稳','woe|悲痛','woebegone|愁眉苦脸','woeful|悲惨','wok|炒锅','woke|醒来过','woken|唤醒过','wold|高地',
+        'wolf|孤狼','wolfhound|猎狼犬','wolfish|贪婪如狼','wolfram|钨','wolverine|狼獾','woman|女性','womanhood|女性时代','womanish|娘娘腔','womanize|玩弄女性','womankind|全体女性',
+        'womanly|有女人味的','womb|子宫','wombat|袋熊','won|赢得过','wonder|奇迹','wonderful|精彩','wonderland|仙境','wondrous|奇妙','wont|习惯','wonted|惯常的',
+        'woo|追求','wood|木材','woodbine|忍冬','woodblock|木版','woodchuck|土拨鼠','woodcock|丘鹬','woodcraft|林中生存术','woodcut|木刻版画','wooded|树木繁茂','wooden|木制的',
+        'woodland|林地','woodlark|林百灵','woodlouse|潮虫','woodman|伐木工','woodpecker|啄木鸟','woodpile|木柴堆','woodshed|柴房','woodsman|护林员','woodwind|木管乐器','woodwork|木工',
+        'woodworm|蛀木虫','woody|木质的','wooer|追求者','woof|低音喇叭','woofer|低音炮','wool|羊毛','woolen|羊毛制的','woolgather|走神','woollen|毛织品','woolly|毛茸茸',
+        'wooly|模糊','woozy|头晕','wop|重击','word|单词','wordage|措辞','wordbook|词汇表','wording|用词','wordless|无言','wordplay|文字游戏','wordy|冗长',
+        'wore|穿过','work|工作','workable|可行','workaday|日常的','workbench|工作台','workbook|练习册','workday|工作日','worker|工人','workforce|劳动力','workhorse|主力',
+        'workhouse|济贫院','working|运行中','workload|工作量','workman|工匠','workout|锻炼','workplace|职场','workroom|工作室','worksheet|工作表','workshop|工坊','worktable|工作台',
+        'world|世界','worldly|世俗的','worldwide|全球','worm|蠕虫','wormhole|虫洞','wormwood|苦艾','wormy|生虫的','worn|磨损的','worrier|爱操心者','worrisome|令人担忧',
+        'worry|担忧','worrywart|杞人忧天者','worse|更糟','worsen|恶化','worship|敬仰','worst|最差','worsted|精纺毛纱','wort|草本','worth|价值','worthless|无价值',
+        'worthy|值得','would|将会','wound|伤口','wove|编织过','woven|编织的','wow|哇','wrack|海藻','wraith|幽灵','wrangle|争论','wrangler|牛仔',
+        'wrap|包裹','wrapper|包装纸','wrapping|包装','wrasse|隆头鱼','wrath|盛怒','wrathful|愤怒的','wreak|发泄','wreath|花环','wreathe|缠绕','wreck|沉船',
+        'wreckage|残骸','wrecker|清障车','wren|鹪鹩','wrench|扳手','wrest|夺取','wrestle|摔跤','wrestler|摔跤手','wrestling|摔跤','wretch|可怜虫','wretched|悲惨',
+        'wriggle|蠕动','wriggly|扭动的','wright|工匠','wring|拧干','wringer|绞干机','wrinkle|皱纹','wrinkly|起皱的','wrist|手腕','wristband|护腕','wristwatch|手表',
+        'writ|令状','write|书写','writer|作家','writhe|扭动','writing|写作','written|书面的','wrong|错误','wrongdoer|做错事者','wrongful|不公正的','wrongly|错误地',
+        'wrote|写过','wroth|愤怒','wrought|锻造的','wrung|拧干过','wry|啼笑皆非','wryly|苦笑地','wryneck|蚁鴷','wuss|胆小鬼','wussy|怯懦的','wyvern|双足飞龙',
+        'xanthic|黄色的','xebec|三桅帆船','xenon|氙气','xenophobia|排外心理','xerox|复印','xiphoid|剑状的','xylem|木质部','xylene|二甲苯','xylophone|木琴','yacht|游艇',
+        'yachtsman|游艇驾驶员','yahoo|粗人','yak|牦牛','yam|山药','yammer|抱怨','yang|阳','yank|猛拉','yankee|扬基','yap|吠叫','yard|庭院',
+        'yardage|码数','yardarm|帆桁端','yardstick|衡量标准','yarmulke|犹太小圆帽','yarn|纱线','yarrow|蓍草','yashmak|面纱','yaw|偏航','yawl|双桅小帆船','yawn|打哈欠',
+        'yaws|雅司病','yay|耶','yea|赞成','yeah|是的','year|年份','yearbook|年鉴','yearling|一岁牲畜','yearlong|整年的','yearly|每年的','yearn|渴望',
+        'yearning|思念','yeast|酵母','yeasty|活跃的','yegg|撬保险箱贼','yell|大喊','yellow|黄色','yellowish|微黄','yelp|尖叫','yen|日元','yeoman|自耕农',
+        'yeomanry|义勇骑兵','yes|是的','yester|昨日的','yesterday|昨天','yesteryear|往昔','yet|仍然','yeti|雪人','yew|红豆杉','yiddish|意第绪语','yield|产出',
+        'yielding|顺从的','yin|阴','yip|短吠','yippee|好耶','yob|流氓','yodel|约德尔唱法','yoga|瑜伽','yogi|瑜伽大师','yogurt|酸奶','yoke|牛轭',
+        'yokel|乡巴佬','yolk|蛋黄','yom|日子','yon|远方','yonder|在那边','yore|昔日','you|你','young|年轻','youngish|偏年轻','youngster|年轻人',
+        'your|你的','yours|你的','yourself|你自己','youth|青春','youthful|朝气蓬勃','yowl|嚎叫','yo-yo|悠悠球','ytterbium|镱','yttrium|钇','yuan|元',
+        'yucca|丝兰','yuck|呸','yucky|恶心','yule|圣诞节','yuletide|圣诞季','yum|真香','yummy|美味','yup|嗯','yuppie|雅皮士','yurt|蒙古包',
+        'zany|滑稽','zap|电击','zapper|遥控器','zeal|热忱','zealot|狂热者','zealotry|狂热','zealous|热心的','zebra|斑马','zebu|瘤牛','zed|字母Z',
+        'zeitgeist|时代精神','zen|禅意','zenith|天顶','zephyr|和风','zeppelin|飞艇','zero|零','zest|热情','zestful|兴致勃勃','zesty|风味浓郁','zeta|泽塔',
+        'zigzag|之字形','zilch|零','zillion|无数','zinc|锌','zine|独立杂志','zing|活力','zinger|妙语','zinnia|百日草','zion|锡安','zip|拉链',
+        'zipper|拉链','zippy|轻快','zircon|锆石','zirconium|锆','zither|齐特琴','ziti|管状意面','zloty|兹罗提','zodiac|黄道十二宫','zombie|僵尸','zonal|分区的',
+        'zone|区域','zoned|分区的','zonked|筋疲力尽','zoo|动物园','zoology|动物学','zoom|缩放','zoophyte|植虫','zoot|宽大套装','zoril|非洲臭鼬','zouave|轻步兵',
+        'zucchini|西葫芦','zwieback|烤面包片','zygote|受精卵'
+      ];
+
+      // Deduplicate & sort strictly alphabetically
+      const map = new Map();
+      for (const entry of RAW_WORDS) {
+        const [w, zh] = entry.split('|');
+        const clean = w.toLowerCase().replace(/[^a-z]/g, '');
+        if (clean.length >= 3 && clean.length <= 12 && !map.has(clean)) {
+          map.set(clean, zh);
+        }
+      }
+      const DICT = Array.from(map.entries())
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([word, zh]) => ({ word, zh }));
+      const WORD_INDEX = new Map(DICT.map((item, idx) => [item.word, idx]));
+
+      // Curated target pool (common approachable 4-8 letter words)
+      const TARGETS = DICT.filter(
+        (d) => d.word.length >= 4 && d.word.length <= 8
+      );
+
+      let mode = 'daily'; // 'daily' | 'endless'
+      let target = null;
+      let targetIdx = 0;
+      let lowIdx = -1;
+      let highIdx = DICT.length;
+      let beforeGuesses = [];
+      let afterGuesses = [];
+      let totalGuesses = 0;
+      let won = false;
+      let clueUnlocked = false;
+      let streak = 0;
+
+      const els = {
+        btnDaily: document.getElementById('btn-daily'),
+        btnEndless: document.getElementById('btn-endless'),
+        btnHint: document.getElementById('btn-hint'),
+        lblLow: document.getElementById('lbl-low'),
+        lblMid: document.getElementById('lbl-mid'),
+        lblHigh: document.getElementById('lbl-high'),
+        barFill: document.getElementById('bar-fill'),
+        clueBanner: document.getElementById('clue-banner'),
+        form: document.getElementById('guess-form'),
+        input: document.getElementById('word-input'),
+        btnSubmit: document.getElementById('btn-submit'),
+        quickPicks: document.getElementById('quick-picks'),
+        feedback: document.getElementById('feedback'),
+        hBefore: document.getElementById('h-before'),
+        hAfter: document.getElementById('h-after'),
+        cBefore: document.getElementById('c-before'),
+        cAfter: document.getElementById('c-after'),
+        listBefore: document.getElementById('list-before'),
+        listAfter: document.getElementById('list-after'),
+      };
+
+      function getDailySeed() {
+        const now = new Date();
+        const key = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+        let hash = 2166136261;
+        for (let i = 0; i < key.length; i++) {
+          hash ^= key.charCodeAt(i);
+          hash = Math.imul(hash, 16777619);
+        }
+        return Math.abs(hash) % TARGETS.length;
+      }
+
+      function pickWord() {
+        if (mode === 'daily') {
+          target = TARGETS[getDailySeed()];
+        } else {
+          target = TARGETS[Math.floor(Math.random() * TARGETS.length)];
+        }
+        targetIdx = WORD_INDEX.get(target.word);
+        lowIdx = -1;
+        highIdx = DICT.length;
+        beforeGuesses = [];
+        afterGuesses = [];
+        totalGuesses = 0;
+        won = false;
+        clueUnlocked = false;
+        els.clueBanner.classList.remove('show');
+        els.clueBanner.textContent = '';
+        els.input.value = '';
+        els.input.disabled = false;
+        els.btnSubmit.disabled = false;
+        setFeedback(
+          SDK.t('输入一个常见英文单词开始二分查找！', 'Type a common English word to bisect the dictionary!'),
+          ''
+        );
+        renderAll();
+        SDK.gameplayStart();
+      }
+
+      function setFeedback(msg, cls) {
+        els.feedback.textContent = msg;
+        els.feedback.className = 'feedback' + (cls ? ' ' + cls : '');
+      }
+
+      function updateQuickPicks() {
+        // Offer 4 smart midpoint suggestions inside current [lowIdx, highIdx]
+        const span = highIdx - lowIdx - 1;
+        els.quickPicks.innerHTML = '';
+        if (won || span <= 0) return;
+        const fracs = span >= 12 ? [0.25, 0.45, 0.55, 0.75] : [0.33, 0.5, 0.67];
+        const used = new Set();
+        for (const f of fracs) {
+          const idx = Math.min(highIdx - 1, Math.max(lowIdx + 1, Math.round(lowIdx + span * f)));
+          const w = DICT[idx]?.word;
+          if (!w || w === target.word || used.has(w)) continue;
+          used.add(w);
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'q-chip';
+          chip.textContent = w;
+          chip.addEventListener('click', () => {
+            if (SDK.isPaused() || won) return;
+            els.input.value = w;
+            submitWord(w);
+          });
+          els.quickPicks.appendChild(chip);
+        }
+      }
+
+      function renderAll() {
+        els.btnDaily.textContent = SDK.t('每日一词', 'Daily Word');
+        els.btnEndless.textContent = SDK.t('无限练习', 'Endless');
+        els.btnDaily.classList.toggle('active', mode === 'daily');
+        els.btnEndless.classList.toggle('active', mode === 'endless');
+        els.btnSubmit.textContent = SDK.t('猜测', 'Guess');
+        els.input.placeholder = SDK.t('输入英文单词，如 music', 'Enter English word, e.g. music');
+        els.hBefore.textContent = SDK.t('← 排在答案前面', '← Before Target');
+        els.hAfter.textContent = SDK.t('排在答案后面 →', 'After Target →');
+
+        const needForHint = Math.max(0, 6 - totalGuesses);
+        els.btnHint.disabled = won || clueUnlocked || needForHint > 0;
+        els.btnHint.textContent = clueUnlocked
+          ? SDK.t('已解锁提示', 'Hint Shown')
+          : needForHint > 0
+            ? SDK.t(`提示 (${needForHint}步后解锁)`, `Hint (${needForHint} left)`)
+            : SDK.t('💡 解锁中文含义提示', '💡 Reveal Meaning Hint');
+
+        const lowWord = lowIdx >= 0 ? DICT[lowIdx].word : 'A';
+        const highWord = highIdx < DICT.length ? DICT[highIdx].word : 'Z';
+        els.lblLow.textContent = lowWord.toUpperCase();
+        els.lblHigh.textContent = highWord.toUpperCase();
+
+        const pctLow = lowIdx < 0 ? 0 : (lowIdx / DICT.length) * 100;
+        const pctHigh = highIdx >= DICT.length ? 100 : (highIdx / DICT.length) * 100;
+        els.barFill.style.left = pctLow.toFixed(1) + '%';
+        els.barFill.style.width = Math.max(2, pctHigh - pctLow).toFixed(1) + '%';
+
+        const remaining = Math.max(1, highIdx - lowIdx - 1);
+        els.lblMid.textContent = SDK.t(
+          `第 ${totalGuesses} 猜 · 候选区间约 ${remaining} 词`,
+          `Guess #${totalGuesses} · ~${remaining} words left`
+        );
+
+        if (clueUnlocked && target) {
+          els.clueBanner.textContent = SDK.t(
+            `💡 线索：中文含义为「${target.zh}」，共 ${target.word.length} 个字母`,
+            `💡 Clue: "${target.zh}" (${target.word.length} letters)`
+          );
+          els.clueBanner.classList.add('show');
+        }
+
+        // Render sorted Before (descending so closest to target sits at top)
+        const bSorted = [...beforeGuesses].sort((a, b) => b.word.localeCompare(a.word));
+        els.cBefore.textContent = String(bSorted.length);
+        els.listBefore.innerHTML = bSorted
+          .map(
+            (g, i) =>
+              `<div class="g-item ${i === 0 ? 'closest' : ''}"><span>${g.word}</span><span class="g-step">#${g.step}</span></div>`
+          )
+          .join('');
+
+        // Render sorted After (ascending so closest to target sits at top)
+        const aSorted = [...afterGuesses].sort((a, b) => a.word.localeCompare(b.word));
+        els.cAfter.textContent = String(aSorted.length);
+        els.listAfter.innerHTML = aSorted
+          .map(
+            (g, i) =>
+              `<div class="g-item ${i === 0 ? 'closest' : ''}"><span>${g.word}</span><span class="g-step">#${g.step}</span></div>`
+          )
+          .join('');
+
+        updateQuickPicks();
+      }
+
+      function submitWord(raw) {
+        if (SDK.isPaused() || won) return;
+        const w = String(raw || '').trim().toLowerCase().replace(/[^a-z]/g, '');
+        if (w.length < 2) {
+          SDK.sfx.hit();
+          setFeedback(SDK.t('请输入至少 2 个英文字母组成的单词。', 'Enter at least 2 English letters.'), 'err');
+          return;
+        }
+        if (beforeGuesses.some((g) => g.word === w) || afterGuesses.some((g) => g.word === w)) {
+          SDK.sfx.tap();
+          setFeedback(SDK.t(`「${w}」已经猜过了，换一个试试！`, `"${w}" was already guessed!`), 'err');
+          return;
+        }
+
+        totalGuesses++;
+        const cmp = w.localeCompare(target.word);
+        if (cmp === 0) {
+          won = true;
+          streak++;
+          els.input.disabled = true;
+          els.btnSubmit.disabled = true;
+          const base = Math.max(120, 1200 - totalGuesses * 55);
+          const hintPenalty = clueUnlocked ? 120 : 0;
+          const runScore = Math.max(100, base - hintPenalty + (streak - 1) * 80);
+          const res = SDK.setScore(runScore);
+          SDK.sfx.win();
+          SDK.happyTime();
+          SDK.gameplayStop();
+          setFeedback(
+            SDK.t(`🎉 破译成功！谜底是 ${target.word}（${target.zh}）`, `🎉 Solved! The word is "${target.word}" (${target.zh})`),
+            'ok'
+          );
+          renderAll();
+          setTimeout(() => {
+            SDK.showOverlay({
+              badgeZh: mode === 'daily' ? '每日一词通关' : `连胜 ×${streak}`,
+              badgeEn: mode === 'daily' ? 'DAILY SOLVED' : `STREAK ×${streak}`,
+              titleZh: `破译成功：${target.word.toUpperCase()}`,
+              titleEn: `Solved: ${target.word.toUpperCase()}`,
+              descZh: `释义：${target.zh} · 共用 ${totalGuesses} 次猜测！`,
+              descEn: `Meaning: ${target.zh} · Solved in ${totalGuesses} guesses!`,
+              score: res.score,
+              best: res.best,
+              btnZh: mode === 'daily' ? '进入无限模式继续挑战' : '再来一词',
+              btnEn: mode === 'daily' ? 'Play Endless Mode' : 'Next Word',
+              onAction: () => {
+                if (mode === 'daily') mode = 'endless';
+                pickWord();
+              },
+            });
+          }, 420);
+          return;
+        }
+
+        // Locate approximate rank in DICT for range bar
+        let approxIdx = WORD_INDEX.has(w) ? WORD_INDEX.get(w) : DICT.findIndex((d) => d.word > w);
+        if (approxIdx < 0) approxIdx = DICT.length;
+
+        if (cmp < 0) {
+          // Guess comes before target -> target is AFTER guess
+          beforeGuesses.push({ word: w, step: totalGuesses });
+          if (approxIdx > lowIdx && approxIdx < targetIdx) lowIdx = approxIdx;
+          SDK.sfx.move();
+          setFeedback(
+            SDK.t(`答案在「${w}」之后（更靠近 Z →）`, `Secret word is AFTER "${w}" (toward Z →)`),
+            ''
+          );
+        } else {
+          // Guess comes after target -> target is BEFORE guess
+          afterGuesses.push({ word: w, step: totalGuesses });
+          if (approxIdx < highIdx && approxIdx > targetIdx) highIdx = approxIdx;
+          SDK.sfx.move();
+          setFeedback(
+            SDK.t(`答案在「${w}」之前（← 更靠近 A）`, `Secret word is BEFORE "${w}" (← toward A)`),
+            ''
+          );
+        }
+
+        els.input.value = '';
+        renderAll();
+      }
+
+      els.form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        submitWord(els.input.value);
+      });
+
+      els.btnDaily.addEventListener('click', () => {
+        if (mode === 'daily') return;
+        SDK.sfx.tap();
+        mode = 'daily';
+        pickWord();
+      });
+
+      els.btnEndless.addEventListener('click', () => {
+        if (mode === 'endless') return;
+        SDK.sfx.tap();
+        mode = 'endless';
+        pickWord();
+      });
+
+      els.btnHint.addEventListener('click', () => {
+        if (els.btnHint.disabled) return;
+        SDK.sfx.powerup();
+        clueUnlocked = true;
+        renderAll();
+      });
+
+      SDK.mountHUD({
+        slug: 'alpha-guess',
+        titleZh: '序词破译',
+        titleEn: 'Alpha Guess',
+        onPause: () => {},
+        onRestart: () => {
+          streak = 0;
+          pickWord();
+        },
+        onLang: () => renderAll(),
+      });
+
+      pickWord();
+      SDK.showOverlay({
+        badgeZh: '字典二分推理',
+        badgeEn: 'ALPHA DEDUCTION',
+        titleZh: '序词破译 · Alpha Guess',
+        titleEn: 'Alpha Guess',
+        descZh: '输入常见英文单词，根据字典顺序提示「靠前」或「靠后」不断缩小 A→Z 范围，用最少步数破译秘密单词！第 6 步后可解锁中文含义提示。',
+        descEn: 'Guess common English words and use alphabetical Before/After clues to bisect the dictionary from A to Z in as few steps as possible!',
+        btnZh: '开始破译',
+        btnEn: 'Start Guessing',
+        onAction: () => {
+          els.input.focus();
+        },
+      });
+    })();
+  </script>
+</body>
+</html>

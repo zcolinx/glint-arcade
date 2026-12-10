@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>虚空消方 · Void Grid</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 25%, #171e38 0%, #0b1020 68%, #050811 100%);
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+    }
+    body {
+      padding-top: 48px;
+      display: flex;
+      flex-direction: column;
+    }
+    .app {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px 10px;
+      gap: 6px;
+      max-width: 720px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .header-bar {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .lvl-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .lvl-badge {
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .lvl-name {
+      font-size: 15px;
+      font-weight: 800;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .metrics {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .pill {
+      background: rgba(19, 30, 51, 0.92);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 999px;
+      padding: 4px 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: #cbd5e1;
+      white-space: nowrap;
+    }
+    .pill strong { color: #fbbf24; font-variant-numeric: tabular-nums; }
+    .pill.stars strong { color: #fcd34d; }
+    .stage-wrap {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    canvas#board {
+      display: block;
+      touch-action: none;
+      cursor: pointer;
+      border-radius: 18px;
+      background: #0d1426;
+      border: 1px solid rgba(139, 92, 246, 0.28);
+      box-shadow: 0 16px 42px rgba(0, 0, 0, 0.55), inset 0 0 36px rgba(99, 102, 241, 0.08);
+    }
+    .hint-strip {
+      width: 100%;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 12px;
+      padding: 6px 10px;
+      font-size: 12px;
+      color: #cbd5e1;
+      text-align: center;
+      line-height: 1.35;
+    }
+    .hint-strip strong { color: #38bdf8; }
+    .controls {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: #1e293b;
+      color: #f8fafc;
+      border-radius: 10px;
+      height: 36px;
+      padding: 0 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) {
+      border-color: #fbbf24;
+      background: #27354d;
+    }
+    .btn:active:not(:disabled) { transform: scale(0.96); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn.primary {
+      border-color: rgba(245, 158, 11, 0.5);
+      background: linear-gradient(135deg, #f59e0b, #fbbf24);
+      color: #0f172a;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 48px 0 0 0;
+      z-index: 8800;
+      background: rgba(6, 10, 20, 0.86);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: min(460px, 100%);
+      max-height: 100%;
+      overflow-y: auto;
+      background: #131e33;
+      border: 1px solid rgba(139, 92, 246, 0.45);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: 0 24px 56px rgba(0, 0, 0, 0.6);
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .modal-head h3 { margin: 0; font-size: 17px; color: #fff; }
+    .lvl-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .lvl-cell {
+      appearance: none;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: #0b1220;
+      color: #f8fafc;
+      border-radius: 12px;
+      padding: 9px 6px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      transition: all 0.14s ease;
+    }
+    .lvl-cell:hover { border-color: #fbbf24; background: #162138; }
+    .lvl-cell.current { border-color: #38bdf8; box-shadow: 0 0 0 1px #38bdf8; }
+    .lvl-cell.cleared { border-color: rgba(16, 185, 129, 0.55); }
+    .lvl-cell .num { font-size: 15px; font-weight: 800; color: #f8fafc; }
+    .lvl-cell .sub { font-size: 10px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    .lvl-cell .st { font-size: 12px; letter-spacing: 1px; color: #fbbf24; }
+    .lvl-cell .st.empty { color: #334155; }
+    @media (max-width: 480px) {
+      .app { padding: 6px 6px 8px; gap: 5px; }
+      .lvl-name { font-size: 13px; }
+      .pill { padding: 3px 8px; font-size: 11px; }
+      .btn { height: 34px; padding: 0 9px; font-size: 11px; }
+      .hint-strip { font-size: 11px; padding: 5px 8px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header-bar">
+      <div class="lvl-title-wrap">
+        <span class="lvl-badge" id="lvl-badge">1 / 18</span>
+        <span class="lvl-name" id="lvl-name"></span>
+      </div>
+      <div class="metrics">
+        <span class="pill"><span id="lbl-moves"></span> <strong id="val-moves">0 / 4</strong></span>
+        <span class="pill stars"><span id="lbl-stars"></span> <strong id="val-stars">0/54</strong></span>
+      </div>
+    </div>
+
+    <div class="stage-wrap" id="stage-wrap">
+      <canvas id="board"></canvas>
+    </div>
+
+    <div class="hint-strip" id="hint-strip"></div>
+
+    <div class="controls">
+      <div class="ctrl-group">
+        <button type="button" class="btn" id="btn-prev">◀</button>
+        <button type="button" class="btn" id="btn-levels"></button>
+        <button type="button" class="btn" id="btn-next">▶</button>
+      </div>
+      <div class="ctrl-group">
+        <button type="button" class="btn" id="btn-undo"></button>
+        <button type="button" class="btn" id="btn-reset"></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="levels-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="modal-title"></h3>
+        <button type="button" class="btn" id="btn-close-modal">✕</button>
+      </div>
+      <div class="lvl-grid" id="lvl-grid"></div>
+    </div>
+  </div>
+
+  <script src="./glint-sdk.js"></script>
+  <script>
+    (function () {
+      const SLUG = 'void-grid';
+      const N = 6;
+      const DIRS = [[-1, 0], [0, 1], [1, 0], [0, -1]]; // U, R, D, L
+
+      function parseLevel(id, nameZh, nameEn, par, hintZh, hintEn, rows) {
+        const grid = new Array(36).fill(0);
+        const floor = new Array(36).fill(0);
+        const mapPiece = {
+          'K': 1, 'X': 2,
+          'U': 3, 'R': 4, 'D': 5, 'L': 6,
+          'N': 7,
+          'u': 8, 'r': 9, 'd': 10, 'l': 11,
+          '1': 12, '2': 13, '3': 14, '4': 15,
+        };
+        for (let r = 0; r < 6; r++) {
+          const cells = rows[r].trim().split(/\s+/);
+          for (let c = 0; c < 6; c++) {
+            const tok = cells[c];
+            const idx = r * 6 + c;
+            if (tok === 'V') floor[idx] = 1;
+            else if (tok === 'A') floor[idx] = 2;
+            else if (tok === 'B') floor[idx] = 3;
+            else if (mapPiece[tok]) grid[idx] = mapPiece[tok];
+          }
+        }
+        return { id, nameZh, nameEn, par, maxMoves: par + 4, hintZh, hintEn, grid, floor };
+      }
+
+      // All 18 levels mathematically verified solvable via BFS
+      const LEVELS = [
+        parseLevel(1, '初入虚空', 'First Contact', 4,
+          '点击<strong>琥珀推进块</strong>，将所有方块推入紫色虚空奇点。',
+          'Tap <strong>Amber Pushers</strong> to drive every square into a Void.', [
+            '. . . . . .',
+            '. . R . V .',
+            '. . . . . .',
+            '. . . . . .',
+            '. V . L . .',
+            '. . . . . .',
+          ]),
+        parseLevel(2, '错身而过', 'Wait Your Turn', 5,
+          '注意先后顺序！先让下方方块穿过路径，再一起推入虚空。',
+          'Order matters! Slide the bottom pusher up into the lane first.', [
+            '. . . . . .',
+            '. . R . V .',
+            '. . . . . .',
+            '. . . . . .',
+            '. . . U . .',
+            '. . . . . .',
+          ]),
+        parseLevel(3, '顺水推舟', 'Cargo Push', 6,
+          '灰色<strong>惰性块</strong>无法直接点击，需要用推进块顶着它送入虚空。',
+          '<strong>Passive blocks</strong> cannot be tapped — push them ahead of a Pusher.', [
+            '. . . . . .',
+            '. . . V . .',
+            '. . . K . .',
+            '. R . . V .',
+            '. . U . . .',
+            '. . . . . .',
+          ]),
+        parseLevel(4, '十字连锁', 'Crossroad', 5,
+          '用纵向推进块打通通道，再横向清扫剩余方块。',
+          'Clear the vertical column, then sweep the horizontal row.', [
+            '. . . . . .',
+            '. . D . . .',
+            '. . K . . .',
+            '. V K K L .',
+            '. . V . . .',
+            '. . . . . .',
+          ]),
+        parseLevel(5, '瞬息消散', 'Vanish Key', 5,
+          '玫红<strong>消散块 (×)</strong> 点击即可直接原地湮灭，也能被推动。',
+          'Tap a <strong>Vanish block (×)</strong> to dissolve it on the spot.', [
+            '. . . . . .',
+            '. . D . . .',
+            '. . K . . .',
+            '. . X L . .',
+            '. . V . . .',
+            '. . . . . .',
+          ]),
+        parseLevel(6, '双重接力', 'Double Lift', 9,
+          '巧妙利用消散块调整队列长度，分批送入两个虚空。',
+          'Use the Vanish block to shorten the chain and split cargo into both Voids.', [
+            '. . . . . .',
+            '. . . . V .',
+            '. . . . K .',
+            'R X K K K V',
+            '. . . U . .',
+            '. . . . . .',
+          ]),
+        parseLevel(7, '中子坍缩', 'Neutron Collapse', 6,
+          '紫色<strong>中子核 (✦)</strong> 被推动后，点击它可坍缩成一个新的虚空奇点！',
+          'Tap a <strong>Neutron Core (✦)</strong> to collapse it into a brand-new Void!', [
+            '. . . . . .',
+            '. . . D . .',
+            '. . R . . .',
+            '. . . N . .',
+            '. . R . . .',
+            '. . . . . .',
+          ]),
+        parseLevel(8, '引力支点', 'Core Support', 8,
+          '别急着引爆中子核，先把它推到最关键的位置再坍缩。',
+          'Reposition the Neutron Core before collapsing it into a Void.', [
+            '. . . . . .',
+            '. V . . . .',
+            '. . L . . .',
+            '. . . . . .',
+            '. V . N L .',
+            '. . U . . .',
+          ]),
+        parseLevel(9, '星核锻造', 'Star Forge', 10,
+          '结合消散块与中子核，在棋盘中央开辟吞噬通道。',
+          'Combine Vanish blocks and the Neutron Core to forge a central Void.', [
+            '. . . . . .',
+            '. D . . . .',
+            '. R X X L .',
+            '. . . . N .',
+            '. . . . U .',
+            '. . . . . .',
+          ]),
+        parseLevel(10, '引力牵引', 'Gravity Pull', 8,
+          '青色<strong>牵引块</strong>可隔空将前方的方块拉近一格，拉入虚空后再推走牵引块！',
+          '<strong>Cyan Pullers</strong> beam the nearest block in front 1 step closer (even into a Void)!', [
+            '. . . . . .',
+            'R r V . K .',
+            '. . . . . .',
+            '. . . . . .',
+            '. K . V l L',
+            '. . . . . .',
+          ]),
+        parseLevel(11, '磁力陷阱', 'Magnet Snare', 7,
+          '先用牵引块把远处的惰性块拉进虚空，再清扫纵横两路。',
+          'Pull the distant block across the gap into the Void, then clear both lanes.', [
+            '. . V . . .',
+            '. . . . . .',
+            'R r V . K .',
+            '. . . . . .',
+            '. . K . . .',
+            '. . U . . .',
+          ]),
+        parseLevel(12, '牵引接力', 'Tractor Relay', 8,
+          '先引爆中子核创造虚空，再用牵引块把右侧方块吸进去！',
+          'Collapse the Neutron Core first, then beam the far block into your new Void!', [
+            '. . . . . .',
+            'R r N . K .',
+            '. . . . . .',
+            '. . K . . .',
+            '. . U . . .',
+            '. . . . . .',
+          ]),
+        parseLevel(13, '双生共鸣', 'Linked Twins', 3,
+          '翠金<strong>双生块</strong>由能量线相连：点击任意一个，两个会同时推进！',
+          '<strong>Linked Twins</strong> fire together — tap either twin to move both at once!', [
+            '. . . . . .',
+            '. 2 . . V .',
+            '. . . . . .',
+            '. . . . . .',
+            '. V . . 4 .',
+            '. . . . . .',
+          ]),
+        parseLevel(14, '双星护航', 'Twin Escort', 3,
+          '一次点击同步推进两组队列，精准双杀入洞！',
+          'Guide both cargo lanes into their Voids in perfect sync!', [
+            '. . . . . .',
+            '. 2 K . V .',
+            '. . . . . .',
+            '. V . K 4 .',
+            '. . . . . .',
+            '. . . . . .',
+          ]),
+        parseLevel(15, '镜像同步', 'Mirror Sync', 4,
+          '两个双生块会同步移动，安排好消散块的时机防止撞车。',
+          'Time the Vanish block carefully while both Linked Twins advance together.', [
+            '. . . V . .',
+            '. . . K . .',
+            '. 2 . . V .',
+            '. . . X . .',
+            '. . . 1 . .',
+            '. . . . . .',
+          ]),
+        parseLevel(16, '虫洞跃迁', 'Wormhole Gate', 4,
+          '推进方块进入<strong>青蓝传送门</strong>，会从配对传送门保持原方向穿出！',
+          'Push blocks into a <strong>Portal</strong> to warp out of its twin gate in the same direction!', [
+            '. . . . . .',
+            '. R K A . .',
+            '. . . . . .',
+            '. . . . . .',
+            '. . B . V .',
+            '. . . . . .',
+          ]),
+        parseLevel(17, '时空折跃', 'Portal Warp', 6,
+          '利用传送门把竖直落下的方块转送到右侧虚空上方。',
+          'Drop blocks vertically through the Portal to feed the bottom-right Void.', [
+            '. . . . . .',
+            '. D . . . .',
+            '. K . . B .',
+            '. A . . K .',
+            '. . R . V .',
+            '. . . . . .',
+          ]),
+        parseLevel(18, '奇点终章', 'Singularity Finale', 9,
+          '终极挑战：融合双生共鸣、引力牵引、中子坍缩与虫洞跃迁！',
+          'Grand Finale: combine Linked Twins, Puller, Neutron Core & Portals!', [
+            '. V . . . 4',
+            'R r N . K .',
+            '. . . . . .',
+            '. 2 K A . .',
+            '. . . . . .',
+            '. . B . V .',
+          ]),
+      ];
+
+      const canvas = document.getElementById('board');
+      const ctx = canvas.getContext('2d');
+      const stageWrap = document.getElementById('stage-wrap');
+      const lvlBadge = document.getElementById('lvl-badge');
+      const lvlName = document.getElementById('lvl-name');
+      const lblMoves = document.getElementById('lbl-moves');
+      const valMoves = document.getElementById('val-moves');
+      const lblStars = document.getElementById('lbl-stars');
+      const valStars = document.getElementById('val-stars');
+      const hintStrip = document.getElementById('hint-strip');
+      const btnPrev = document.getElementById('btn-prev');
+      const btnNext = document.getElementById('btn-next');
+      const btnLevels = document.getElementById('btn-levels');
+      const btnUndo = document.getElementById('btn-undo');
+      const btnReset = document.getElementById('btn-reset');
+      const levelsModal = document.getElementById('levels-modal');
+      const modalTitle = document.getElementById('modal-title');
+      const btnCloseModal = document.getElementById('btn-close-modal');
+      const lvlGrid = document.getElementById('lvl-grid');
+
+      // Persisted state
+      let progress = GlintSDK.loadState(SLUG, { current: 0, stars: {} }) || { current: 0, stars: {} };
+      if (!progress.stars || typeof progress.stars !== 'object') progress.stars = {};
+      let currentIdx = Math.max(0, Math.min(LEVELS.length - 1, Number(progress.current) || 0));
+
+      let grid = [];
+      let floor = [];
+      let history = [];
+      let movesUsed = 0;
+      let status = 'playing'; // playing | won | failed
+      let hoverIdx = -1;
+      let shakeCell = -1;
+      let shakeTime = 0;
+      let particles = [];
+      let beams = [];
+      let moveAnims = []; // { fromIdx, toIdx, piece, t }
+      let lastOverlay = null;
+
+      let boardPx = 320;
+      let cellPx = 50;
+      let padPx = 10;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+      let timeSec = 0;
+      let lastTs = 0;
+
+      function totalStars() {
+        let sum = 0;
+        for (const lvl of LEVELS) sum += Number(progress.stars[lvl.id] || 0);
+        return sum;
+      }
+
+      function syncScore() {
+        const s = totalStars() * 150;
+        GlintSDK.setScore(s);
+      }
+
+      function saveProgress() {
+        progress.current = currentIdx;
+        GlintSDK.saveState(SLUG, progress);
+        syncScore();
+      }
+
+      function findPortalPartner(fl, idx) {
+        const target = fl[idx] === 2 ? 3 : 2;
+        for (let i = 0; i < 36; i++) if (fl[i] === target) return i;
+        return -1;
+      }
+
+      function stepIdx(idx, dir) {
+        const r = Math.floor(idx / N) + DIRS[dir][0];
+        const c = (idx % N) + DIRS[dir][1];
+        if (r < 0 || r >= N || c < 0 || c >= N) return -1;
+        return r * N + c;
+      }
+
+      function cellCenter(idx) {
+        const r = Math.floor(idx / N);
+        const c = idx % N;
+        return {
+          x: padPx + (c + 0.5) * cellPx,
+          y: padPx + (r + 0.5) * cellPx,
+        };
+      }
+
+      function spawnBurst(idx, color, count = 14) {
+        const pt = cellCenter(idx);
+        for (let k = 0; k < count; k++) {
+          const ang = (Math.PI * 2 * k) / count + (Math.random() - 0.5) * 0.4;
+          const spd = 45 + Math.random() * 115;
+          particles.push({
+            x: pt.x, y: pt.y,
+            vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+            life: 0.4 + Math.random() * 0.25, maxLife: 0.65,
+            r: 2 + Math.random() * 3, color,
+          });
+        }
+      }
+
+      function doPush(g, fl, startIdx, dir, fxList) {
+        if (g[startIdx] === 0) return false;
+        const chain = [startIdx];
+        const visited = new Set([startIdx]);
+        let usedPortal = false;
+        let cur = startIdx;
+        let dest = -1;
+        let absorbed = false;
+
+        while (true) {
+          let nxt = stepIdx(cur, dir);
+          if (nxt === -1) return false;
+          if ((fl[nxt] === 2 || fl[nxt] === 3) && !usedPortal) {
+            const partner = findPortalPartner(fl, nxt);
+            if (partner !== -1) {
+              usedPortal = true;
+              fxList.push({ type: 'portal', a: nxt, b: partner });
+              nxt = partner;
+            }
+          }
+          if (fl[nxt] === 1) {
+            absorbed = true;
+            dest = nxt;
+            break;
+          }
+          if (g[nxt] === 0) {
+            dest = nxt;
+            break;
+          }
+          if (visited.has(nxt)) return false;
+          visited.add(nxt);
+          chain.push(nxt);
+          cur = nxt;
+        }
+
+        for (let k = chain.length - 1; k >= 0; k--) {
+          const from = chain[k];
+          const to = k === chain.length - 1 ? dest : chain[k + 1];
+          const piece = g[from];
+          if (k === chain.length - 1 && absorbed) {
+            g[from] = 0;
+            fxList.push({ type: 'absorb', from, to, piece });
+          } else {
+            g[to] = piece;
+            g[from] = 0;
+            fxList.push({ type: 'slide', from, to, piece });
+          }
+        }
+        return true;
+      }
+
+      function doPull(g, fl, idx, dir, fxList) {
+        const opp = (dir + 2) % 4;
+        let cur = idx;
+        let target = -1;
+        let dist = 0;
+        let usedPortal = false;
+        while (true) {
+          let nxt = stepIdx(cur, dir);
+          if (nxt === -1) break;
+          dist++;
+          if (g[nxt] !== 0) {
+            target = nxt;
+            break;
+          }
+          if ((fl[nxt] === 2 || fl[nxt] === 3) && !usedPortal) {
+            const partner = findPortalPartner(fl, nxt);
+            if (partner !== -1) {
+              usedPortal = true;
+              nxt = partner;
+              if (g[nxt] !== 0) {
+                target = nxt;
+                break;
+              }
+            }
+          }
+          cur = nxt;
+        }
+        if (target === -1) return false;
+        fxList.push({ type: 'beam', from: idx, to: target });
+        if (dist === 1) {
+          return doPush(g, fl, target, opp, fxList);
+        }
+        let dest = stepIdx(target, opp);
+        if (dest === -1) return false;
+        if (fl[dest] === 2 || fl[dest] === 3) {
+          const partner = findPortalPartner(fl, dest);
+          if (partner !== -1) {
+            fxList.push({ type: 'portal', a: dest, b: partner });
+            dest = partner;
+          }
+        }
+        const piece = g[target];
+        if (fl[dest] === 1) {
+          g[target] = 0;
+          fxList.push({ type: 'absorb', from: target, to: dest, piece });
+          return true;
+        }
+        if (g[dest] === 0) {
+          g[dest] = piece;
+          g[target] = 0;
+          fxList.push({ type: 'slide', from: target, to: dest, piece });
+          return true;
+        }
+        return false;
+      }
+
+      function isClean(g) {
+        for (let i = 0; i < 36; i++) if (g[i] !== 0) return false;
+        return true;
+      }
+
+      function hasAnyValidMove(g, fl) {
+        for (let i = 0; i < 36; i++) {
+          const p = g[i];
+          if (p <= 1) continue;
+          if (p === 2 || p === 7) return true;
+          const tg = g.slice();
+          const tfl = fl.slice();
+          const dummy = [];
+          if (p >= 3 && p <= 6 && doPush(tg, tfl, i, p - 3, dummy)) return true;
+          if (p >= 8 && p <= 11 && doPull(tg, tfl, i, p - 8, dummy)) return true;
+          if (p >= 12 && p <= 15) {
+            const twins = [];
+            for (let k = 0; k < 36; k++) if (tg[k] >= 12 && tg[k] <= 15) twins.push({ idx: k, dir: tg[k] - 12 });
+            for (const tw of twins) if (tg[tw.idx] === tw.dir + 12 && doPush(tg, tfl, tw.idx, tw.dir, dummy)) return true;
+          }
+        }
+        return false;
+      }
+
+      function loadLevel(idx) {
+        currentIdx = Math.max(0, Math.min(LEVELS.length - 1, idx));
+        const lvl = LEVELS[currentIdx];
+        grid = lvl.grid.slice();
+        floor = lvl.floor.slice();
+        history = [];
+        movesUsed = 0;
+        status = 'playing';
+        particles = [];
+        beams = [];
+        moveAnims = [];
+        lastOverlay = null;
+        GlintSDK.hideOverlay();
+        saveProgress();
+        GlintSDK.gameplayStart();
+        updateUI();
+      }
+
+      function handleTap(idx) {
+        if (status !== 'playing' || GlintSDK.isPaused()) return;
+        const p = grid[idx];
+        if (p === 0) return;
+        if (p === 1) {
+          shakeCell = idx;
+          shakeTime = 0.25;
+          GlintSDK.sfx.hit();
+          return;
+        }
+
+        const nextG = grid.slice();
+        const nextFl = floor.slice();
+        const fxList = [];
+        let moved = false;
+
+        if (p === 2) {
+          nextG[idx] = 0;
+          fxList.push({ type: 'vanish', idx });
+          moved = true;
+        } else if (p >= 3 && p <= 6) {
+          moved = doPush(nextG, nextFl, idx, p - 3, fxList);
+        } else if (p === 7) {
+          nextG[idx] = 0;
+          nextFl[idx] = 1;
+          fxList.push({ type: 'collapse', idx });
+          moved = true;
+        } else if (p >= 8 && p <= 11) {
+          moved = doPull(nextG, nextFl, idx, p - 8, fxList);
+        } else if (p >= 12 && p <= 15) {
+          const twins = [];
+          for (let i = 0; i < 36; i++) {
+            if (nextG[i] >= 12 && nextG[i] <= 15) twins.push({ idx: i, dir: nextG[i] - 12 });
+          }
+          twins.sort((a, b) => (a.idx === idx ? -1 : b.idx === idx ? 1 : a.idx - b.idx));
+          for (const tw of twins) {
+            if (nextG[tw.idx] === tw.dir + 12) {
+              if (doPush(nextG, nextFl, tw.idx, tw.dir, fxList)) moved = true;
+            }
+          }
+        }
+
+        if (!moved) {
+          shakeCell = idx;
+          shakeTime = 0.25;
+          GlintSDK.sfx.hit();
+          return;
+        }
+
+        history.push({ grid: grid.slice(), floor: floor.slice(), movesUsed });
+        grid = nextG;
+        floor = nextFl;
+        movesUsed++;
+
+        // Play visual FX & sound
+        let absorbedAny = false;
+        let usedPortal = false;
+        let usedBeam = false;
+        for (const fx of fxList) {
+          if (fx.type === 'absorb') {
+            absorbedAny = true;
+            spawnBurst(fx.to, '#a78bfa', 18);
+            moveAnims.push({ fromIdx: fx.from, toIdx: fx.to, piece: fx.piece, absorb: true, t: 0 });
+          } else if (fx.type === 'slide') {
+            moveAnims.push({ fromIdx: fx.from, toIdx: fx.to, piece: fx.piece, absorb: false, t: 0 });
+          } else if (fx.type === 'vanish') {
+            absorbedAny = true;
+            spawnBurst(fx.idx, '#fb7185', 18);
+          } else if (fx.type === 'collapse') {
+            absorbedAny = true;
+            spawnBurst(fx.idx, '#c084fc', 24);
+          } else if (fx.type === 'portal') {
+            usedPortal = true;
+            spawnBurst(fx.a, '#22d3ee', 10);
+            spawnBurst(fx.b, '#22d3ee', 10);
+          } else if (fx.type === 'beam') {
+            usedBeam = true;
+            beams.push({ from: fx.from, to: fx.to, life: 0.28 });
+          }
+        }
+
+        if (usedPortal || usedBeam) GlintSDK.sfx.powerup();
+        else if (absorbedAny) GlintSDK.sfx.clear();
+        else GlintSDK.sfx.move();
+
+        const lvl = LEVELS[currentIdx];
+        if (isClean(grid)) {
+          status = 'won';
+          const earnedStars = movesUsed <= lvl.par ? 3 : (movesUsed <= lvl.par + 2 ? 2 : 1);
+          const prevStars = Number(progress.stars[lvl.id] || 0);
+          if (earnedStars > prevStars) progress.stars[lvl.id] = earnedStars;
+          saveProgress();
+          GlintSDK.sfx.win();
+          GlintSDK.happyTime();
+          GlintSDK.gameplayStop();
+
+          const starStr = '★'.repeat(earnedStars) + '☆'.repeat(3 - earnedStars);
+          const isLast = currentIdx >= LEVELS.length - 1;
+          setTimeout(() => {
+            if (status !== 'won') return;
+            showManagedOverlay({
+              badgeZh: `关卡 ${lvl.id} 通关 · ${starStr}`,
+              badgeEn: `LEVEL ${lvl.id} CLEAR · ${starStr}`,
+              titleZh: isLast ? '全部 18 关通关！' : '虚空净化完成！',
+              titleEn: isLast ? 'All 18 Levels Cleared!' : 'Universe Cleaned!',
+              descZh: `用时 ${movesUsed} 步（三星标准 ${lvl.par} 步）。已累计 ${totalStars()}/54 颗星。`,
+              descEn: `Cleared in ${movesUsed} moves (3★ par: ${lvl.par}). Total stars: ${totalStars()}/54.`,
+              score: totalStars() * 150,
+              best: GlintSDK.getHighScore(SLUG),
+              btnZh: isLast ? '重温第 1 关' : '下一关',
+              btnEn: isLast ? 'Replay From Level 1' : 'Next Level',
+              onAction: () => loadLevel(isLast ? 0 : currentIdx + 1),
+            });
+          }, 340);
+        } else if (movesUsed >= lvl.maxMoves || !hasAnyValidMove(grid, floor)) {
+          status = 'failed';
+          GlintSDK.sfx.fail();
+          GlintSDK.gameplayStop();
+          const reasonZh = movesUsed >= lvl.maxMoves ? '步数耗尽，未能清空所有方块。' : '剩余方块已无法继续移动。';
+          const reasonEn = movesUsed >= lvl.maxMoves ? 'Out of moves before clearing the grid.' : 'No valid moves remain on the board.';
+          setTimeout(() => {
+            if (status !== 'failed') return;
+            showManagedOverlay({
+              badgeZh: '未能清空',
+              badgeEn: 'STUCK',
+              titleZh: '差一点就成功了',
+              titleEn: 'Grid Not Clean',
+              descZh: reasonZh + ' 可以点击撤销或重试本关。',
+              descEn: reasonEn + ' Try undoing or restarting this level.',
+              btnZh: '重试本关',
+              btnEn: 'Retry Level',
+              onAction: () => loadLevel(currentIdx),
+            });
+          }, 320);
+        }
+
+        updateUI();
+      }
+
+      function undoMove() {
+        if (history.length === 0 || GlintSDK.isPaused()) return;
+        GlintSDK.sfx.tap();
+        const prev = history.pop();
+        grid = prev.grid;
+        floor = prev.floor;
+        movesUsed = prev.movesUsed;
+        status = 'playing';
+        lastOverlay = null;
+        GlintSDK.hideOverlay();
+        updateUI();
+      }
+
+      function showManagedOverlay(cfg) {
+        lastOverlay = cfg;
+        GlintSDK.showOverlay(cfg);
+      }
+
+      function renderLevelSelector() {
+        modalTitle.textContent = GlintSDK.t('选择关卡 (1–18)', 'Select Level (1–18)');
+        lvlGrid.innerHTML = '';
+        LEVELS.forEach((lvl, idx) => {
+          const st = Number(progress.stars[lvl.id] || 0);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'lvl-cell' + (idx === currentIdx ? ' current' : '') + (st > 0 ? ' cleared' : '');
+          btn.innerHTML = `
+            <span class="num">${lvl.id}</span>
+            <span class="sub">${GlintSDK.t(lvl.nameZh, lvl.nameEn)}</span>
+            <span class="st ${st === 0 ? 'empty' : ''}">${st > 0 ? '★'.repeat(st) + '☆'.repeat(3 - st) : '☆☆☆'}</span>
+          `;
+          btn.addEventListener('click', () => {
+            GlintSDK.sfx.tap();
+            levelsModal.classList.remove('open');
+            loadLevel(idx);
+          });
+          lvlGrid.appendChild(btn);
+        });
+      }
+
+      function updateUI() {
+        const lvl = LEVELS[currentIdx];
+        lvlBadge.textContent = `${lvl.id} / ${LEVELS.length}`;
+        lvlName.textContent = GlintSDK.t(lvl.nameZh, lvl.nameEn);
+        lblMoves.textContent = GlintSDK.t('步数', 'Moves');
+        valMoves.textContent = `${movesUsed} / ${lvl.maxMoves} (★${lvl.par})`;
+        lblStars.textContent = GlintSDK.t('星数', 'Stars');
+        valStars.textContent = `${totalStars()}/${LEVELS.length * 3}`;
+        hintStrip.innerHTML = GlintSDK.t(lvl.hintZh, lvl.hintEn);
+
+        btnLevels.textContent = GlintSDK.t('选关', 'Levels');
+        btnUndo.textContent = GlintSDK.t('↶ 撤销', '↶ Undo');
+        btnReset.textContent = GlintSDK.t('↻ 重置', '↻ Reset');
+        btnUndo.disabled = history.length === 0;
+        btnPrev.disabled = currentIdx === 0;
+        btnNext.disabled = currentIdx === LEVELS.length - 1;
+        if (levelsModal.classList.contains('open')) renderLevelSelector();
+      }
+
+      function resizeCanvas() {
+        const rect = stageWrap.getBoundingClientRect();
+        boardPx = Math.floor(Math.min(rect.width - 8, rect.height - 8, 460));
+        boardPx = Math.max(240, boardPx);
+        padPx = Math.round(boardPx * 0.045);
+        cellPx = (boardPx - padPx * 2) / N;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.style.width = boardPx + 'px';
+        canvas.style.height = boardPx + 'px';
+        canvas.width = Math.round(boardPx * dpr);
+        canvas.height = Math.round(boardPx * dpr);
+      }
+
+      function drawRoundedRect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      function drawArrowGlyph(cx, cy, size, dir, color, inward = false) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        const angles = [-Math.PI / 2, 0, Math.PI / 2, Math.PI];
+        ctx.rotate(angles[dir]);
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = Math.max(2, size * 0.14);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        if (!inward) {
+          ctx.beginPath();
+          ctx.moveTo(-size * 0.34, 0);
+          ctx.lineTo(size * 0.28, 0);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(size * 0.06, -size * 0.28);
+          ctx.lineTo(size * 0.36, 0);
+          ctx.lineTo(size * 0.06, size * 0.28);
+          ctx.stroke();
+        } else {
+          // Puller magnet chevron pointing back toward center from front edge
+          ctx.beginPath();
+          ctx.moveTo(size * 0.32, -size * 0.26);
+          ctx.lineTo(size * 0.04, 0);
+          ctx.lineTo(size * 0.32, size * 0.26);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(size * 0.02, -size * 0.26);
+          ctx.lineTo(-size * 0.26, 0);
+          ctx.lineTo(size * 0.02, size * 0.26);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawPieceAt(p, cx, cy, size, hovered) {
+        const half = size * 0.42;
+        const rad = Math.max(6, size * 0.16);
+        ctx.save();
+        ctx.translate(cx, cy);
+        if (hovered && p > 1) ctx.scale(1.06, 1.06);
+
+        let fillA = '#334155', fillB = '#1e293b', stroke = 'rgba(148,163,184,0.45)';
+        if (p === 1) {
+          fillA = '#475569'; fillB = '#1e293b'; stroke = '#64748b';
+        } else if (p === 2) {
+          fillA = '#fb7185'; fillB = '#be123c'; stroke = '#fda4af';
+        } else if (p >= 3 && p <= 6) {
+          fillA = '#fbbf24'; fillB = '#d97706'; stroke = '#fef3c7';
+        } else if (p === 7) {
+          fillA = '#c084fc'; fillB = '#6d28d9'; stroke = '#e9d5ff';
+        } else if (p >= 8 && p <= 11) {
+          fillA = '#22d3ee'; fillB = '#0369a1'; stroke = '#bae6fd';
+        } else if (p >= 12 && p <= 15) {
+          fillA = '#34d399'; fillB = '#047857'; stroke = '#fde68a';
+        }
+
+        const grad = ctx.createLinearGradient(-half, -half, half, half);
+        grad.addColorStop(0, fillA);
+        grad.addColorStop(1, fillB);
+        drawRoundedRect(-half, -half, half * 2, half * 2, rad);
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = hovered && p > 1 ? 2.4 : 1.5;
+        ctx.stroke();
+
+        // Symbol inside piece
+        if (p === 1) {
+          // Passive square inner bevel
+          drawRoundedRect(-half * 0.46, -half * 0.46, half * 0.92, half * 0.92, 4);
+          ctx.strokeStyle = 'rgba(203, 213, 225, 0.35)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        } else if (p === 2) {
+          ctx.strokeStyle = '#fff1f2';
+          ctx.lineWidth = Math.max(2.4, size * 0.08);
+          ctx.lineCap = 'round';
+          const s = half * 0.44;
+          ctx.beginPath();
+          ctx.moveTo(-s, -s); ctx.lineTo(s, s);
+          ctx.moveTo(s, -s); ctx.lineTo(-s, s);
+          ctx.stroke();
+        } else if (p >= 3 && p <= 6) {
+          drawArrowGlyph(0, 0, size * 0.56, p - 3, '#0f172a', false);
+        } else if (p === 7) {
+          // Neutron star core
+          ctx.save();
+          ctx.rotate(timeSec * 1.4);
+          ctx.fillStyle = '#faf5ff';
+          ctx.beginPath();
+          for (let k = 0; k < 8; k++) {
+            const ang = (Math.PI / 4) * k;
+            const rr = k % 2 === 0 ? half * 0.52 : half * 0.22;
+            const px = Math.cos(ang) * rr;
+            const py = Math.sin(ang) * rr;
+            if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        } else if (p >= 8 && p <= 11) {
+          drawArrowGlyph(0, 0, size * 0.56, p - 8, '#082f49', true);
+        } else if (p >= 12 && p <= 15) {
+          drawArrowGlyph(0, 0, size * 0.56, p - 12, '#022c22', false);
+          // Twin corner diamond accent
+          ctx.fillStyle = '#fde68a';
+          ctx.beginPath();
+          ctx.arc(-half * 0.62, -half * 0.62, Math.max(2.5, size * 0.06), 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      function render(ts) {
+        requestAnimationFrame(render);
+        const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.016;
+        lastTs = ts;
+
+        if (!GlintSDK.isPaused()) {
+          timeSec += dt;
+          if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+          for (let k = moveAnims.length - 1; k >= 0; k--) {
+            moveAnims[k].t += dt * 7.5;
+            if (moveAnims[k].t >= 1) moveAnims.splice(k, 1);
+          }
+          for (let k = beams.length - 1; k >= 0; k--) {
+            beams[k].life -= dt;
+            if (beams[k].life <= 0) beams.splice(k, 1);
+          }
+          for (let k = particles.length - 1; k >= 0; k--) {
+            const p = particles[k];
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.vx *= 0.92;
+            p.vy *= 0.92;
+            p.life -= dt;
+            if (p.life <= 0) particles.splice(k, 1);
+          }
+        }
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, boardPx, boardPx);
+
+        // Background cells & floor features
+        for (let i = 0; i < 36; i++) {
+          const r = Math.floor(i / N);
+          const c = i % N;
+          const x = padPx + c * cellPx;
+          const y = padPx + r * cellPx;
+          const cx = x + cellPx * 0.5;
+          const cy = y + cellPx * 0.5;
+
+          drawRoundedRect(x + 3, y + 3, cellPx - 6, cellPx - 6, 8);
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.13)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+
+          if (floor[i] === 1) {
+            // Swirling Void (Black Hole)
+            const vr = cellPx * 0.36;
+            const g = ctx.createRadialGradient(cx, cy, vr * 0.15, cx, cy, vr * 1.15);
+            g.addColorStop(0, '#020617');
+            g.addColorStop(0.55, '#3b0764');
+            g.addColorStop(0.85, '#7c3aed');
+            g.addColorStop(1, 'rgba(124, 58, 237, 0)');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(cx, cy, vr * 1.15, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(timeSec * 2.2);
+            ctx.strokeStyle = 'rgba(196, 181, 253, 0.72)';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.arc(0, 0, vr * 0.68, 0, Math.PI * 1.25);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(0, 0, vr * 0.42, Math.PI, Math.PI * 2.25);
+            ctx.stroke();
+            ctx.restore();
+
+            ctx.fillStyle = '#020617';
+            ctx.beginPath();
+            ctx.arc(cx, cy, vr * 0.34, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (floor[i] === 2 || floor[i] === 3) {
+            // Linked Portals
+            const pr = cellPx * 0.35;
+            const col = floor[i] === 2 ? '#06b6d4' : '#38bdf8';
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(floor[i] === 2 ? timeSec * 2.6 : -timeSec * 2.6);
+            ctx.strokeStyle = col;
+            ctx.lineWidth = 2.4;
+            ctx.setLineDash([6, 4]);
+            ctx.beginPath();
+            ctx.arc(0, 0, pr, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = 'rgba(34, 211, 238, 0.16)';
+            ctx.beginPath();
+            ctx.arc(0, 0, pr * 0.72, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+
+        // Draw energy tether between Linked Twins
+        const twinPositions = [];
+        for (let i = 0; i < 36; i++) {
+          if (grid[i] >= 12 && grid[i] <= 15) twinPositions.push(cellCenter(i));
+        }
+        if (twinPositions.length >= 2) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(52, 211, 153, 0.45)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([5, 5]);
+          ctx.lineDashOffset = -timeSec * 22;
+          ctx.beginPath();
+          ctx.moveTo(twinPositions[0].x, twinPositions[0].y);
+          for (let k = 1; k < twinPositions.length; k++) ctx.lineTo(twinPositions[k].x, twinPositions[k].y);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Track cells currently animated so we don't double-draw destination before arrival
+        const animTargets = new Set();
+        for (const a of moveAnims) {
+          if (!a.absorb) animTargets.add(a.toIdx);
+        }
+
+        // Draw static pieces
+        for (let i = 0; i < 36; i++) {
+          if (grid[i] === 0 || animTargets.has(i)) continue;
+          const pt = cellCenter(i);
+          let ox = 0;
+          if (shakeCell === i && shakeTime > 0) {
+            ox = Math.sin(shakeTime * 60) * 4;
+          }
+          drawPieceAt(grid[i], pt.x + ox, pt.y, cellPx, hoverIdx === i && status === 'playing');
+        }
+
+        // Draw sliding / absorbing pieces
+        for (const a of moveAnims) {
+          const p0 = cellCenter(a.fromIdx);
+          const p1 = cellCenter(a.toIdx);
+          const ease = 1 - Math.pow(1 - Math.min(1, a.t), 3);
+          const cx = p0.x + (p1.x - p0.x) * ease;
+          const cy = p0.y + (p1.y - p0.y) * ease;
+          const sc = a.absorb ? Math.max(0.05, 1 - ease) : 1;
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.scale(sc, sc);
+          if (a.absorb) ctx.rotate(ease * 2.8);
+          drawPieceAt(a.piece, 0, 0, cellPx, false);
+          ctx.restore();
+        }
+
+        // Tractor beams
+        for (const b of beams) {
+          const p0 = cellCenter(b.from);
+          const p1 = cellCenter(b.to);
+          ctx.save();
+          ctx.strokeStyle = `rgba(34, 211, 238, ${b.life / 0.28})`;
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Particles
+        for (const p of particles) {
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      function eventToCell(ev) {
+        const rect = canvas.getBoundingClientRect();
+        const x = ev.clientX - rect.left - padPx;
+        const y = ev.clientY - rect.top - padPx;
+        const c = Math.floor(x / cellPx);
+        const r = Math.floor(y / cellPx);
+        if (r < 0 || r >= N || c < 0 || c >= N) return -1;
+        return r * N + c;
+      }
+
+      canvas.addEventListener('pointermove', (ev) => {
+        if (ev.pointerType === 'touch') return;
+        hoverIdx = eventToCell(ev);
+      });
+      canvas.addEventListener('pointerleave', () => { hoverIdx = -1; });
+      canvas.addEventListener('pointerdown', (ev) => {
+        ev.preventDefault();
+        const idx = eventToCell(ev);
+        if (idx !== -1) handleTap(idx);
+      });
+
+      btnUndo.addEventListener('click', undoMove);
+      btnReset.addEventListener('click', () => { GlintSDK.sfx.tap(); loadLevel(currentIdx); });
+      btnPrev.addEventListener('click', () => { if (currentIdx > 0) { GlintSDK.sfx.tap(); loadLevel(currentIdx - 1); } });
+      btnNext.addEventListener('click', () => { if (currentIdx < LEVELS.length - 1) { GlintSDK.sfx.tap(); loadLevel(currentIdx + 1); } });
+      btnLevels.addEventListener('click', () => {
+        GlintSDK.sfx.tap();
+        renderLevelSelector();
+        levelsModal.classList.add('open');
+      });
+      btnCloseModal.addEventListener('click', () => {
+        GlintSDK.sfx.tap();
+        levelsModal.classList.remove('open');
+      });
+      levelsModal.addEventListener('click', (ev) => {
+        if (ev.target === levelsModal) levelsModal.classList.remove('open');
+      });
+
+      window.addEventListener('keydown', (ev) => {
+        if (ev.key === 'z' || ev.key === 'Z' || ev.key === 'Backspace') undoMove();
+        else if (ev.key === 'r' || ev.key === 'R') loadLevel(currentIdx);
+      });
+
+      window.addEventListener('resize', resizeCanvas);
+
+      GlintSDK.mountHUD({
+        slug: SLUG,
+        titleZh: '虚空消方',
+        titleEn: 'Void Grid',
+        onPause(paused) {
+          if (paused) GlintSDK.gameplayStop();
+          else if (status === 'playing') GlintSDK.gameplayStart();
+        },
+        onRestart() {
+          levelsModal.classList.remove('open');
+          loadLevel(currentIdx);
+        },
+        onLang() {
+          updateUI();
+          if (lastOverlay && document.getElementById('glint-overlay').classList.contains('show') && !GlintSDK.isPaused()) {
+            GlintSDK.showOverlay(lastOverlay);
+          }
+        },
+      });
+
+      syncScore();
+      resizeCanvas();
+      loadLevel(currentIdx);
+      requestAnimationFrame(render);
+    })();
+  </script>
+</body>
+</html>

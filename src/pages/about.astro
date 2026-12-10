@@ -1,0 +1,57 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { GAMES } from '../data/games';
+import { BLOG_POSTS } from '../data/blog';
+---
+
+<BaseLayout
+  title="关于我们 (About Us)"
+  description="了解微光游乐场（Glint Arcade）：中国独立开发者 Zhixing Chen 打造的免费 HTML5 休闲小游戏网站，坚持开源合规、原创玩法打磨与手机友好体验。"
+  canonicalPath="/about/"
+  activeNav="about"
+>
+  <article class="content-card">
+    <h1>
+      <span class="lang-zh">关于微光游乐场（Glint Arcade）</span>
+      <span class="lang-en">About Glint Arcade</span>
+    </h1>
+
+    <div class="lang-zh">
+      <p>
+        <strong>Glint Arcade（微光游乐场，6688.lat）</strong>是由独立开发者 <strong>Zhixing Chen</strong> 创建并长期维护的免费 HTML5 网页小游戏平台与作品官网。我们希望打造一个无需下载安装、打开浏览器即可在手机和电脑上流畅游玩的轻量化游乐空间。
+      </p>
+
+      <h2>我们的设计理念</h2>
+      <ul>
+        <li><strong>手机与视力友好</strong>：全站采用高对比度深空靛蓝与琥珀金视觉语言，同时支持一键切换浅色日间模式，字体清晰、按钮触控区宽大，单手竖屏即可舒适畅玩。</li>
+        <li><strong>深度重制与实质玩法升级</strong>：目前上线 {GAMES.length} 款覆盖益智、合成消除、跑酷动作、射击塔防、物理球类、卡牌棋牌与文字语言七大品类的游戏。每一款作品都在尊重开源协议的基础上进行了独立视觉重构、玩法增强、中英双语本地化与程序化 WebAudio 音效制作。</li>
+        <li><strong>完全透明的开源合规</strong>：本站所有基于开源代码改编的作品均严格选用 MIT 等允许商用和修改的许可证，绝不使用任何未授权素材或受保护商标，完整保留原始 LICENSE 文件并在 <a href="/credits/">开源致谢页</a> 逐条公开署名与改动清单。</li>
+        <li><strong>持续输出原创攻略与技术笔记</strong>：除了可玩游戏本身，我们还在 <a href="/blog/">攻略与开发日志栏目</a> 持续更新原创高分攻略（目前已发布 {BLOG_POSTS.length} 篇）、H5 触控适配经验与游戏数值设计思路。</li>
+      </ul>
+
+      <h2>开发者与合作联系</h2>
+      <p>
+        如果您在游玩过程中发现任何界面问题、设备兼容性 Bug，或者希望就 HTML5 小游戏发行、本地化合作及版权核查与我联系，欢迎随时发送邮件至：<a href="mailto:hennyroberta53@gmail.com">hennyroberta53@gmail.com</a>，也可以直接访问 <a href="/contact/">联系我们页面</a>。
+      </p>
+    </div>
+
+    <div class="lang-en">
+      <p>
+        <strong>Glint Arcade (6688.lat)</strong> is an independent HTML5 web game portal created and maintained by developer <strong>Zhixing Chen</strong>. Our goal is to provide fast, accessible, zero-download browser games that play smoothly on both smartphones and desktop computers.
+      </p>
+
+      <h2>What Sets Glint Arcade Apart</h2>
+      <ul>
+        <li><strong>Mobile &amp; Accessibility Focus</strong>: High-contrast dark and light themes, crisp typography, and generous touch controls designed for comfortable play on any viewport.</li>
+        <li><strong>Substantial Remastering</strong>: All {GAMES.length} titles span 7 classic genres and feature custom visual redesigns, new gameplay mechanics, bilingual Chinese/English interfaces, procedural WebAudio sound effects, and local high-score persistence.</li>
+        <li><strong>Strict Open-Source Attribution</strong>: Every remastered project uses permissive MIT-licensed codebases, replaces restricted third-party media with original vector art and synthesized audio, preserves upstream LICENSE files, and documents every source on our <a href="/credits/">Open Source Credits</a> page.</li>
+        <li><strong>Original Editorial Content</strong>: Our <a href="/blog/">Blog</a> features {BLOG_POSTS.length} original strategy guides and developer logs covering touch ergonomics, puzzle tactics, and web game architecture.</li>
+      </ul>
+
+      <h2>Get in Touch</h2>
+      <p>
+        For bug reports, feedback, licensing inquiries, or publishing partnerships, email <a href="mailto:hennyroberta53@gmail.com">hennyroberta53@gmail.com</a> or visit our <a href="/contact/">Contact page</a>.
+      </p>
+    </div>
+  </article>
+</BaseLayout>

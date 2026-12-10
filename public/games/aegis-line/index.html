@@ -1,0 +1,1406 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Aegis Line — 光盾防线</title>
+  <style>
+    :root {
+      --bg: #070c1b;
+      --panel: rgba(15, 23, 42, 0.9);
+      --border: rgba(148, 163, 184, 0.25);
+      --cyan: #22d3ee;
+      --gold: #fbbf24;
+      --emerald: #34d399;
+      --rose: #fb7185;
+      --violet: #a78bfa;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #stage {
+      position: fixed;
+      top: 48px;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      overflow: hidden;
+      touch-action: none;
+      background: radial-gradient(circle at 50% 50%, #101b38 0%, #070c1b 68%, #040712 100%);
+    }
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    #hud-top {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 20;
+    }
+    .bar-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .pill {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      backdrop-filter: blur(6px);
+      white-space: nowrap;
+    }
+    .pill .lbl { color: var(--muted); font-weight: 600; }
+    .pill .val { font-variant-numeric: tabular-nums; }
+    .pill.sector .val { color: var(--cyan); }
+    .pill.shards .val { color: var(--gold); }
+    .meter-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px 8px;
+      min-width: 112px;
+      backdrop-filter: blur(6px);
+    }
+    .meter-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--muted);
+      margin-bottom: 3px;
+      letter-spacing: 0.03em;
+    }
+    .meter-track {
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(30, 41, 59, 0.95);
+      overflow: hidden;
+    }
+    .meter-fill {
+      height: 100%;
+      width: 50%;
+      border-radius: 999px;
+      transition: width 0.08s linear;
+    }
+    .meter-fill.core { background: linear-gradient(90deg, #10b981, #34d399, #67e8f9); }
+    .meter-fill.energy { background: linear-gradient(90deg, #38bdf8, #818cf8); }
+
+    /* Bottom Action Bar */
+    #hud-bottom {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 12px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 20;
+    }
+    .tip-pill {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 11px;
+      color: var(--muted);
+      backdrop-filter: blur(6px);
+    }
+    #btn-pulse {
+      pointer-events: auto;
+      appearance: none;
+      border: 1px solid rgba(251, 191, 36, 0.55);
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.3), rgba(15, 23, 42, 0.92));
+      color: #fef3c7;
+      border-radius: 999px;
+      padding: 9px 16px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      box-shadow: 0 0 18px rgba(245, 158, 11, 0.22);
+      transition: transform 0.1s, opacity 0.15s, border-color 0.15s;
+    }
+    #btn-pulse:active:not(:disabled) { transform: scale(0.95); }
+    #btn-pulse:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      border-color: var(--border);
+      box-shadow: none;
+    }
+
+    /* Upgrade Shop Modal */
+    #shop-modal {
+      position: absolute;
+      inset: 0;
+      z-index: 40;
+      background: rgba(6, 10, 22, 0.88);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      overflow-y: auto;
+    }
+    #shop-modal.show { display: flex; }
+    .shop-card {
+      width: min(470px, 100%);
+      background: #111b33;
+      border: 1px solid rgba(34, 211, 238, 0.4);
+      border-radius: 18px;
+      padding: 18px 16px;
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.6);
+    }
+    .shop-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+    .shop-head h2 {
+      margin: 0;
+      font-size: 18px;
+      color: #fff;
+    }
+    .shop-shards {
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      color: #fde68a;
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 13px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+    .shop-sub {
+      margin: 0 0 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .upg-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+      margin-bottom: 14px;
+    }
+    .upg-item {
+      background: rgba(11, 18, 32, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      text-align: left;
+    }
+    .upg-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+    }
+    .upg-title {
+      font-size: 12px;
+      font-weight: 800;
+      color: #f8fafc;
+    }
+    .upg-lv {
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--cyan);
+      background: rgba(34, 211, 238, 0.14);
+      padding: 2px 6px;
+      border-radius: 999px;
+    }
+    .upg-desc {
+      font-size: 11px;
+      line-height: 1.38;
+      color: var(--muted);
+    }
+    .upg-pips {
+      display: flex;
+      gap: 3px;
+    }
+    .upg-pip {
+      flex: 1;
+      height: 4px;
+      border-radius: 99px;
+      background: rgba(148, 163, 184, 0.22);
+    }
+    .upg-pip.on { background: var(--cyan); }
+    .upg-buy {
+      appearance: none;
+      width: 100%;
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      background: rgba(245, 158, 11, 0.16);
+      color: #fde68a;
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .upg-buy:hover:not(:disabled) { background: rgba(245, 158, 11, 0.28); }
+    .upg-buy:disabled {
+      opacity: 0.42;
+      border-color: var(--border);
+      color: var(--muted);
+      cursor: not-allowed;
+    }
+    .shop-next {
+      width: 100%;
+      min-height: 42px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #22d3ee, #38bdf8);
+      color: #082f49;
+      font-size: 14px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .shop-next:hover { filter: brightness(1.06); }
+    @media (max-width: 520px) {
+      .meter-box { min-width: 92px; padding: 3px 7px; }
+      .pill { padding: 3px 8px; font-size: 11px; }
+      .tip-pill { display: none; }
+      .upg-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="game-canvas"></canvas>
+
+    <div id="hud-top">
+      <div class="bar-group">
+        <div class="pill sector"><span class="lbl" id="lbl-sector">星区</span> <span class="val" id="val-sector">1 / 13</span></div>
+        <div class="pill shards">✦ <span class="lbl" id="lbl-shards">金晶</span> <span class="val" id="val-shards">0</span></div>
+      </div>
+      <div class="bar-group">
+        <div class="meter-box">
+          <div class="meter-head"><span id="lbl-core">核心成长</span><span id="val-core">0%</span></div>
+          <div class="meter-track"><div class="meter-fill core" id="fill-core"></div></div>
+        </div>
+        <div class="meter-box">
+          <div class="meter-head"><span id="lbl-energy">盾能</span><span id="val-energy">100%</span></div>
+          <div class="meter-track"><div class="meter-fill energy" id="fill-energy"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="hud-bottom">
+      <div class="tip-pill" id="tip-pill">拖拽绘制光盾拦截来袭光束与陨石 · 空格触发时缓脉冲</div>
+      <button type="button" id="btn-pulse">⏱ 时缓脉冲</button>
+    </div>
+
+    <div id="shop-modal">
+      <div class="shop-card">
+        <div class="shop-head">
+          <h2 id="shop-title">星区强化工坊</h2>
+          <div class="shop-shards">✦ <span id="shop-shards-val">0</span></div>
+        </div>
+        <p class="shop-sub" id="shop-sub">使用收集的金晶碎片强化光盾系统，迎接下一星区。</p>
+        <div class="upg-grid" id="upg-grid"></div>
+        <button type="button" class="shop-next" id="btn-next-sector">进入下一星区</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./glint-sdk.js"></script>
+  <script>
+  (() => {
+    const SDK = window.GlintSDK;
+    const stage = document.getElementById('stage');
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+
+    const elSectorLbl = document.getElementById('lbl-sector');
+    const elSectorVal = document.getElementById('val-sector');
+    const elShardsLbl = document.getElementById('lbl-shards');
+    const elShardsVal = document.getElementById('val-shards');
+    const elCoreLbl = document.getElementById('lbl-core');
+    const elCoreVal = document.getElementById('val-core');
+    const elFillCore = document.getElementById('fill-core');
+    const elEnergyLbl = document.getElementById('lbl-energy');
+    const elEnergyVal = document.getElementById('val-energy');
+    const elFillEnergy = document.getElementById('fill-energy');
+    const elTip = document.getElementById('tip-pill');
+    const btnPulse = document.getElementById('btn-pulse');
+    const shopModal = document.getElementById('shop-modal');
+    const shopTitle = document.getElementById('shop-title');
+    const shopSub = document.getElementById('shop-sub');
+    const shopShardsVal = document.getElementById('shop-shards-val');
+    const upgGrid = document.getElementById('upg-grid');
+    const btnNextSector = document.getElementById('btn-next-sector');
+
+    const MAX_SECTORS = 13;
+    const MAX_UPG = 5;
+
+    let W = 800, H = 600, dpr = 1, cx = 400, cy = 300;
+    let running = false;
+    let started = false;
+    let inShop = false;
+    let lastTs = 0;
+    let tick = 0;
+
+    let score = 0;
+    let shards = 0;
+    let sector = 1;
+    let shake = 0;
+
+    const upgrades = {
+      shield: 0,  // Longer Shield: energy cap, regen, wall life
+      reflect: 0, // Reflective Counter-Shot
+      pulse: 0,   // Time Dilation Pulse
+      growth: 0   // Faster Core Growth + damage resistance
+    };
+
+    const UPGRADE_DEFS = [
+      {
+        key: 'shield',
+        zh: '长效光盾', en: 'Longer Shield',
+        descZh: '提升盾能上限、充能速率与光盾存续时间',
+        descEn: 'Boosts shield energy cap, recharge rate & wall duration',
+        costs: [45, 80, 125, 180, 250]
+      },
+      {
+        key: 'reflect',
+        zh: '折射反击', en: 'Reflective Shot',
+        descZh: '拦截敌弹时发射追踪光箭摧毁附近威胁',
+        descEn: 'Blocked threats fire homing counter-bolts at nearby foes',
+        costs: [55, 95, 145, 210, 290]
+      },
+      {
+        key: 'pulse',
+        zh: '时缓脉冲', en: 'Time Pulse',
+        descZh: '释放黄金时缓冲击波，减速全屏敌弹并回能',
+        descEn: 'Triggers a golden wave slowing foes & restoring energy',
+        costs: [50, 90, 140, 200, 275]
+      },
+      {
+        key: 'growth',
+        zh: '核心加速', en: 'Core Growth',
+        descZh: '加快核心扩张进度，并减轻核心受击损耗',
+        descEn: 'Accelerates core growth & increases impact resistance',
+        costs: [45, 85, 130, 190, 260]
+      }
+    ];
+
+    const core = {
+      r: 18,
+      minR: 12,
+      targetR: 92,
+      hitFlash: 0,
+      boostTimer: 0
+    };
+
+    const energy = {
+      cur: 260,
+      max: 260,
+      infTimer: 0
+    };
+
+    const pulseState = {
+      activeTimer: 0,
+      cooldown: 0,
+      maxCd: 12,
+      waveR: 0
+    };
+
+    let slowTimer = 0;
+    let spawnTimer = 0;
+    let sectorTime = 0;
+    let sectorDamage = 0;
+
+    // Drawing state
+    const drawDrag = {
+      active: false,
+      pointerId: null,
+      sx: 0, sy: 0,
+      ex: 0, ey: 0
+    };
+
+    let walls = [];
+    let threats = [];
+    let counterShots = [];
+    let pickups = [];
+    let particles = [];
+    let rings = [];
+    let popups = [];
+    let stars = [];
+
+    function initStars() {
+      stars = [];
+      for (let i = 0; i < 95; i++) {
+        stars.push({
+          x: Math.random(),
+          y: Math.random(),
+          r: 0.7 + Math.random() * 1.5,
+          p: Math.random() * 6.28
+        });
+      }
+    }
+
+    function resize() {
+      const rect = stage.getBoundingClientRect();
+      W = Math.max(320, rect.width);
+      H = Math.max(280, rect.height);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(W * dpr);
+      canvas.height = Math.floor(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cx = W / 2;
+      cy = H / 2;
+      core.targetR = Math.min(W, H) * 0.21 + Math.min(26, sector * 1.8);
+    }
+
+    function getMaxEnergy() { return 240 + upgrades.shield * 75; }
+    function getEnergyRegen() { return 62 + upgrades.shield * 22; }
+    function getWallDuration() { return 2.4 + upgrades.shield * 0.55; }
+    function getCoreGrowthRate() {
+      const base = 3.25 + (upgrades.growth * 0.72);
+      return base * (core.boostTimer > 0 ? 1.8 : 1);
+    }
+    function getPulseCooldown() { return Math.max(5.5, 11.5 - upgrades.pulse * 1.2); }
+    function getPulseDuration() { return 2.6 + upgrades.pulse * 0.65; }
+
+    function refreshTexts() {
+      elSectorLbl.textContent = SDK.t('星区', 'SECTOR');
+      elSectorVal.textContent = `${sector} / ${MAX_SECTORS}`;
+      elShardsLbl.textContent = SDK.t('金晶', 'SHARDS');
+      elShardsVal.textContent = String(shards);
+      elCoreLbl.textContent = SDK.t('核心', 'CORE');
+      elEnergyLbl.textContent = SDK.t('盾能', 'SHIELD');
+      elTip.textContent = SDK.t('拖拽绘制光盾拦截来袭光束与陨石 · 空格释放时缓脉冲', 'Drag to draw energy shields · Space for Time Pulse');
+      updatePulseBtn();
+      if (inShop) renderShop();
+    }
+
+    function updatePulseBtn() {
+      if (pulseState.cooldown > 0) {
+        btnPulse.disabled = true;
+        btnPulse.textContent = SDK.t(`⏱ 冷却 ${Math.ceil(pulseState.cooldown)}s`, `⏱ Pulse ${Math.ceil(pulseState.cooldown)}s`);
+      } else {
+        btnPulse.disabled = false;
+        btnPulse.textContent = SDK.t('⏱ 时缓脉冲', '⏱ Time Pulse');
+      }
+    }
+
+    function updateMeters() {
+      const corePct = Math.max(0, Math.min(100, ((core.r - core.minR) / Math.max(1, core.targetR - core.minR)) * 100));
+      elCoreVal.textContent = Math.floor(corePct) + '%';
+      elFillCore.style.width = corePct.toFixed(1) + '%';
+      const enPct = Math.max(0, Math.min(100, (energy.cur / energy.max) * 100));
+      elEnergyVal.textContent = Math.floor(enPct) + '%';
+      elFillEnergy.style.width = enPct.toFixed(1) + '%';
+      elShardsVal.textContent = String(shards);
+      elSectorVal.textContent = `${sector} / ${MAX_SECTORS}`;
+    }
+
+    function addParticles(x, y, color, count = 12) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 45 + Math.random() * 170;
+        particles.push({
+          x, y,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp,
+          r: 1.5 + Math.random() * 2.5,
+          color,
+          life: 0.25 + Math.random() * 0.35,
+          maxLife: 0.6
+        });
+      }
+    }
+
+    function addPopup(x, y, text, color = '#fbbf24') {
+      popups.push({ x, y, vy: -32, text, color, life: 0.85, maxLife: 0.85 });
+    }
+
+    function triggerPulse() {
+      if (!running || inShop || SDK.isPaused() || pulseState.cooldown > 0) return;
+      pulseState.activeTimer = getPulseDuration();
+      pulseState.maxCd = getPulseCooldown();
+      pulseState.cooldown = pulseState.maxCd;
+      pulseState.waveR = core.r;
+      energy.cur = Math.min(energy.max, energy.cur + energy.max * (0.32 + upgrades.pulse * 0.08));
+      rings.push({ x: cx, y: cy, r: core.r, maxR: Math.hypot(W, H) * 0.6, color: '#fbbf24', life: 0.65, maxLife: 0.65 });
+      SDK.sfx.powerup();
+      updatePulseBtn();
+    }
+
+    function setupSector(sec) {
+      sector = sec;
+      inShop = false;
+      shopModal.classList.remove('show');
+      core.minR = 14;
+      core.r = 24;
+      core.targetR = Math.min(W, H) * 0.21 + Math.min(28, sec * 1.9);
+      core.hitFlash = 0;
+      core.boostTimer = 0;
+      energy.max = getMaxEnergy();
+      energy.cur = energy.max;
+      energy.infTimer = 0;
+      slowTimer = 0;
+      pulseState.activeTimer = 0;
+      pulseState.cooldown = 0;
+      spawnTimer = 0.85;
+      sectorTime = 0;
+      sectorDamage = 0;
+      walls = [];
+      threats = [];
+      counterShots = [];
+      pickups = [];
+      drawDrag.active = false;
+      refreshTexts();
+      updateMeters();
+    }
+
+    function openShop() {
+      inShop = true;
+      running = false;
+      drawDrag.active = false;
+      renderShop();
+      shopModal.classList.add('show');
+    }
+
+    function renderShop() {
+      shopTitle.textContent = SDK.t(`第 ${sector} 星区守护完成 · 强化工坊`, `Sector ${sector} Cleared · Upgrade Shop`);
+      shopSub.textContent = SDK.t('消耗金晶升级光盾系统，准备迎战下一星区。', 'Spend Gold Shards to upgrade your Aegis core before the next sector.');
+      shopShardsVal.textContent = String(shards);
+      btnNextSector.textContent = SDK.t(`前往第 ${sector + 1} / ${MAX_SECTORS} 星区 →`, `Enter Sector ${sector + 1} / ${MAX_SECTORS} →`);
+
+      upgGrid.innerHTML = '';
+      UPGRADE_DEFS.forEach((u) => {
+        const lv = upgrades[u.key];
+        const maxed = lv >= MAX_UPG;
+        const cost = maxed ? 0 : u.costs[lv];
+        const canBuy = !maxed && shards >= cost;
+
+        const card = document.createElement('div');
+        card.className = 'upg-item';
+        let pipsHtml = '';
+        for (let i = 0; i < MAX_UPG; i++) {
+          pipsHtml += `<div class="upg-pip ${i < lv ? 'on' : ''}"></div>`;
+        }
+        card.innerHTML = `
+          <div>
+            <div class="upg-top">
+              <span class="upg-title">${SDK.t(u.zh, u.en)}</span>
+              <span class="upg-lv">Lv.${lv}/${MAX_UPG}</span>
+            </div>
+            <div class="upg-desc" style="margin-top:4px">${SDK.t(u.descZh, u.descEn)}</div>
+          </div>
+          <div>
+            <div class="upg-pips" style="margin-bottom:7px">${pipsHtml}</div>
+            <button type="button" class="upg-buy" ${canBuy ? '' : 'disabled'}>
+              ${maxed ? SDK.t('已满级', 'MAXED') : `✦ ${cost} · ${SDK.t('升级', 'Upgrade')}`}
+            </button>
+          </div>
+        `;
+        const btn = card.querySelector('.upg-buy');
+        btn.addEventListener('click', () => {
+          if (maxed || shards < cost) return;
+          shards -= cost;
+          upgrades[u.key]++;
+          SDK.sfx.powerup();
+          renderShop();
+          updateMeters();
+        });
+        upgGrid.appendChild(card);
+      });
+    }
+
+    function spawnThreat() {
+      const edge = Math.floor(Math.random() * 4);
+      let x = 0, y = 0;
+      if (edge === 0) { x = Math.random() * W; y = -22; }
+      else if (edge === 1) { x = W + 22; y = Math.random() * H; }
+      else if (edge === 2) { x = Math.random() * W; y = H + 22; }
+      else { x = -22; y = Math.random() * H; }
+
+      const ang = Math.atan2(cy - y, cx - x);
+      const speedBase = 88 + sector * 9.5 + Math.random() * 26;
+      const roll = Math.random();
+
+      let kind = 'beam';
+      if (sector >= 2 && roll < 0.26) kind = 'meteor';
+      else if (sector >= 4 && roll < 0.44) kind = 'weaver';
+      else if (sector >= 6 && roll < 0.56) kind = 'lance';
+
+      if (kind === 'beam') {
+        threats.push({
+          kind, x, y, px: x, py: y,
+          vx: Math.cos(ang) * speedBase,
+          vy: Math.sin(ang) * speedBase,
+          r: 6, hp: 1, dmg: 10, color: '#fb7185', shardVal: 8, scoreVal: 25
+        });
+      } else if (kind === 'meteor') {
+        const sp = speedBase * 0.72;
+        threats.push({
+          kind, x, y, px: x, py: y,
+          vx: Math.cos(ang) * sp,
+          vy: Math.sin(ang) * sp,
+          r: 12, hp: 2, dmg: 16, color: '#f97316', shardVal: 15, scoreVal: 45, rot: 0
+        });
+      } else if (kind === 'weaver') {
+        const sp = speedBase * 0.92;
+        threats.push({
+          kind, x, y, px: x, py: y,
+          vx: Math.cos(ang) * sp,
+          vy: Math.sin(ang) * sp,
+          baseAng: ang, speed: sp, phase: Math.random() * 6.28,
+          r: 8, hp: 1, dmg: 12, color: '#e879f9', shardVal: 12, scoreVal: 40
+        });
+      } else {
+        const sp = speedBase * 1.42;
+        threats.push({
+          kind: 'lance', x, y, px: x, py: y,
+          vx: Math.cos(ang) * sp,
+          vy: Math.sin(ang) * sp,
+          r: 7, hp: 1, dmg: 14, color: '#f43f5e', shardVal: 16, scoreVal: 55
+        });
+      }
+    }
+
+    function maybeSpawnPickup(x, y) {
+      if (Math.random() > 0.14) return;
+      const types = ['shard_burst', 'slow', 'inf_energy', 'growth_boost'];
+      const type = types[Math.floor(Math.random() * types.length)];
+      pickups.push({ x, y, type, r: 12, life: 9, pulse: 0 });
+    }
+
+    function segIntersect(ax, ay, bx, by, cx1, cy1, dx1, dy1) {
+      const rX = bx - ax, rY = by - ay;
+      const sX = dx1 - cx1, sY = dy1 - cy1;
+      const denom = rX * sY - rY * sX;
+      if (Math.abs(denom) < 1e-6) return null;
+      const t = ((cx1 - ax) * sY - (cy1 - ay) * sX) / denom;
+      const u = ((cx1 - ax) * rY - (cy1 - ay) * rX) / denom;
+      if (t >= 0 && t <= 1 && u >= 0 && u <= 1) {
+        return { x: ax + t * rX, y: ay + t * rY };
+      }
+      return null;
+    }
+
+    function distPointToSeg(px, py, ax, ay, bx, by) {
+      const vx = bx - ax, vy = by - ay;
+      const l2 = vx * vx + vy * vy;
+      if (l2 < 1e-4) return Math.hypot(px - ax, py - ay);
+      let t = ((px - ax) * vx + (py - ay) * vy) / l2;
+      t = Math.max(0, Math.min(1, t));
+      return Math.hypot(px - (ax + t * vx), py - (ay + t * vy));
+    }
+
+    function fireCounterShot(x, y) {
+      if (upgrades.reflect <= 0) return;
+      const shots = upgrades.reflect >= 4 ? 2 : 1;
+      for (let s = 0; s < shots; s++) {
+        // Pick nearest threat
+        let target = null, bestD = Infinity;
+        for (let i = 0; i < threats.length; i++) {
+          const d = Math.hypot(threats[i].x - x, threats[i].y - y);
+          if (d > 24 && d < bestD) { bestD = d; target = threats[i]; }
+        }
+        const ang = target ? Math.atan2(target.y - y, target.x - x) : Math.random() * Math.PI * 2;
+        counterShots.push({
+          x, y,
+          vx: Math.cos(ang) * (360 + upgrades.reflect * 35),
+          vy: Math.sin(ang) * (360 + upgrades.reflect * 35),
+          target,
+          life: 2.0
+        });
+      }
+    }
+
+    function destroyThreat(index, hitX, hitY, byReflect = false) {
+      const t = threats[index];
+      if (!t) return;
+      threats.splice(index, 1);
+      const gainShards = t.shardVal + (byReflect ? 4 : 0);
+      shards += gainShards;
+      score += t.scoreVal + (byReflect ? 20 : 0);
+      SDK.setScore(score);
+      addParticles(hitX, hitY, t.color, 14);
+      rings.push({ x: hitX, y: hitY, r: 4, maxR: 28, color: byReflect ? '#fbbf24' : '#22d3ee', life: 0.28, maxLife: 0.28 });
+      addPopup(hitX, hitY - 8, `+${gainShards}✦`, '#fde047');
+      SDK.sfx.score();
+      maybeSpawnPickup(hitX, hitY);
+      if (!byReflect) fireCounterShot(hitX, hitY);
+    }
+
+    function handleSectorClear() {
+      const perfectBonus = sectorDamage === 0 ? 150 : 0;
+      const clearShards = 30 + sector * 12 + (sectorDamage === 0 ? 25 : 0);
+      shards += clearShards;
+      score += 180 + sector * 60 + perfectBonus;
+      SDK.setScore(score);
+      SDK.sfx.win();
+      SDK.happyTime();
+      rings.push({ x: cx, y: cy, r: core.r, maxR: Math.max(W, H) * 0.65, color: '#34d399', life: 0.7, maxLife: 0.7 });
+
+      if (sector >= MAX_SECTORS) {
+        running = false;
+        SDK.gameplayStop();
+        const res = SDK.setScore(score);
+        SDK.showOverlay({
+          badgeZh: '全 13 星区守护胜利！',
+          badgeEn: 'ALL 13 SECTORS DEFENDED!',
+          titleZh: '光盾防线 · 终极胜利',
+          titleEn: 'Aegis Line Victory',
+          descZh: '你成功守住了全部 13 个星区的光盾核心！',
+          descEn: 'You defended the Aegis Core across all 13 escalating sectors!',
+          score: res.score,
+          best: res.best,
+          btnZh: '开启新征程',
+          btnEn: 'Play Again',
+          onAction: () => restartGame()
+        });
+      } else {
+        openShop();
+      }
+    }
+
+    function handleSectorFail() {
+      running = false;
+      drawDrag.active = false;
+      SDK.sfx.fail();
+      SDK.gameplayStop();
+      const res = SDK.setScore(score);
+      SDK.showOverlay({
+        badgeZh: `第 ${sector} 星区失守`,
+        badgeEn: `SECTOR ${sector} BREACHED`,
+        titleZh: '核心崩塌',
+        titleEn: 'Core Collapsed',
+        descZh: '核心能量耗尽！善用短弧光盾与时缓脉冲，阻截高威胁光束。',
+        descEn: 'Your core collapsed! Draw concise shields and trigger Time Pulse against heavy salvos.',
+        score: res.score,
+        best: res.best,
+        btnZh: '重新挑战',
+        btnEn: 'Retry Run',
+        onAction: () => restartGame()
+      });
+    }
+
+    function update(dt) {
+      tick += dt;
+      sectorTime += dt;
+      if (shake > 0) shake = Math.max(0, shake - dt * 28);
+      if (core.hitFlash > 0) core.hitFlash = Math.max(0, core.hitFlash - dt);
+      if (core.boostTimer > 0) core.boostTimer = Math.max(0, core.boostTimer - dt);
+      if (energy.infTimer > 0) energy.infTimer = Math.max(0, energy.infTimer - dt);
+      if (slowTimer > 0) slowTimer = Math.max(0, slowTimer - dt);
+
+      if (pulseState.activeTimer > 0) {
+        pulseState.activeTimer = Math.max(0, pulseState.activeTimer - dt);
+      }
+      if (pulseState.cooldown > 0) {
+        const prev = Math.ceil(pulseState.cooldown);
+        pulseState.cooldown = Math.max(0, pulseState.cooldown - dt);
+        if (Math.ceil(pulseState.cooldown) !== prev) updatePulseBtn();
+      }
+
+      const timeScale = (pulseState.activeTimer > 0 || slowTimer > 0) ? 0.36 : 1;
+
+      // Energy regen
+      energy.max = getMaxEnergy();
+      if (energy.infTimer > 0) {
+        energy.cur = energy.max;
+      } else {
+        energy.cur = Math.min(energy.max, energy.cur + getEnergyRegen() * dt);
+      }
+
+      // Core growth
+      core.r += getCoreGrowthRate() * dt;
+      if (core.r >= core.targetR) {
+        core.r = core.targetR;
+        updateMeters();
+        handleSectorClear();
+        return;
+      }
+
+      // Spawn threats
+      spawnTimer -= dt * timeScale;
+      if (spawnTimer <= 0) {
+        spawnThreat();
+        if (sector >= 5 && Math.random() < 0.22 + sector * 0.025) spawnThreat();
+        spawnTimer = Math.max(0.32, 1.38 - sector * 0.075);
+      }
+
+      // Update walls
+      for (let i = walls.length - 1; i >= 0; i--) {
+        const w = walls[i];
+        w.life -= dt;
+        if (w.hitFlash > 0) w.hitFlash -= dt;
+        if (w.life <= 0 || w.hp <= 0) {
+          walls.splice(i, 1);
+        }
+      }
+
+      // Update threats & wall/core collisions
+      for (let i = threats.length - 1; i >= 0; i--) {
+        const t = threats[i];
+        t.px = t.x;
+        t.py = t.y;
+        if (t.kind === 'weaver') {
+          t.phase += dt * 4.5 * timeScale;
+          const a = Math.atan2(cy - t.y, cx - t.x) + Math.sin(t.phase) * 0.52;
+          t.vx = Math.cos(a) * t.speed;
+          t.vy = Math.sin(a) * t.speed;
+        } else if (t.kind === 'meteor') {
+          t.rot += dt * 2.4 * timeScale;
+        }
+        t.x += t.vx * dt * timeScale;
+        t.y += t.vy * dt * timeScale;
+
+        // Check walls
+        let blocked = false;
+        for (let j = walls.length - 1; j >= 0; j--) {
+          const w = walls[j];
+          const hit = segIntersect(t.px, t.py, t.x, t.y, w.x1, w.y1, w.x2, w.y2);
+          const near = !hit && distPointToSeg(t.x, t.y, w.x1, w.y1, w.x2, w.y2) <= t.r + 3;
+          if (hit || near) {
+            const hx = hit ? hit.x : t.x;
+            const hy = hit ? hit.y : t.y;
+            w.hp--;
+            w.hitFlash = 0.14;
+            t.hp--;
+            if (t.hp <= 0) {
+              destroyThreat(i, hx, hy, false);
+            } else {
+              // Bounce heavy meteor slightly & weaken
+              const backAng = Math.atan2(t.y - cy, t.x - cx);
+              t.x += Math.cos(backAng) * 26;
+              t.y += Math.sin(backAng) * 26;
+              addParticles(hx, hy, '#fbbf24', 10);
+              SDK.sfx.hit();
+            }
+            blocked = true;
+            break;
+          }
+        }
+        if (blocked) continue;
+
+        // Check core impact
+        const distCore = Math.hypot(t.x - cx, t.y - cy);
+        if (distCore <= core.r + t.r) {
+          const dmgReduction = 1 - upgrades.growth * 0.1;
+          const shrink = Math.max(4, t.dmg * dmgReduction);
+          core.r -= shrink;
+          core.hitFlash = 0.25;
+          sectorDamage++;
+          shake = 10;
+          addParticles(t.x, t.y, '#fb7185', 18);
+          SDK.sfx.hit();
+          threats.splice(i, 1);
+          if (core.r <= core.minR) {
+            core.r = core.minR;
+            updateMeters();
+            handleSectorFail();
+            return;
+          }
+        }
+      }
+
+      // Update reflective counter-shots
+      for (let i = counterShots.length - 1; i >= 0; i--) {
+        const cs = counterShots[i];
+        cs.life -= dt;
+        if (cs.life <= 0) { counterShots.splice(i, 1); continue; }
+        if (cs.target && threats.includes(cs.target)) {
+          const a = Math.atan2(cs.target.y - cs.y, cs.target.x - cs.x);
+          const sp = Math.hypot(cs.vx, cs.vy);
+          cs.vx += (Math.cos(a) * sp - cs.vx) * Math.min(1, dt * 8);
+          cs.vy += (Math.sin(a) * sp - cs.vy) * Math.min(1, dt * 8);
+        }
+        cs.x += cs.vx * dt;
+        cs.y += cs.vy * dt;
+        for (let j = threats.length - 1; j >= 0; j--) {
+          if (Math.hypot(cs.x - threats[j].x, cs.y - threats[j].y) < threats[j].r + 9) {
+            destroyThreat(j, cs.x, cs.y, true);
+            counterShots.splice(i, 1);
+            break;
+          }
+        }
+      }
+
+      // Pickups (auto-collect if wall drawn across or tapped/drifts close)
+      for (let i = pickups.length - 1; i >= 0; i--) {
+        const p = pickups[i];
+        p.life -= dt;
+        p.pulse += dt * 5;
+        if (p.life <= 0) { pickups.splice(i, 1); continue; }
+        let collected = false;
+        for (let j = 0; j < walls.length; j++) {
+          if (distPointToSeg(p.x, p.y, walls[j].x1, walls[j].y1, walls[j].x2, walls[j].y2) < p.r + 12) {
+            collected = true; break;
+          }
+        }
+        if (collected) {
+          applyPickup(p);
+          pickups.splice(i, 1);
+        }
+      }
+
+      // FX updates
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vx *= Math.pow(0.15, dt);
+        pt.vy *= Math.pow(0.15, dt);
+        pt.life -= dt;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+      for (let i = rings.length - 1; i >= 0; i--) {
+        rings[i].life -= dt;
+        if (rings[i].life <= 0) rings.splice(i, 1);
+      }
+      for (let i = popups.length - 1; i >= 0; i--) {
+        popups[i].y += popups[i].vy * dt;
+        popups[i].life -= dt;
+        if (popups[i].life <= 0) popups.splice(i, 1);
+      }
+
+      updateMeters();
+    }
+
+    function applyPickup(p) {
+      SDK.sfx.powerup();
+      if (p.type === 'shard_burst') {
+        shards += 35;
+        score += 80;
+        SDK.setScore(score);
+        addPopup(p.x, p.y, SDK.t('+35 金晶!', '+35 Shards!'), '#fbbf24');
+      } else if (p.type === 'slow') {
+        slowTimer = 5;
+        addPopup(p.x, p.y, SDK.t('敌弹减速!', 'Slow Field!'), '#38bdf8');
+      } else if (p.type === 'inf_energy') {
+        energy.infTimer = 5;
+        addPopup(p.x, p.y, SDK.t('无限盾能!', 'Infinite Shield!'), '#a78bfa');
+      } else if (p.type === 'growth_boost') {
+        core.boostTimer = 5;
+        addPopup(p.x, p.y, SDK.t('核心倍速!', '2x Core Growth!'), '#34d399');
+      }
+      addParticles(p.x, p.y, '#fbbf24', 16);
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+      ctx.save();
+      if (shake > 0) {
+        ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+      }
+
+      // Subtle starfield
+      for (let i = 0; i < stars.length; i++) {
+        const st = stars[i];
+        ctx.fillStyle = '#cbd5e1';
+        ctx.globalAlpha = 0.22 + 0.32 * (0.5 + 0.5 * Math.sin(tick * 1.8 + st.p));
+        ctx.beginPath();
+        ctx.arc(st.x * W, st.y * H, st.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Time-dilation tint
+      if (pulseState.activeTimer > 0 || slowTimer > 0) {
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.05)';
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      // Target orbit ring
+      ctx.save();
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.38)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 8]);
+      ctx.beginPath();
+      ctx.arc(cx, cy, core.targetR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Central Core
+      const coreGrad = ctx.createRadialGradient(cx, cy, 2, cx, cy, core.r);
+      if (core.hitFlash > 0) {
+        coreGrad.addColorStop(0, '#fff1f2');
+        coreGrad.addColorStop(0.55, '#fb7185');
+        coreGrad.addColorStop(1, 'rgba(244, 63, 94, 0.25)');
+      } else {
+        coreGrad.addColorStop(0, '#ecfdf5');
+        coreGrad.addColorStop(0.55, '#10b981');
+        coreGrad.addColorStop(1, 'rgba(34, 211, 238, 0.28)');
+      }
+      ctx.fillStyle = coreGrad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, core.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = core.hitFlash > 0 ? '#fda4af' : '#67e8f9';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+
+      // Core inner geometric ring
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(tick * 0.65);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      for (let k = 0; k < 6; k++) {
+        const a = (Math.PI * 2 * k) / 6;
+        const rr = core.r * 0.58;
+        if (k === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      }
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+
+      // Pickups
+      const P_COLORS = { shard_burst: '#fbbf24', slow: '#38bdf8', inf_energy: '#a78bfa', growth_boost: '#34d399' };
+      const P_ICONS = { shard_burst: '✦', slow: '❄', inf_energy: '⚡', growth_boost: '▲' };
+      for (let i = 0; i < pickups.length; i++) {
+        const p = pickups[i];
+        const col = P_COLORS[p.type];
+        const rr = p.r + Math.sin(p.pulse) * 2;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, rr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = col;
+        ctx.font = 'bold 12px system-ui';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(P_ICONS[p.type], p.x, p.y + 1);
+      }
+
+      // Defensive energy walls
+      for (let i = 0; i < walls.length; i++) {
+        const w = walls[i];
+        const alpha = Math.max(0.18, Math.min(1, w.life / w.maxLife));
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.globalAlpha = alpha;
+        // Outer glow
+        ctx.strokeStyle = w.hitFlash > 0 ? '#fde047' : '#22d3ee';
+        ctx.lineWidth = 8;
+        ctx.globalAlpha = alpha * 0.32;
+        ctx.beginPath();
+        ctx.moveTo(w.x1, w.y1);
+        ctx.lineTo(w.x2, w.y2);
+        ctx.stroke();
+        // Crisp inner blade
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = w.hitFlash > 0 ? '#ffffff' : '#67e8f9';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(w.x1, w.y1);
+        ctx.lineTo(w.x2, w.y2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Active drag preview line
+      if (drawDrag.active) {
+        const len = Math.hypot(drawDrag.ex - drawDrag.sx, drawDrag.ey - drawDrag.sy);
+        const canAfford = energy.infTimer > 0 || len <= energy.cur;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = canAfford ? '#fbbf24' : '#fb7185';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.moveTo(drawDrag.sx, drawDrag.sy);
+        ctx.lineTo(drawDrag.ex, drawDrag.ey);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
+      // Threats
+      for (let i = 0; i < threats.length; i++) {
+        const t = threats[i];
+        const ang = Math.atan2(t.vy, t.vx);
+        if (t.kind === 'meteor') {
+          ctx.save();
+          ctx.translate(t.x, t.y);
+          ctx.rotate(t.rot);
+          ctx.fillStyle = 'rgba(124, 45, 18, 0.85)';
+          ctx.strokeStyle = t.color;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          for (let k = 0; k < 7; k++) {
+            const a = (Math.PI * 2 * k) / 7;
+            const r = k % 2 === 0 ? t.r : t.r * 0.78;
+            if (k === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+            else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        } else {
+          const tailLen = t.kind === 'lance' ? 38 : 24;
+          ctx.save();
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = t.color;
+          ctx.lineWidth = t.kind === 'lance' ? 4 : 3;
+          ctx.beginPath();
+          ctx.moveTo(t.x, t.y);
+          ctx.lineTo(t.x - Math.cos(ang) * tailLen, t.y - Math.sin(ang) * tailLen);
+          ctx.stroke();
+          ctx.fillStyle = '#fff';
+          ctx.beginPath();
+          ctx.arc(t.x, t.y, t.r * 0.52, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // Counter shots
+      for (let i = 0; i < counterShots.length; i++) {
+        const cs = counterShots[i];
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(cs.x, cs.y, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.5)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cs.x, cs.y);
+        ctx.lineTo(cs.x - cs.vx * 0.04, cs.y - cs.vy * 0.04);
+        ctx.stroke();
+      }
+
+      // Rings
+      for (let i = 0; i < rings.length; i++) {
+        const rg = rings[i];
+        const prog = 1 - rg.life / rg.maxLife;
+        ctx.strokeStyle = rg.color;
+        ctx.globalAlpha = Math.max(0, 1 - prog);
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(rg.x, rg.y, rg.r + (rg.maxR - rg.r) * prog, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
+      // Particles
+      for (let i = 0; i < particles.length; i++) {
+        const pt = particles[i];
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Popups
+      ctx.font = '800 12px system-ui';
+      ctx.textAlign = 'center';
+      for (let i = 0; i < popups.length; i++) {
+        const pp = popups[i];
+        ctx.globalAlpha = Math.max(0, pp.life / pp.maxLife);
+        ctx.fillStyle = pp.color;
+        ctx.fillText(pp.text, pp.x, pp.y);
+      }
+      ctx.globalAlpha = 1;
+      ctx.restore();
+    }
+
+    function loop(ts) {
+      requestAnimationFrame(loop);
+      if (!lastTs) lastTs = ts;
+      const dt = Math.min(0.05, (ts - lastTs) / 1000);
+      lastTs = ts;
+      if (running && !inShop && !SDK.isPaused()) {
+        update(dt);
+      }
+      draw();
+    }
+
+    // Pointer line drawing
+    function getPos(e) {
+      const r = canvas.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!running || inShop || SDK.isPaused()) return;
+      e.preventDefault();
+      const pos = getPos(e);
+      // Direct tap on pickup collects it!
+      for (let i = pickups.length - 1; i >= 0; i--) {
+        if (Math.hypot(pos.x - pickups[i].x, pos.y - pickups[i].y) < 26) {
+          applyPickup(pickups[i]);
+          pickups.splice(i, 1);
+          return;
+        }
+      }
+      drawDrag.active = true;
+      drawDrag.pointerId = e.pointerId;
+      drawDrag.sx = pos.x;
+      drawDrag.sy = pos.y;
+      drawDrag.ex = pos.x;
+      drawDrag.ey = pos.y;
+      canvas.setPointerCapture(e.pointerId);
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (!drawDrag.active || e.pointerId !== drawDrag.pointerId) return;
+      e.preventDefault();
+      const pos = getPos(e);
+      drawDrag.ex = pos.x;
+      drawDrag.ey = pos.y;
+    });
+
+    function commitWall(e) {
+      if (!drawDrag.active || (e && e.pointerId !== drawDrag.pointerId)) return;
+      drawDrag.active = false;
+      drawDrag.pointerId = null;
+      const dx = drawDrag.ex - drawDrag.sx;
+      const dy = drawDrag.ey - drawDrag.sy;
+      let len = Math.hypot(dx, dy);
+      if (len < 16) return;
+      const avail = energy.infTimer > 0 ? len : energy.cur;
+      if (avail < 16) {
+        SDK.sfx.fail();
+        return;
+      }
+      let ex = drawDrag.ex, ey = drawDrag.ey;
+      if (len > avail) {
+        const ratio = avail / len;
+        ex = drawDrag.sx + dx * ratio;
+        ey = drawDrag.sy + dy * ratio;
+        len = avail;
+      }
+      if (energy.infTimer <= 0) {
+        energy.cur = Math.max(0, energy.cur - len);
+      }
+      const dur = getWallDuration();
+      walls.push({
+        x1: drawDrag.sx, y1: drawDrag.sy,
+        x2: ex, y2: ey,
+        life: dur, maxLife: dur,
+        hp: 3 + upgrades.shield,
+        hitFlash: 0
+      });
+      SDK.sfx.move();
+      updateMeters();
+    }
+
+    canvas.addEventListener('pointerup', commitWall);
+    canvas.addEventListener('pointercancel', () => { drawDrag.active = false; drawDrag.pointerId = null; });
+
+    btnPulse.addEventListener('click', (e) => {
+      e.stopPropagation();
+      triggerPulse();
+    });
+
+    btnNextSector.addEventListener('click', () => {
+      SDK.sfx.tap();
+      setupSector(sector + 1);
+      running = true;
+      lastTs = performance.now();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        if (running && !inShop) {
+          e.preventDefault();
+          triggerPulse();
+        }
+      }
+    });
+
+    window.addEventListener('resize', resize);
+
+    function restartGame() {
+      SDK.hideOverlay();
+      score = 0;
+      shards = 0;
+      upgrades.shield = 0;
+      upgrades.reflect = 0;
+      upgrades.pulse = 0;
+      upgrades.growth = 0;
+      SDK.setScore(0);
+      setupSector(1);
+      started = true;
+      running = true;
+      lastTs = performance.now();
+      SDK.gameplayStart();
+    }
+
+    function showStartOverlay() {
+      SDK.showOverlay({
+        badgeZh: '13 星区光盾防卫',
+        badgeEn: '13-SECTOR SHIELD DEFENSE',
+        titleZh: '光盾防线',
+        titleEn: 'Aegis Line',
+        descZh: '按住并拖拽绘制光能护盾，拦截从四面袭来的敌方光束与陨石，守护中央核心成长至目标环！收集金晶在星区间升级四大系统。',
+        descEn: 'Drag to draw luminous energy walls around your growing core! Deflect hostile beams & meteoroids across 13 sectors and upgrade systems with Gold Shards.',
+        btnZh: '启动防线',
+        btnEn: 'Activate Aegis',
+        onAction: () => restartGame()
+      });
+    }
+
+    SDK.mountHUD({
+      slug: 'aegis-line',
+      titleZh: '光盾防线',
+      titleEn: 'Aegis Line',
+      onPause: (p) => { if (!p) lastTs = performance.now(); },
+      onRestart: () => restartGame(),
+      onLang: () => {
+        refreshTexts();
+        if (!started) showStartOverlay();
+      }
+    });
+
+    initStars();
+    resize();
+    setupSector(1);
+    showStartOverlay();
+    requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>
