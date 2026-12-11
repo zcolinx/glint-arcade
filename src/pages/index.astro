@@ -1,12 +1,22 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import GameCard from '../components/GameCard.astro';
-import { CATEGORIES } from '../data/categories';
-import { GAMES } from '../data/games';
+import BlogCard from '../components/BlogCard.astro';
+import Icon from '../components/Icon.astro';
+import { getCategory } from '../data/categories';
+import { GAMES, getGame } from '../data/games';
 import { BLOG_POSTS } from '../data/blog';
 
 const featuredGames = GAMES.filter((g) => g.featured);
-
+const spotlight = ['amber-merge', 'orbit-drop', 'bastion-grid', 'nova-raid', 'emerald-solitaire'].map((s) => getGame(s)!);
+const starters = ['hex-fox-trap', 'sky-stack'];
+const filters = [
+  { value: 'all', zh: '全部', en: 'All Games' },
+  { value: 'featured', zh: '热门精选', en: 'Featured' },
+  { value: 'puzzle,word', zh: '益智 / 文字', en: 'Puzzle / Word' },
+  { value: 'runner,shooter,physics', zh: '动作 / 射击', en: 'Action / Shooter' },
+  { value: 'merge,card', zh: '合成 / 卡牌', en: 'Merge / Cards' },
+];
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'WebSite',
@@ -15,7 +25,6 @@ const jsonLd = {
   description: '20 款深度重制与原创玩法升级的精选 HTML5 休闲小游戏，手机与电脑免下载即开即玩。',
 };
 ---
-
 <BaseLayout
   title="Glint Arcade 微光游乐场 — 精选免费 HTML5 小游戏合集"
   description="微光游乐场（Glint Arcade）提供 20 款深度重制与玩法升级的原创体验 HTML5 休闲小游戏，涵盖益智、合成、跑酷、射击、塔防、卡牌与文字七大品类，手机和电脑免下载即开即玩。"
@@ -23,138 +32,113 @@ const jsonLd = {
   jsonLd={jsonLd}
   activeNav="home"
 >
-  <section class="hero">
-    <div class="hero-badge">
-      ✨ <span class="lang-zh">20 款精选 H5 小游戏 · 免下载即开即玩</span>
-      <span class="lang-en">20 Remastered HTML5 Games · Instant Browser Play</span>
+  <div class="page-heading">
+    <h1><span class="lang-zh">微光游乐场</span><span class="lang-en">Your next great game</span></h1>
+    <p><span class="status-dot" /><span class="lang-zh">20 款精选 · 即开即玩</span><span class="lang-en">20 games. Zero downloads.</span></p>
+  </div>
+  <section class="spotlight-stage" id="spotlight-section" aria-label="Featured games and activity">
+    <div class="spotlight-deck" aria-roledescription="carousel" aria-label="精选游戏 / Featured games">
+      <div id="spotlight-slides" aria-live="polite" aria-atomic="false">
+        {spotlight.map((game, i) => {
+          const cat = getCategory(game.category)!;
+          return (
+            <article class="spotlight-slide" data-slide={i} hidden={i !== 0} aria-roledescription="slide" aria-label={`${i + 1} / ${spotlight.length}`}>
+              <img class="spotlight-art" src={`/thumbs/${game.slug}.svg`} alt="" width="400" height="250" loading={i === 0 ? 'eager' : 'lazy'} fetchpriority={i === 0 ? 'high' : 'auto'} />
+              <div class="spotlight-copy">
+                <span class="category-badge" style={`--genre-fill:var(--${game.category})`}><Icon name={cat.slug} width={14} /><span class="lang-zh">{cat.nameZh}</span><span class="lang-en">{cat.nameEn}</span></span>
+                <h2><span class="lang-zh">{game.titleZh}</span><span class="lang-en">{game.titleEn}</span></h2>
+                <p><span class="lang-zh">{game.taglineZh}</span><span class="lang-en">{game.taglineEn}</span></p>
+                <a href={`/play/${game.slug}/`} class="btn-primary spotlight-play"><Icon name="play" width={18} /><span class="lang-zh">立即开玩</span><span class="lang-en">PLAY NOW</span></a>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+      <div class="spotlight-controls">
+        <div class="spotlight-dots" aria-label="选择精选 / Choose featured game">
+          {spotlight.map((game, i) => (
+            <button type="button" class="spotlight-dot" data-spotlight={i} aria-pressed={i === 0 ? 'true' : 'false'} aria-controls="spotlight-slides" title={`${game.titleZh} / ${game.titleEn}`}>
+              <span class="sr-only"><span class="lang-zh">{game.titleZh}</span><span class="lang-en">{game.titleEn}</span></span>
+            </button>
+          ))}
+        </div>
+        <div class="spotlight-arrows">
+          <button type="button" class="icon-btn" id="spotlight-prev" title="上一个 / Previous"><Icon name="chevron-left" /><span class="sr-only"><span class="lang-zh">上一个精选</span><span class="lang-en">Previous featured game</span></span></button>
+          <button type="button" class="icon-btn" id="spotlight-next" title="下一个 / Next"><Icon name="chevron-right" /><span class="sr-only"><span class="lang-zh">下一个精选</span><span class="lang-en">Next featured game</span></span></button>
+        </div>
+      </div>
     </div>
-    <h1>
-      <span class="lang-zh">欢迎来到微光游乐场（Glint Arcade）</span>
-      <span class="lang-en">Welcome to Glint Arcade</span>
-    </h1>
-    <p>
-      <span class="lang-zh">
-        专注手机与电脑双端手感的独立 HTML5 游戏站。每一款作品均经过视觉重构、玩法增强、中英双语与触控适配，点开即玩、自动记录本地最高分。
-      </span>
-      <span class="lang-en">
-        An independent web arcade crafted for smooth mobile touch and desktop play. Every title features unified visuals, gameplay upgrades, bilingual UI, and local high-score saving.
-      </span>
-    </p>
-    <div class="search-row">
-      <input
-        type="search"
-        id="home-search"
-        class="search-input"
-        placeholder="搜索游戏名称、类型或关键词 / Search games..."
-        aria-label="Search games"
-      />
-    </div>
+    <aside class="activity-panel" aria-labelledby="activity-heading">
+      <h2 id="activity-heading">
+        <Icon name="clock" />
+        <span data-quick-title><span class="lang-zh">快速开一局</span><span class="lang-en">Quick Launch</span></span>
+        <span data-recent-title hidden><span class="lang-zh">最近游玩</span><span class="lang-en">Recently Played</span></span>
+      </h2>
+      <p><span data-quick-title><span class="lang-zh">从这两款开始，找到你的节奏。</span><span class="lang-en">Two great places to start.</span></span><span data-recent-title hidden><span class="lang-zh">接着玩，刷新我的最高分。</span><span class="lang-en">Pick up a game. Beat your best.</span></span></p>
+      <div class="activity-list" id="activity-list">
+        {GAMES.map((game) => (
+          <a href={`/play/${game.slug}/`} class="mini-game" data-activity-slug={game.slug} hidden={!starters.includes(game.slug)}>
+            <img src={`/thumbs/${game.slug}.svg`} alt="" width="76" height="52" loading="lazy" />
+            <div class="mini-game-copy">
+              <strong><span class="lang-zh">{game.titleZh}</span><span class="lang-en">{game.titleEn}</span></strong>
+              <small data-starter-caption><span class="lang-zh">{game.difficultyZh}</span><span class="lang-en">{game.difficultyEn}</span></small>
+              <small data-best-caption hidden><Icon name="trophy" width={12} /><span class="lang-zh">最高分 </span><span class="lang-en">Best </span><b data-best-score>0</b></small>
+            </div>
+            <Icon name="chevron-right" width={18} class="mini-arrow" />
+          </a>
+        ))}
+      </div>
+      <div class="activity-stats">
+        <span><strong>20</strong> <span class="lang-zh">款免下载</span><span class="lang-en">free games</span></span>
+        <span><strong>7</strong> <span class="lang-zh">大品类</span><span class="lang-en">genres</span></span>
+        <span><Icon name="all" width={14} /> <span class="lang-zh">双端触控</span><span class="lang-en">touch ready</span></span>
+      </div>
+    </aside>
   </section>
 
-  <nav class="cat-pills" aria-label="Game Categories">
-    <a href="/" class="cat-pill active">
-      🎮 <span class="lang-zh">全部 ({GAMES.length})</span><span class="lang-en">All ({GAMES.length})</span>
-    </a>
-    {CATEGORIES.map((c) => {
-      const count = GAMES.filter((g) => g.category === c.slug).length;
-      return (
-        <a href={`/category/${c.slug}/`} class="cat-pill">
-          {c.icon} <span class="lang-zh">{c.nameZh} ({count})</span>
-          <span class="lang-en">{c.nameEn} ({count})</span>
-        </a>
-      );
-    })}
-  </nav>
-
-  <section id="featured-section">
+  <section id="featured-section" aria-labelledby="featured-title">
     <div class="section-head">
-      <h2>
-        🔥 <span class="lang-zh">人气精选推荐</span><span class="lang-en">Featured Picks</span>
-      </h2>
-      <a href="#all-games">
-        <span class="lang-zh">查看全部 {GAMES.length} 款 →</span>
-        <span class="lang-en">Browse all {GAMES.length} games →</span>
-      </a>
+      <h2 id="featured-title"><Icon name="trophy" /><span class="lang-zh">人气精选</span><span class="lang-en">Featured Picks</span></h2>
+      <div class="section-tools shelf-scroll-controls">
+        <button type="button" class="icon-btn" id="shelf-prev" title="向前浏览 / Previous games" aria-controls="featured-row"><Icon name="chevron-left" /><span class="sr-only"><span class="lang-zh">向前浏览精选</span><span class="lang-en">Previous featured games</span></span></button>
+        <button type="button" class="icon-btn" id="shelf-next" title="向后浏览 / More games" aria-controls="featured-row"><Icon name="chevron-right" /><span class="sr-only"><span class="lang-zh">向后浏览精选</span><span class="lang-en">More featured games</span></span></button>
+      </div>
     </div>
-    <div class="game-grid">
-      {featuredGames.map((game) => <GameCard game={game} />)}
-    </div>
+    <div class="console-row" id="featured-row">{featuredGames.map((game) => <GameCard game={game} />)}</div>
   </section>
 
-  <section id="all-games">
+  <section id="all-games" aria-labelledby="library-title">
     <div class="section-head">
-      <h2>
-        🕹️ <span class="lang-zh">全部 {GAMES.length} 款在线游戏</span>
-        <span class="lang-en">All {GAMES.length} Playable Games</span>
-      </h2>
-      <span id="search-count" style="color:var(--text-muted);font-size:0.9rem;"></span>
+      <h2 id="library-title"><Icon name="all" /><span class="lang-zh">全部 20 款在线游戏</span><span class="lang-en">All 20 Online Games</span></h2>
+      <span id="search-count" class="search-count" role="status" aria-live="polite" aria-atomic="true">20 / 20</span>
     </div>
-    <div class="game-grid" id="all-games-grid">
-      {GAMES.map((game) => <GameCard game={game} />)}
+    <div class="filter-bar">
+      <div class="filter-pills" role="group" aria-label="游戏筛选 / Filter games">
+        {filters.map((filter) => (
+          <button type="button" class="filter-pill" data-filter={filter.value} aria-pressed={filter.value === 'all' ? 'true' : 'false'} aria-controls="all-games-grid"><span class="lang-zh">{filter.zh}</span><span class="lang-en">{filter.en}</span></button>
+        ))}
+      </div>
+      <label for="library-sort" class="sr-only"><span class="lang-zh">游戏排序</span><span class="lang-en">Sort games</span></label>
+      <select id="library-sort" class="sort-control">
+        <option value="default" data-zh="推荐排序" data-en="Recommended">推荐排序</option>
+        <option value="title" data-zh="游戏名称" data-en="Title A–Z">游戏名称</option>
+      </select>
     </div>
-    <p id="search-empty" style="display:none;color:var(--text-muted);margin-top:16px;">
-      <span class="lang-zh">未找到匹配的游戏，换个关键词试试看。</span>
-      <span class="lang-en">No matching games found. Try another keyword.</span>
-    </p>
+    <div class="game-grid" id="all-games-grid">{GAMES.map((game) => <GameCard game={game} />)}</div>
+    <div id="search-empty" class="empty-state" hidden>
+      <p><span class="lang-zh">未找到匹配的游戏，换个关键词试试看。</span><span class="lang-en">No matching games found. Try another keyword.</span></p>
+      <button type="button" class="btn-secondary" id="reset-search"><span class="lang-zh">重置筛选</span><span class="lang-en">Reset filters</span></button>
+    </div>
   </section>
 
   <section>
     <div class="section-head">
-      <h2>
-        📖 <span class="lang-zh">最新原创攻略与开发日志</span>
-        <span class="lang-en">Latest Original Guides &amp; Devlogs</span>
-      </h2>
-      <a href="/blog/">
-        <span class="lang-zh">全部 {BLOG_POSTS.length} 篇文章 →</span>
-        <span class="lang-en">All {BLOG_POSTS.length} articles →</span>
-      </a>
+      <h2><Icon name="blog" /><span class="lang-zh">最新原创攻略与开发日志</span><span class="lang-en">Guides &amp; Devlogs</span></h2>
+      <a href="/blog/"><span class="lang-zh">全部 {BLOG_POSTS.length} 篇</span><span class="lang-en">All {BLOG_POSTS.length} articles</span><Icon name="chevron-right" width={16} /></a>
     </div>
-    <div class="blog-grid">
-      {BLOG_POSTS.slice(0, 4).map((post) => (
-        <a href={`/blog/${post.slug}/`} class="blog-card">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-            <span class="tag">
-              <span class="lang-zh">{post.tagZh}</span>
-              <span class="lang-en">{post.tagEn}</span>
-            </span>
-            <span class="blog-date">{post.date}</span>
-          </div>
-          <h3>
-            <span class="lang-zh">{post.titleZh}</span>
-            <span class="lang-en">{post.titleEn}</span>
-          </h3>
-          <p>
-            <span class="lang-zh">{post.summaryZh}</span>
-            <span class="lang-en">{post.summaryEn}</span>
-          </p>
-        </a>
-      ))}
-    </div>
+    <div class="blog-grid editorial-grid">{BLOG_POSTS.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4).map((post) => <BlogCard post={post} />)}</div>
   </section>
-
-  <script is:inline>
-    (function () {
-      const input = document.getElementById('home-search');
-      const grid = document.getElementById('all-games-grid');
-      const featured = document.getElementById('featured-section');
-      const countEl = document.getElementById('search-count');
-      const emptyEl = document.getElementById('search-empty');
-      if (!input || !grid) return;
-
-      const cards = Array.from(grid.querySelectorAll('[data-game-card]'));
-      input.addEventListener('input', () => {
-        const q = input.value.trim().toLowerCase();
-        let visible = 0;
-        for (const card of cards) {
-          const hay = card.getAttribute('data-search') || '';
-          const match = !q || hay.includes(q);
-          card.style.display = match ? '' : 'none';
-          if (match) visible++;
-        }
-        if (featured) featured.style.display = q ? 'none' : '';
-        if (countEl) countEl.textContent = q ? `${visible} / ${cards.length}` : '';
-        if (emptyEl) emptyEl.style.display = visible === 0 ? 'block' : 'none';
-      });
-    })();
+  <script>
+    import '../scripts/home';
   </script>
 </BaseLayout>

@@ -1,26 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 225">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#1e1b4b"/>
-      <stop offset="100%" stop-color="#0b1220"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="50%" cy="42%" r="55%">
-      <stop offset="0%" stop-color="#fb923c" stop-opacity="0.28"/>
-      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <rect width="400" height="225" fill="url(#bg)"/>
-  <rect width="400" height="225" fill="url(#glow)"/>
-  
-      <circle cx="265" cy="64" r="24" fill="#fbbf24"/>
-      <circle cx="135" cy="68" r="18" fill="#e2e8f0" opacity="0.25"/>
-      <line x1="70" y1="142" x2="330" y2="142" stroke="#10b981" stroke-width="5"/>
-      <rect x="126" y="106" width="28" height="32" rx="8" fill="#f8fafc"/>
-      <polygon points="240,140 256,104 272,140" fill="#f43f5e"/>
-    
-  <rect x="0" y="172" width="400" height="53" fill="#070c18" fill-opacity="0.86"/>
-  <text x="20" y="198" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="18" font-weight="800">昼夜疾跑</text>
-  <text x="20" y="216" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="12" font-weight="700" letter-spacing="1.2">SOLSTICE DASH</text>
-  <circle cx="372" cy="198" r="14" fill="#fb923c"/>
-  <polygon points="368,191 380,198 368,205" fill="#0b1220"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" width="400" height="250">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffc16e"/><stop offset="1" stop-color="#7764a5"/></linearGradient><linearGradient id="road" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#5c5460"/><stop offset="1" stop-color="#30293f"/></linearGradient><filter id="shadow" x="-40%" y="-40%" width="180%" height="200%"><feDropShadow dx="0" dy="5" stdDeviation="3" flood-color="#000" flood-opacity=".35"/></filter><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<rect x="0" y="0" width="400" height="250" rx="0" fill="url(#bg)" /><path d="M222 0h178v250H180Z" fill="#3e456f" opacity=".5"/><circle cx="91" cy="66" r="34" fill="#ffe4a2" /><circle cx="328" cy="43" r="14" fill="#e4dbef" /><circle cx="335" cy="38" r="13" fill="#70628d" /><path d="M0 129q61-45 130 0t135-1 135-5v127H0Z" fill="#be8b69" /><path d="M0 150q68-47 142-8t130-3 128 1v110H0Z" fill="#596b64" /><path d="M177 130h49l150 120H25Z" fill="url(#road)" /><path d="M201 137 202 151m0 12 2 24m0 20 2 38" fill="none" stroke="#ffe7b3" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" /><path d="M174 140 51 250M233 140l124 110" fill="none" stroke="#efba81" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /><g transform="translate(207 120) rotate(13)">
+      <ellipse rx="48" ry="54" fill="#a5f6e1" opacity=".08"/><ellipse rx="44" ry="51" fill="none" stroke="#8ffff0" stroke-width="2" opacity=".8"/>
+      <circle cx="4" cy="-35" r="10" fill="#202b37"/><path d="M0-24-10 9 8 11 17-14Z" fill="#253340"/>
+      <path d="m-4 9-24 16-19-7M8 9l22 21 16-3M-1-18-23-12-32-25m40 8 20-13 13 11" fill="none" stroke="#202b37" stroke-width="8" stroke-linecap="round"/>
+      <path d="m0-22 11 6" stroke="#f2c96d" stroke-width="4"/></g><path d="M0 94h-20" fill="none" stroke="#fff4cb" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity=".5"/><path d="M67 104h-30" fill="none" stroke="#fff4cb" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity=".5"/><path d="M134 114h-40" fill="none" stroke="#fff4cb" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity=".5"/><path d="M201 124h-50" fill="none" stroke="#fff4cb" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity=".5"/><path d="M268 134h-20" fill="none" stroke="#fff4cb" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity=".5"/><path d="M335 144h-30" fill="none" stroke="#fff4cb" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity=".5"/><path d="M2 154h-40" fill="none" stroke="#fff4cb" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity=".5"/><path d="M69 164h-50" fill="none" stroke="#fff4cb" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity=".5"/><path d="M136 174h-20" fill="none" stroke="#fff4cb" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity=".5"/><path d="M203 184h-30" fill="none" stroke="#fff4cb" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity=".5"/><path d="M270 194h-40" fill="none" stroke="#fff4cb" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity=".5"/><path d="M337 204h-50" fill="none" stroke="#fff4cb" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity=".5"/><path d="M4 214h-20" fill="none" stroke="#fff4cb" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity=".5"/><path d="M71 224h-30" fill="none" stroke="#fff4cb" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity=".5"/><rect x="280" y="186" width="25" height="33" rx="3" fill="#a68b72" /><path d="M287 190v24" fill="none" stroke="#fbdba6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
 </svg>

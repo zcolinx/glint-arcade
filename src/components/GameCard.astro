@@ -1,6 +1,7 @@
 ---
 import type { GameEntry } from '../data/games';
 import { getCategory } from '../data/categories';
+import Icon from './Icon.astro';
 
 interface Props {
   game: GameEntry;
@@ -14,27 +15,30 @@ const cat = getCategory(game.category);
   href={`/play/${game.slug}/`}
   class="game-card"
   data-game-card
+  data-slug={game.slug}
+  data-category={game.category}
+  data-featured={String(game.featured)}
+  data-title-zh={game.titleZh}
+  data-title-en={game.titleEn}
   data-search={`${game.titleZh} ${game.titleEn} ${game.taglineZh} ${game.taglineEn} ${cat?.nameZh ?? ''} ${cat?.nameEn ?? ''}`.toLowerCase()}
 >
-  <img
+  <div class="cartridge-art">
+    <img
     src={`/thumbs/${game.slug}.svg`}
     alt={`${game.titleZh} (${game.titleEn})`}
     width="400"
-    height="225"
+    height="250"
     loading="lazy"
     class="game-card-thumb"
-  />
+    />
+      <span class="category-badge" style={`--genre-fill:var(--${game.category})`}>
+        <Icon name={game.category} width={14} />
+        <span class="lang-zh">{cat?.nameZh}</span>
+        <span class="lang-en">{cat?.nameEn}</span>
+      </span>
+      <span class="cartridge-play" aria-hidden="true">PLAY <Icon name="play" width={12} /></span>
+  </div>
   <div class="game-card-body">
-    <div class="game-card-meta">
-      <span class="tag">
-        <span class="lang-zh">{cat?.icon} {cat?.nameZh}</span>
-        <span class="lang-en">{cat?.icon} {cat?.nameEn}</span>
-      </span>
-      <span>
-        <span class="lang-zh">{game.difficultyZh}</span>
-        <span class="lang-en">{game.difficultyEn}</span>
-      </span>
-    </div>
     <h3>
       <span class="lang-zh">{game.titleZh}</span>
       <span class="lang-en">{game.titleEn}</span>
@@ -43,5 +47,8 @@ const cat = getCategory(game.category);
       <span class="lang-zh">{game.taglineZh}</span>
       <span class="lang-en">{game.taglineEn}</span>
     </p>
+    <span class="game-difficulty">
+      <Icon name="trophy" width={12} /><span class="lang-zh">{game.difficultyZh}</span><span class="lang-en">{game.difficultyEn}</span>
+    </span>
   </div>
 </a>

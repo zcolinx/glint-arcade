@@ -1,0 +1,80 @@
+/*
+ * Adapted from rampstackco/game-console-ui-theme (MIT License).
+ * Copyright (c) 2026 RampStack Co.
+ * Full upstream license: /licenses/game-console-ui-theme.txt
+ */
+:root {
+  color-scheme: dark;
+  --bg: #101216;
+  --bg-scene: #171b21;
+  --bg-card: #1c2128;
+  --bg-raised: #272f39;
+  --bg-chrome: #0b0d10;
+  --text: #f4f6f8;
+  --text-soft: #d2d8e0;
+  --text-muted: #9aa4b2;
+  --border: #2e3640;
+  --border-strong: #677382;
+  --accent: #f4b64a;
+  --accent-ink: #16120a;
+  --accent-soft: rgba(244, 182, 74, 0.16);
+  --link: #f4b64a;
+  --puzzle: #15314b;
+  --merge: #3f2d10;
+  --runner: #153824;
+  --shooter: #421d24;
+  --physics: #1d2f44;
+  --card: #14362e;
+  --word: #312147;
+  --badge-ink: #f4f6f8;
+  --art-ink: #f4f6f8;
+  --art-muted: #d2d8e0;
+  --art-cta: #f4b64a;
+  --art-cta-ink: #16120a;
+  --radius: 8px;
+  --max-w: 1440px;
+  --duration: 140ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --z-sticky: 20;
+  --z-skip: 40;
+  /* Compatibility for preserved editorial markup. */
+  --gold: var(--link);
+  --gold-soft: var(--accent-soft);
+  --bg-elev: var(--bg-card);
+  --bg-hover: var(--bg-raised);
+}
+html[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f3f1eb;
+  --bg-scene: #eae6dc;
+  --bg-card: #ffffff;
+  --bg-raised: #f7f5f0;
+  --bg-chrome: #e7e3d8;
+  --text: #12151c;
+  --text-soft: #2e3744;
+  --text-muted: #525d6d;
+  --border: #d5cfc2;
+  --border-strong: #6c7685;
+  --accent: #c97a00;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(201, 122, 0, 0.13);
+  --link: #895000;
+  --puzzle: #dcebf7;
+  --merge: #f6e5be;
+  --runner: #dceedd;
+  --shooter: #f8dfe3;
+  --physics: #dfe9f6;
+  --card: #d8eee7;
+  --word: #eae0f5;
+  --badge-ink: #1c2531;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --duration: 0ms; }
+}

@@ -1,27 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 225">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#062c22"/>
-      <stop offset="100%" stop-color="#0b1220"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="50%" cy="42%" r="55%">
-      <stop offset="0%" stop-color="#10b981" stop-opacity="0.28"/>
-      <stop offset="100%" stop-color="#fbbf24" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <rect width="400" height="225" fill="url(#bg)"/>
-  <rect width="400" height="225" fill="url(#glow)"/>
-  
-      <rect x="112" y="46" width="56" height="80" rx="8" fill="#f8fafc"/>
-      <text x="140" y="96" text-anchor="middle" fill="#0f172a" font-size="34" font-weight="800">♠</text>
-      <rect x="172" y="56" width="56" height="80" rx="8" fill="#f8fafc" stroke="#10b981" stroke-width="2"/>
-      <text x="200" y="106" text-anchor="middle" fill="#e11d48" font-size="34" font-weight="800">♥</text>
-      <rect x="232" y="46" width="56" height="80" rx="8" fill="#f8fafc"/>
-      <text x="260" y="96" text-anchor="middle" fill="#0f172a" font-size="34" font-weight="800">♣</text>
-    
-  <rect x="0" y="172" width="400" height="53" fill="#070c18" fill-opacity="0.86"/>
-  <text x="20" y="198" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="18" font-weight="800">翡翠接龙</text>
-  <text x="20" y="216" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="12" font-weight="700" letter-spacing="1.2">EMERALD SOLITAIRE</text>
-  <circle cx="372" cy="198" r="14" fill="#10b981"/>
-  <polygon points="368,191 380,198 368,205" fill="#0b1220"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" width="400" height="250">
+<defs><radialGradient id="bg"><stop stop-color="#21775b"/><stop offset="1" stop-color="#0b3b35"/></radialGradient><linearGradient id="ivory" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fffdf2"/><stop offset="1" stop-color="#e9e5d6"/></linearGradient><filter id="shadow" x="-40%" y="-40%" width="180%" height="200%"><feDropShadow dx="0" dy="5" stdDeviation="3" flood-color="#000" flood-opacity=".35"/></filter><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<rect x="0" y="0" width="400" height="250" rx="0" fill="url(#bg)" /><path d="M0 0h400" fill="none" stroke="#d2f4be" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round" opacity=".04"/><path d="M0 20h400" fill="none" stroke="#d2f4be" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round" opacity=".04"/><path d="M0 40h400" fill="none" stroke="#d2f4be" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round" opacity=".04"/><path d="M0 60h400" fill="none" stroke="#d2f4be" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round" opacity=".04"/><path d="M0 80h400" fill="none" stroke="#d2f4be" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round" opacity=".04"/><path d="M0 100h400" fill="none" stroke="#d2f4be" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round" opacity=".04"/><path d="M0 120h400" fill="none" stroke="#d2f4be" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round" opacity=".04"/><path d="M0 140h400" fill="none" stroke="#d2f4be" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round" opacity=".04"/><path d="M0 160h400" fill="none" stroke="#d2f4be" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round" opacity=".04"/><path d="M0 180h400" fill="none" stroke="#d2f4be" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round" opacity=".04"/><path d="M0 200h400" fill="none" stroke="#d2f4be" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round" opacity=".04"/><path d="M0 220h400" fill="none" stroke="#d2f4be" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round" opacity=".04"/><path d="M0 240h400" fill="none" stroke="#d2f4be" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round" opacity=".04"/><path d="M0 260h400" fill="none" stroke="#d2f4be" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round" opacity=".04"/><path d="M20 20h360v210H20Z" fill="none" stroke="#60a185" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity=".4"/><g transform="translate(125 140) rotate(-24)" filter="url(#shadow)">
+          <rect x="-51" y="-85" width="104" height="166" rx="7" fill="url(#ivory)" stroke="#fff7de" stroke-width="1"/>
+          <rect x="-45" y="-79" width="92" height="154" rx="4" fill="none" stroke="#cfcbb7" stroke-width=".6"/>
+          <text x="-32" y="-54" fill="#1b3941" font-family="system-ui,sans-serif" font-size="22" font-weight="800" text-anchor="middle" >A</text>
+          <g transform="translate(-32 -34) scale(0.44)"><path d="M0-17C-4-10-16-5-16 3A8 8 0 0 0-2 9L-6 17H6L2 9A8 8 0 0 0 16 3C16-5 4-10 0-17Z" fill="#1b3941" /></g><g transform="translate(2 1) scale(1.25)"><path d="M0-17C-4-10-16-5-16 3A8 8 0 0 0-2 9L-6 17H6L2 9A8 8 0 0 0 16 3C16-5 4-10 0-17Z" fill="#1b3941" /></g>
+          <text x="33" y="62" fill="#1b3941" font-family="system-ui,sans-serif" font-size="20" font-weight="800" text-anchor="middle" transform="rotate(180 33 54)">A</text>
+        </g><g transform="translate(174 132) rotate(-8)" filter="url(#shadow)">
+          <rect x="-51" y="-85" width="104" height="166" rx="7" fill="url(#ivory)" stroke="#fff7de" stroke-width="1"/>
+          <rect x="-45" y="-79" width="92" height="154" rx="4" fill="none" stroke="#cfcbb7" stroke-width=".6"/>
+          <text x="-32" y="-54" fill="#b7414f" font-family="system-ui,sans-serif" font-size="22" font-weight="800" text-anchor="middle" >K</text>
+          <g transform="translate(-32 -34) scale(0.44)"><path d="M0 16C-4 8-17 2-17-7a9 9 0 0 1 17-4A9 9 0 0 1 17-7C17 2 4 8 0 16Z" fill="#b7414f" /></g><g transform="translate(2 1) scale(1.25)"><path d="M0 16C-4 8-17 2-17-7a9 9 0 0 1 17-4A9 9 0 0 1 17-7C17 2 4 8 0 16Z" fill="#b7414f" /></g>
+          <text x="33" y="62" fill="#b7414f" font-family="system-ui,sans-serif" font-size="20" font-weight="800" text-anchor="middle" transform="rotate(180 33 54)">K</text>
+        </g><g transform="translate(223 132) rotate(8)" filter="url(#shadow)">
+          <rect x="-51" y="-85" width="104" height="166" rx="7" fill="url(#ivory)" stroke="#fff7de" stroke-width="1"/>
+          <rect x="-45" y="-79" width="92" height="154" rx="4" fill="none" stroke="#cfcbb7" stroke-width=".6"/>
+          <text x="-32" y="-54" fill="#1b3941" font-family="system-ui,sans-serif" font-size="22" font-weight="800" text-anchor="middle" >Q</text>
+          <g transform="translate(-32 -34) scale(0.44)"><path d="M-2 4a9 9 0 1 1-5-13 9 9 0 1 1 14 0A9 9 0 1 1 2 4L6 17H-6Z" fill="#1b3941" /></g><g transform="translate(2 1) scale(1.25)"><path d="M-2 4a9 9 0 1 1-5-13 9 9 0 1 1 14 0A9 9 0 1 1 2 4L6 17H-6Z" fill="#1b3941" /></g>
+          <text x="33" y="62" fill="#1b3941" font-family="system-ui,sans-serif" font-size="20" font-weight="800" text-anchor="middle" transform="rotate(180 33 54)">Q</text>
+        </g><g transform="translate(272 140) rotate(24)" filter="url(#shadow)">
+          <rect x="-51" y="-85" width="104" height="166" rx="7" fill="url(#ivory)" stroke="#fff7de" stroke-width="1"/>
+          <rect x="-45" y="-79" width="92" height="154" rx="4" fill="none" stroke="#cfcbb7" stroke-width=".6"/>
+          <text x="-32" y="-54" fill="#b7414f" font-family="system-ui,sans-serif" font-size="22" font-weight="800" text-anchor="middle" >J</text>
+          <g transform="translate(-32 -34) scale(0.44)"><path d="M0-18 14 0 0 18-14 0Z" fill="#b7414f" /></g><g transform="translate(2 1) scale(1.25)"><path d="M0-18 14 0 0 18-14 0Z" fill="#b7414f" /></g>
+          <text x="33" y="62" fill="#b7414f" font-family="system-ui,sans-serif" font-size="20" font-weight="800" text-anchor="middle" transform="rotate(180 33 54)">J</text>
+        </g><path d="M41 74h10M46 69v10" fill="none" stroke="#b8e4c2" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /><circle cx="352" cy="205" r="13" fill="#276b53" stroke="#b7cb8a" stroke-width="2"/><circle cx="352" cy="205" r="8" fill="none" stroke="#b7cb8a" stroke-width="1"/>
 </svg>

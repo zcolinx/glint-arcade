@@ -1,26 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 225">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0f172a"/>
-      <stop offset="100%" stop-color="#0b1220"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="50%" cy="42%" r="55%">
-      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.28"/>
-      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <rect width="400" height="225" fill="url(#bg)"/>
-  <rect width="400" height="225" fill="url(#glow)"/>
-  
-      <rect x="92" y="136" width="84" height="14" rx="7" fill="#334155"/>
-      <rect x="220" y="96" width="84" height="14" rx="7" fill="#334155"/>
-      <path d="M135 128 Q185 45 242 84" fill="none" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
-      <polygon points="248,66 266,86 240,94" fill="#fbbf24"/>
-      <circle cx="135" cy="120" r="11" fill="#f8fafc"/>
-    
-  <rect x="0" y="172" width="400" height="53" fill="#070c18" fill-opacity="0.86"/>
-  <text x="20" y="198" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="18" font-weight="800">一指跃刃</text>
-  <text x="20" y="216" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="12" font-weight="700" letter-spacing="1.2">BLADE LEAP</text>
-  <circle cx="372" cy="198" r="14" fill="#38bdf8"/>
-  <polygon points="368,191 380,198 368,205" fill="#0b1220"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" width="400" height="250">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#e06b57"/><stop offset="1" stop-color="#692847"/></linearGradient><linearGradient id="slash" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#caffff"/><stop offset="1" stop-color="#27b8d0"/></linearGradient><filter id="shadow" x="-40%" y="-40%" width="180%" height="200%"><feDropShadow dx="0" dy="5" stdDeviation="3" flood-color="#000" flood-opacity=".35"/></filter><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<rect x="0" y="0" width="400" height="250" rx="0" fill="url(#bg)" /><circle cx="293" cy="73" r="47" fill="#ffd0a0" opacity=".85"/><path d="M0 179 48 101 94 152 164 69 249 179 310 125 400 197v53H0Z" fill="#8c4057" /><path d="M0 203 58 164 119 207 193 155 290 215 360 155 400 189v61H0Z" fill="#4a2b44" /><path d="M-12 0l15 250m-13-160 21-12m-18 67-20-8m27 74 22-10" fill="none" stroke="#342b3d" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/><path d="M58 0l15 250m-13-160 21-12m-18 67-20-8m27 74 22-10" fill="none" stroke="#342b3d" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/><path d="M128 0l15 250m-13-160 21-12m-18 67-20-8m27 74 22-10" fill="none" stroke="#342b3d" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/><path d="M198 0l15 250m-13-160 21-12m-18 67-20-8m27 74 22-10" fill="none" stroke="#342b3d" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/><path d="M268 0l15 250m-13-160 21-12m-18 67-20-8m27 74 22-10" fill="none" stroke="#342b3d" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/><path d="M338 0l15 250m-13-160 21-12m-18 67-20-8m27 74 22-10" fill="none" stroke="#342b3d" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/><path d="M408 0l15 250m-13-160 21-12m-18 67-20-8m27 74 22-10" fill="none" stroke="#342b3d" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/><path d="M0 214h104l-7 18H0ZM145 178h84l-9 17h-72ZM287 145h115v20H282Z" fill="#161c2c" /><path d="M0 214h104m42-36h82m60-33h113" fill="none" stroke="#f1a27d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /><g transform="translate(198 109) rotate(-20)">
+      <circle cx="1" cy="-26" r="12" fill="#161c2c"/><path d="M-10-32 9-31 17-26 8-22H-12Z" fill="#273148"/><path d="M7-28h8" stroke="#66f2ef" stroke-width="2"/>
+      <path d="M-7-15 13-15 18 16-6 22-18 10Z" fill="#161c2c"/><path d="m-4 15-28 24-20-3m61-21 17 22 27 4M-10-8-35-4-48-17m60 7 28-20 18 7" fill="none" stroke="#161c2c" stroke-width="9" stroke-linecap="round"/>
+      <path d="M-9-18Q-46-38-66-21" fill="none" stroke="#ffb467" stroke-width="6"/><path d="m39-27 33-13" stroke="#ddfaff" stroke-width="3"/></g><path d="M120 161Q216 205 291 69" fill="none" stroke="#51e3ef" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" opacity=".2"/><path d="M116 156Q222 192 291 69" fill="none" stroke="#a3ffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /><path d="M126 184l-8 5" fill="none" stroke="#7debf3" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /><path d="M145 175l-8 5" fill="none" stroke="#7debf3" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /><path d="M164 166l-8 5" fill="none" stroke="#7debf3" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /><path d="M183 157l-8 5" fill="none" stroke="#7debf3" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /><path d="M202 148l-8 5" fill="none" stroke="#7debf3" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /><path d="M221 139l-8 5" fill="none" stroke="#7debf3" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /><path d="M240 130l-8 5" fill="none" stroke="#7debf3" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
 </svg>

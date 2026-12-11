@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 
-const distDir = path.resolve('dist');
+const distDir = path.resolve(process.argv[2] || 'dist');
 const gamesDir = path.join(distDir, 'games');
 const EXPECTED_SLUGS = [
   'hex-fox-trap', 'void-grid', 'fair-sweeper', 'prism-orb', 'amber-merge',

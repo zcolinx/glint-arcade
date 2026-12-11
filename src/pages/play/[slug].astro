@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import GameCard from '../../components/GameCard.astro';
+import Icon from '../../components/Icon.astro';
 import { GAMES, getGame } from '../../data/games';
 import { getCategory } from '../../data/categories';
 
@@ -18,6 +19,8 @@ const cat = getCategory(game.category)!;
 const related = GAMES.filter((g) => g.slug !== game.slug && g.category === game.category)
   .concat(GAMES.filter((g) => g.slug !== game.slug && g.category !== game.category))
   .slice(0, 4);
+const upNext = GAMES.filter((g) => g.slug !== game.slug && g.category === game.category)
+  .concat(GAMES.filter((g) => g.slug !== game.slug && g.category !== game.category)).slice(0, 6);
 
 const videoGameSchema = {
   '@context': 'https://schema.org',
@@ -53,6 +56,7 @@ const videoGameSchema = {
   ogType="article"
   jsonLd={videoGameSchema}
 >
+  <h1 class="sr-only"><span class="lang-zh">{game.titleZh}</span><span class="lang-en">{game.titleEn}</span></h1>
   <nav class="breadcrumb" aria-label="Breadcrumb">
     <a href="/"><span class="lang-zh">首页</span><span class="lang-en">Home</span></a>
     <span>/</span>
@@ -64,6 +68,7 @@ const videoGameSchema = {
   </nav>
 
   <div class="play-layout">
+    <div class="theater-stage">
     <section class="player-shell" aria-label="Game Viewport">
       <div class="player-frame-wrap" id="game-wrap">
         <iframe
@@ -76,35 +81,57 @@ const videoGameSchema = {
         ></iframe>
       </div>
       <div class="player-bar">
-        <div>
+        <div class="player-title">
           <strong style="font-size:1.1rem;">
             <span class="lang-zh">{game.titleZh}</span>
             <span class="lang-en">{game.titleEn}</span>
           </strong>
-          <span class="tag" style="margin-left:8px;">
-            <span class="lang-zh">{cat.icon} {cat.nameZh}</span>
-            <span class="lang-en">{cat.icon} {cat.nameEn}</span>
+          <span class="category-badge" style={`--genre-fill:var(--${cat.slug})`}>
+            <Icon name={cat.slug} width={14} />
+            <span class="lang-zh">{cat.nameZh}</span>
+            <span class="lang-en">{cat.nameEn}</span>
           </span>
         </div>
         <div class="player-actions">
           <button type="button" id="btn-fullscreen" class="btn-primary">
-            ⛶ <span class="lang-zh">全屏畅玩</span><span class="lang-en">Fullscreen</span>
+            <Icon name="fullscreen" width={18} /> <span class="lang-zh">全屏畅玩</span><span class="lang-en">Fullscreen</span>
+          </button>
+          <button type="button" id="btn-theater" class="btn-secondary" aria-pressed="false">
+            <Icon name="theater" width={18} /><span class="lang-zh">剧场宽屏</span><span class="lang-en">Theater</span>
           </button>
           <a href={`/games/${game.slug}/`} target="_blank" rel="noopener" class="btn-secondary">
-            ↗ <span class="lang-zh">新窗口打开</span><span class="lang-en">Open Direct</span>
+            <Icon name="external" width={18} /> <span class="lang-zh">新窗口打开</span><span class="lang-en">Open Direct</span>
           </a>
         </div>
       </div>
     </section>
+    <aside class="up-next">
+      <h2><Icon name="play" width={18} /><span class="lang-zh">接下来玩</span><span class="lang-en">Up Next</span></h2>
+      <div class="up-next-list">
+        {upNext.map((item) => {
+          const genre = getCategory(item.category)!;
+          return (
+            <a href={`/play/${item.slug}/`} class="mini-game">
+              <img src={`/thumbs/${item.slug}.svg`} alt="" width="84" height="56" loading="lazy" />
+              <div class="mini-game-copy">
+                <strong><span class="lang-zh">{item.titleZh}</span><span class="lang-en">{item.titleEn}</span></strong>
+                <span class="category-badge" style={`--genre-fill:var(--${genre.slug})`}><Icon name={genre.slug} width={12} /><span class="lang-zh">{genre.nameZh}</span><span class="lang-en">{genre.nameEn}</span></span>
+              </div>
+            </a>
+          );
+        })}
+      </div>
+    </aside>
+    </div>
 
     <!-- Reserved ad layout container (inactive: no ad scripts or ad units loaded) -->
     <div class="ad-slot-reserve" data-slot="below-player" aria-hidden="true"></div>
 
     <article class="content-card">
-      <h1>
+      <h2 class="guide-heading">
         <span class="lang-zh">{game.titleZh} — 游戏介绍与高分攻略</span>
         <span class="lang-en">{game.titleEn} — Overview, Controls &amp; Strategy Guide</span>
-      </h1>
+      </h2>
 
       <div class="info-grid">
         <div class="info-box">
@@ -174,17 +201,31 @@ const videoGameSchema = {
     </section>
   </div>
 
-  <script is:inline>
+  <script is:inline define:vars={{ gameSlug: game.slug, gameSlugs: GAMES.map((g) => g.slug) }}>
     (function () {
       const btn = document.getElementById('btn-fullscreen');
       const wrap = document.getElementById('game-wrap');
       const frame = document.getElementById('game-iframe');
+      const theater = document.getElementById('btn-theater');
+      try {
+        const raw = JSON.parse(localStorage.getItem('glint_arcade_v1_recent') || '[]');
+        const previous = Array.isArray(raw) ? raw.filter((s) => typeof s === 'string' && gameSlugs.includes(s)) : [];
+        localStorage.setItem('glint_arcade_v1_recent', JSON.stringify([...new Set([gameSlug, ...previous])].slice(0, 5)));
+      } catch (_) {
+        try { localStorage.setItem('glint_arcade_v1_recent', JSON.stringify([gameSlug])); } catch (_) {}
+      }
+      if (theater) theater.addEventListener('click', () => {
+        const expanded = document.body.classList.toggle('theater-mode');
+        theater.setAttribute('aria-pressed', String(expanded));
+      });
       if (btn && wrap) {
-        btn.addEventListener('click', () => {
-          if (document.fullscreenElement) {
-            document.exitFullscreen?.();
-          } else {
-            wrap.requestFullscreen?.();
+        btn.addEventListener('click', async () => {
+          try {
+            if (document.fullscreenElement) await document.exitFullscreen?.();
+            else if (wrap.requestFullscreen) await wrap.requestFullscreen();
+            else theater?.click();
+          } catch (_) {
+            if (!document.body.classList.contains('theater-mode')) theater?.click();
           }
         });
       }
@@ -192,7 +233,7 @@ const videoGameSchema = {
         frame.addEventListener('load', () => {
           const curLang = document.documentElement.dataset.lang || 'zh';
           try {
-            frame.contentWindow?.postMessage({ type: 'glint-set-lang', lang: curLang }, '*');
+            frame.contentWindow?.postMessage({ type: 'glint-set-lang', lang: curLang }, location.origin);
           } catch (_) {}
         });
       }

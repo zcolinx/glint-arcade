@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import GameCard from '../../components/GameCard.astro';
+import Icon from '../../components/Icon.astro';
 import { CATEGORIES, getCategory } from '../../data/categories';
 import { getGamesByCategory } from '../../data/games';
 
@@ -28,37 +29,28 @@ const games = getGamesByCategory(cat.slug);
     <span><span class="lang-zh">{cat.nameZh}</span><span class="lang-en">{cat.nameEn}</span></span>
   </nav>
 
-  <section class="hero">
-    <div class="hero-badge">
-      {cat.icon} <span class="lang-zh">游戏分类 · 共 {games.length} 款</span>
-      <span class="lang-en">Category · {games.length} Games</span>
-    </div>
+  <section class="category-header">
+    <div class="category-emblem" style={`--genre-fill:var(--${cat.slug})`}><Icon name={cat.slug} width={28} /></div>
+    <div>
     <h1>
       <span class="lang-zh">{cat.nameZh}小游戏</span>
       <span class="lang-en">{cat.nameEn} Games</span>
+      <span class="tag"><span class="lang-zh">共 {games.length} 款</span><span class="lang-en">{games.length} games</span></span>
     </h1>
     <p>
       <span class="lang-zh">{cat.descZh}</span>
       <span class="lang-en">{cat.descEn}</span>
     </p>
+    </div>
+    <a href="#category-guide"><Icon name="blog" width={16} /><span class="lang-zh">分类指南</span><span class="lang-en">Genre guide</span></a>
   </section>
 
-  <nav class="cat-pills" aria-label="All Categories">
-    <a href="/" class="cat-pill">
-      🎮 <span class="lang-zh">全部</span><span class="lang-en">All</span>
-    </a>
-    {CATEGORIES.map((c) => (
-      <a href={`/category/${c.slug}/`} class={`cat-pill ${c.slug === cat.slug ? 'active' : ''}`}>
-        {c.icon} <span class="lang-zh">{c.nameZh}</span><span class="lang-en">{c.nameEn}</span>
-      </a>
-    ))}
-  </nav>
-
+  <h2 class="sr-only"><span class="lang-zh">本分类游戏</span><span class="lang-en">Games in this category</span></h2>
   <div class="game-grid">
     {games.map((game) => <GameCard game={game} />)}
   </div>
 
-  <section class="content-card" style="margin-top:24px;">
+  <section class="content-card" id="category-guide" style="margin-top:24px;">
     <h2>
       <span class="lang-zh">{cat.guideTitleZh}</span>
       <span class="lang-en">{cat.guideTitleEn}</span>

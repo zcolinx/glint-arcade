@@ -1,26 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 225">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0c1e38"/>
-      <stop offset="100%" stop-color="#0b1220"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="50%" cy="42%" r="55%">
-      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.28"/>
-      <stop offset="100%" stop-color="#e0f2fe" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <rect width="400" height="225" fill="url(#bg)"/>
-  <rect width="400" height="225" fill="url(#glow)"/>
-  
-      <polygon points="80,152 170,50 230,50 320,152" fill="#1e3a5f"/>
-      <polygon points="118,152 182,50 218,50 282,152" fill="#38bdf8" fill-opacity="0.28"/>
-      <circle cx="200" cy="122" r="24" fill="#f8fafc"/>
-      <polygon points="135,124 148,92 161,124" fill="#10b981"/>
-      <polygon points="246,112 257,84 268,112" fill="#10b981"/>
-    
-  <rect x="0" y="172" width="400" height="53" fill="#070c18" fill-opacity="0.86"/>
-  <text x="20" y="198" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="18" font-weight="800">冰川滚球</text>
-  <text x="20" y="216" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="12" font-weight="700" letter-spacing="1.2">GLACIER ROLL</text>
-  <circle cx="372" cy="198" r="14" fill="#38bdf8"/>
-  <polygon points="368,191 380,198 368,205" fill="#0b1220"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" width="400" height="250">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#54b6e2"/><stop offset="1" stop-color="#dbf6ff"/></linearGradient><linearGradient id="snow" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f6fcff"/><stop offset="1" stop-color="#8bcbeb"/></linearGradient><radialGradient id="ball"><stop stop-color="#edffff"/><stop offset="1" stop-color="#3d8bbd"/></radialGradient><filter id="shadow" x="-40%" y="-40%" width="180%" height="200%"><feDropShadow dx="0" dy="5" stdDeviation="3" flood-color="#000" flood-opacity=".35"/></filter><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<rect x="0" y="0" width="400" height="250" rx="0" fill="url(#bg)" /><circle cx="319" cy="37" r="20" fill="#fff5c7" /><path d="M0 137 81 27 143 112 215 39 302 136 370 62 400 108v142H0Z" fill="#97c7e1" /><path d="m81 27-23 61 24-12 19 6Zm134 12-35 57 37-17 28 11Z" fill="#eefbff" /><path d="M182 89h37l164 161H-16Z" fill="url(#snow)" /><path d="M186 112 81 250M207 112l73 138" fill="none" stroke="#71b4db" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/><g transform="translate(41 202) scale(1.2)"><ellipse cy="4" rx="16" ry="4" fill="#2c6995" opacity=".2"/><path d="M-3-3V-53H3V-3Z" fill="#54809a"/><path d="M0-64-19-25h12L-24-8h48L7-25h12Z" fill="#1b6c77"/><path d="M0-64-5-30-19-25H-8L-24-8-3-14Z" fill="#b5eee8"/></g><g transform="translate(325 166) scale(0.8)"><ellipse cy="4" rx="16" ry="4" fill="#2c6995" opacity=".2"/><path d="M-3-3V-53H3V-3Z" fill="#54809a"/><path d="M0-64-19-25h12L-24-8h48L7-25h12Z" fill="#1b6c77"/><path d="M0-64-5-30-19-25H-8L-24-8-3-14Z" fill="#b5eee8"/></g><g transform="translate(121 126) scale(0.45)"><ellipse cy="4" rx="16" ry="4" fill="#2c6995" opacity=".2"/><path d="M-3-3V-53H3V-3Z" fill="#54809a"/><path d="M0-64-19-25h12L-24-8h48L7-25h12Z" fill="#1b6c77"/><path d="M0-64-5-30-19-25H-8L-24-8-3-14Z" fill="#b5eee8"/></g><g transform="translate(277 117) scale(0.35)"><ellipse cy="4" rx="16" ry="4" fill="#2c6995" opacity=".2"/><path d="M-3-3V-53H3V-3Z" fill="#54809a"/><path d="M0-64-19-25h12L-24-8h48L7-25h12Z" fill="#1b6c77"/><path d="M0-64-5-30-19-25H-8L-24-8-3-14Z" fill="#b5eee8"/></g><g transform="translate(366 241) scale(1.1)"><ellipse cy="4" rx="16" ry="4" fill="#2c6995" opacity=".2"/><path d="M-3-3V-53H3V-3Z" fill="#54809a"/><path d="M0-64-19-25h12L-24-8h48L7-25h12Z" fill="#1b6c77"/><path d="M0-64-5-30-19-25H-8L-24-8-3-14Z" fill="#b5eee8"/></g><g transform="translate(205 143) rotate(-13)"><ellipse rx="22" ry="30" fill="none" stroke="#f5d774" stroke-width="5"/><ellipse rx="16" ry="24" fill="none" stroke="#fff5c6" stroke-width="1"/></g><ellipse cx="181" cy="224" rx="40" ry="11" fill="#478bb5" opacity=".3"/><circle cx="191" cy="202" r="29" fill="url(#ball)" stroke="#d7faff" stroke-width="1"/><path d="M171 186q25-15 43 12-10-14-28-4Z" fill="#fff" opacity=".8"/><path d="M173 221q-13 7-45 8m42-18q-22 3-47 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /><circle cx="137" cy="224" r="1.5" fill="#f4ffff" /><circle cx="144" cy="229" r="2.5" fill="#f4ffff" /><circle cx="151" cy="234" r="1.5" fill="#f4ffff" /><circle cx="158" cy="224" r="2.5" fill="#f4ffff" /><circle cx="165" cy="229" r="1.5" fill="#f4ffff" /><circle cx="172" cy="234" r="2.5" fill="#f4ffff" /><circle cx="179" cy="224" r="1.5" fill="#f4ffff" /><circle cx="186" cy="229" r="2.5" fill="#f4ffff" /><circle cx="193" cy="234" r="1.5" fill="#f4ffff" /><circle cx="200" cy="224" r="2.5" fill="#f4ffff" /><circle cx="207" cy="229" r="1.5" fill="#f4ffff" /><circle cx="214" cy="234" r="2.5" fill="#f4ffff" /><circle cx="221" cy="224" r="1.5" fill="#f4ffff" /><circle cx="228" cy="229" r="2.5" fill="#f4ffff" />
 </svg>

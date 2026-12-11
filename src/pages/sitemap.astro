@@ -3,6 +3,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import { CATEGORIES } from '../data/categories';
 import { GAMES } from '../data/games';
 import { BLOG_POSTS } from '../data/blog';
+import Icon from '../components/Icon.astro';
 ---
 
 <BaseLayout
@@ -36,7 +37,7 @@ import { BLOG_POSTS } from '../data/blog';
     <h2><span class="lang-zh">7 大游戏分类</span><span class="lang-en">7 Game Categories</span></h2>
     <ul>
       {CATEGORIES.map((c) => (
-        <li><a href={`/category/${c.slug}/`}>{c.icon} {c.nameZh} ({c.nameEn})</a></li>
+        <li><a href={`/category/${c.slug}/`}><Icon name={c.slug} width={16} /> {c.nameZh} ({c.nameEn})</a></li>
       ))}
     </ul>
 

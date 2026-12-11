@@ -10,9 +10,11 @@ if (!fs.existsSync(sharedSdk)) {
 }
 
 let copied = 0;
+const sdkBytes = fs.readFileSync(sharedSdk);
 for (const entry of fs.readdirSync(gamesRoot, { withFileTypes: true })) {
   if (!entry.isDirectory() || entry.name === 'shared') continue;
   const target = path.join(gamesRoot, entry.name, 'glint-sdk.js');
+  if (fs.existsSync(target) && fs.readFileSync(target).equals(sdkBytes)) continue;
   fs.copyFileSync(sharedSdk, target);
   copied++;
 }

@@ -1,6 +1,8 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { BLOG_POSTS } from '../../data/blog';
+import BlogCard from '../../components/BlogCard.astro';
+import Icon from '../../components/Icon.astro';
 ---
 
 <BaseLayout
@@ -11,7 +13,7 @@ import { BLOG_POSTS } from '../../data/blog';
 >
   <section class="hero">
     <div class="hero-badge">
-      📝 <span class="lang-zh">原创专栏 · 共 {BLOG_POSTS.length} 篇</span>
+      <Icon name="blog" /> <span class="lang-zh">原创专栏 · 共 {BLOG_POSTS.length} 篇</span>
       <span class="lang-en">Original Articles · {BLOG_POSTS.length} Posts</span>
     </div>
     <h1>
@@ -28,25 +30,8 @@ import { BLOG_POSTS } from '../../data/blog';
     </p>
   </section>
 
+  <h2 class="sr-only"><span class="lang-zh">全部原创文章</span><span class="lang-en">All original articles</span></h2>
   <div class="blog-grid">
-    {BLOG_POSTS.map((post) => (
-      <a href={`/blog/${post.slug}/`} class="blog-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-          <span class="tag">
-            <span class="lang-zh">{post.tagZh}</span>
-            <span class="lang-en">{post.tagEn}</span>
-          </span>
-          <span class="blog-date">{post.date}</span>
-        </div>
-        <h3>
-          <span class="lang-zh">{post.titleZh}</span>
-          <span class="lang-en">{post.titleEn}</span>
-        </h3>
-        <p>
-          <span class="lang-zh">{post.summaryZh}</span>
-          <span class="lang-en">{post.summaryEn}</span>
-        </p>
-      </a>
-    ))}
+    {BLOG_POSTS.map((post) => <BlogCard post={post} />)}
   </div>
 </BaseLayout>
